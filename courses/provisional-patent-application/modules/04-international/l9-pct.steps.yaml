@@ -1,0 +1,137 @@
+steps:
+  - id: s1
+    type: explain
+    title: Priority date
+    term: Priority date
+    body: |
+      A patent is national. Your US provisional gives you a date in the US only. To use that date abroad, you ask other countries to treat it as your **priority date**.
+
+      Example: provisional filed 3 March 2027. A foreign application filed 1 March 2028 claiming it is judged for novelty as of 3 March 2027, not 1 March 2028.
+
+  - id: s2
+    type: explain
+    title: Priority claim
+    term: Priority claim
+    body: |
+      A **priority claim** is the statement in a later application that it relies on an earlier one. Under the Paris Convention it must be made within **12 months** of the earlier filing.
+
+      It is the same 12-month clock you already know. Abroad, do not count on the extra 2 months of restoration: not every country offers it. Treat month 12 as hard.
+
+  - id: s3
+    type: choice
+    title: Check - the deadline
+    question: Your provisional was filed on 10 June 2027. What is the safe last day to file abroad (or a PCT application) and claim its priority?
+    options:
+      - { key: A, text: "10 June 2028" }
+      - { key: B, text: "10 August 2028, using the 14-month restoration" }
+      - { key: C, text: "10 December 2029, which is 30 months" }
+    answer: A
+    why: |
+      12 months from the filing date gives 10 June 2028. Restoration is not available everywhere, so do not plan around it. The 30 months is for a later step (national phase), not for the priority claim.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: PCT application
+    term: PCT application
+    body: |
+      A **PCT application** is one international application, filed once, that keeps your options open in 150+ countries. You can file it with the USPTO as receiving office through Patent Center.
+
+      It gives you: one filing, one language, one set of filing-stage fees, and a way to delay most country costs.
+
+      It does **not** grant a patent. There is no "international patent".
+
+  - id: s5
+    type: explain
+    title: Search report and written opinion
+    term: International search report and written opinion
+    body: |
+      For a PCT application an International Searching Authority runs a prior-art search. You get an **international search report** and a **written opinion**, a non-binding view on whether your claims look new and inventive.
+
+      Use it as early feedback before you pay for many countries. It is not a decision, and it does not bind any national office.
+
+  - id: s6
+    type: explain
+    title: International publication
+    term: International publication
+    body: |
+      About **18 months** after the priority date, the PCT application is published. Your invention becomes public.
+
+      Example: priority in March 2027 means publication around September 2028. If you want secrecy, think before you let this happen.
+
+  - id: s7
+    type: explain
+    title: National phase
+    term: National phase
+    body: |
+      In the **national phase** you enter each country or region you want. You pay its fees, often provide a translation, and its patent office examines and decides. This is where patents are granted or refused.
+
+      The usual limit is about **30 months from the priority date**. A few offices differ, so check the WIPO time limits page for each country you pick.
+
+  - id: s8
+    type: choice
+    title: Check - what the PCT does
+    question: Which statement is correct?
+    options:
+      - { key: A, text: "A PCT application leads to one international patent valid in all member countries." }
+      - { key: B, text: "A PCT application delays country-by-country costs and gives a search report, but each country decides in national phase." }
+      - { key: C, text: "A PCT application can be filed any time within 30 months and still claim your provisional's date." }
+    answer: B
+    why: |
+      A is the classic myth: only national or regional offices grant patents. C mixes the clocks: the PCT with a priority claim must be filed within 12 months. The 30 months is the national phase limit.
+    reason: true
+
+  - id: s9
+    type: explain
+    title: Foreign filing license
+    term: Foreign filing license
+    body: |
+      For an invention made in the US, you need a **foreign filing license** before filing abroad. A provisional filing receipt usually shows it as granted. Check your receipt.
+
+      Fees change. Before you plan a budget, read the current PCT fees on the WIPO or USPTO PCT fees page. Do not use remembered numbers.
+
+  - id: s10
+    type: short
+    title: Check - the publication
+    question: "Priority date 1 March 2027. About how many months after it is the PCT application published?"
+    accept:
+      - { number: 18, tolerance: 0 }
+    why: |
+      Publication is about 18 months after the priority date, so around September 2028 here.
+
+  - id: s11
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - plan your priority abroad
+    task: |
+      Work on the invention in your scenario.
+
+      Deliverable: a short plan for protecting the invention abroad using the provisional's priority date.
+
+      Format and size: 6-10 lines covering: (1) the date by which the priority claim must be filed, calculated from the provisional date, (2) the route you choose, direct filing or a PCT application, with a business reason, (3) what the PCT application gives you, (4) two things it does not do, (5) when it will be published and what that means for you, (6) the approximate national phase limit.
+
+      Format example (different topic): "Provisional filed 5 Jan 2027, so the priority claim is due 5 Jan 2028. Route: direct filing in one country, because it is the only market. It gives ... It does not ..."
+
+      Judged on: correct dates, correct PCT facts and limits, and a route chosen with a reason.
+    rubric:
+      - name: Correct dates
+        max: 35
+        guidance: Priority claim due 12 months from the provisional filing date (shown correctly); publication about 18 months after priority; national phase about 30 months from priority. Does not rely on restoration.
+      - name: Correct PCT facts and limits
+        max: 40
+        guidance: Says the PCT gives one filing, delayed national costs, a search report and written opinion; says it grants no patent and that national offices decide; mentions publication consequence.
+      - name: Route and reason
+        max: 25
+        guidance: Chooses direct filing or PCT with a reason tied to the invention's markets, budget or need to wait; mentions foreign filing license or checking current fees.
+    variants:
+      - id: v1
+        scenario: |
+          A founder of a drone startup in Austin filed a provisional on 14 September 2027. The product will be sold in the US, Germany and Japan, but sales may take 2 years to start. Cash is tight.
+      - id: v2
+        scenario: |
+          A medical device inventor in Boston filed a provisional on 2 February 2028. Only one overseas market, Canada, is likely, and an investor wants a quick decision on where to file.
+    notes: |
+      Tutor only. Strong answer: 12-month date correct (v1: 14 Sept 2028; v2: 2 Feb 2029). Publication about 18 months (v1 around March 2029; v2 around August 2029). National phase about 30 months (v1 around March 2030; v2 around August 2030). v1 favours PCT (several markets, cash tight, delay costs); v2 may reasonably choose direct filing in Canada or PCT, accept either with reason.
+      Critical misconceptions that fail the gate: the PCT grants an international patent; the provisional alone protects abroad with no later filing; national phase can be reached after the 12-month priority window with no PCT or foreign filing.
+      Do not require exact fees. Remind the learner to check current fees. For a retest, use a different invention and different dates.

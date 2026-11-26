@@ -1,0 +1,175 @@
+steps:
+  - id: s1
+    type: explain
+    title: The 12-month deadline
+    term: 12-month deadline
+    body: |
+      A provisional lasts **12 months** and cannot be extended. The **12-month deadline** is the same calendar date, one year later. That is the last day to file your nonprovisional application and keep the provisional's filing date.
+
+      Example: provisional filed 15 March 2027, deadline 15 March 2028.
+
+      If you do nothing, the provisional is abandoned. You do not lose the invention, but you lose the early date. Nobody from the USPTO reminds you.
+
+  - id: s2
+    type: explain
+    title: Next business day rule
+    term: Next business day rule
+    body: |
+      If the last day is a Saturday, Sunday or US federal holiday, you may file on the next business day. This is the **next business day rule**.
+
+      Example: filed Friday 4 June 2027. The deadline, 4 June 2028, is a Sunday. You may file on Monday 5 June 2028.
+
+      Use a calendar to check the weekday. But do not plan around the rule: file a few weeks early so one sick day or one upload error does not cost you the date.
+
+  - id: s3
+    type: choice
+    title: Check - find the deadline
+    question: A provisional was filed on 15 March 2027. The deadline day (15 March 2028) is a Wednesday. What is the 12-month deadline?
+    options:
+      - { key: A, text: "14 March 2028" }
+      - { key: B, text: "15 March 2028" }
+      - { key: C, text: "15 September 2027" }
+    answer: B
+    why: |
+      Same calendar date, one year later. A Wednesday is a normal business day, so nothing moves. C is 6 months, not 12.
+    reason: false
+
+  - id: s4
+    type: choice
+    title: Check - the weekend rule
+    question: A provisional was filed on Friday 4 June 2027. 4 June 2028 is a Sunday. Which is the latest day the nonprovisional can be filed?
+    options:
+      - { key: A, text: "Friday 2 June 2028, the last business day before" }
+      - { key: B, text: "Sunday 4 June 2028, the exact date" }
+      - { key: C, text: "Monday 5 June 2028, the next business day" }
+    answer: C
+    why: |
+      A weekend deadline moves forward to the next business day, Monday 5 June 2028. A and B are earlier, so they would also be in time, but they are not the latest day. The safe plan is still to file weeks earlier.
+    reason: false
+
+  - id: s5
+    type: explain
+    title: Benefit claim
+    term: Benefit claim
+    body: |
+      Filing the nonprovisional in time is not enough. It must contain a **benefit claim**: a statement, made in its application data sheet, that names the provisional. That is how the USPTO gives the new application the earlier date.
+
+      Example: "This application claims the benefit of provisional application no. 63/xxx,xxx filed 15 March 2027."
+
+      Also needed: at least one inventor in common. And the date only covers what the provisional describes. A feature that is not in the provisional gets the later date.
+
+  - id: s6
+    type: explain
+    title: Restoration petition
+    term: Restoration petition
+    body: |
+      Missed the 12 months? There is a second chance. File the nonprovisional (with a benefit claim) together with a **restoration petition** and its fee. If it is granted, you still get the provisional's date.
+
+      It works only in months 12 to 14. The fee changes, so check uspto.gov for the current amount.
+
+  - id: s7
+    type: explain
+    title: Unintentional delay
+    term: Unintentional delay
+    body: |
+      The petition needs a statement that the delay was **unintentional**: you missed the date by mistake, not by choice.
+
+      - Unintentional: you forgot, an email reminder failed, a co-founder lost track.
+      - Not unintentional: you saw the date and decided to wait for funding or for a better product.
+
+      Do not sign a statement that is not true.
+
+  - id: s8
+    type: choice
+    title: Check - can this be restored?
+    question: |
+      A founder saw her 12-month deadline coming, chose to wait for an investor's money, and filed in month 13. Now she wants a restoration petition. What is the problem?
+    options:
+      - { key: A, text: "None: any filing in month 13 can be restored." }
+      - { key: B, text: "The delay was a deliberate choice, so she cannot truthfully state it was unintentional." }
+      - { key: C, text: "Restoration needs the filing to be in month 15." }
+    answer: B
+    why: |
+      Restoration exists for mistakes. A deliberate delay is not unintentional. The fix is to file in time, even with a cheaper or shorter nonprovisional plan.
+    reason: true
+
+  - id: s9
+    type: explain
+    title: The 14-month limit
+    term: 14-month limit
+    body: |
+      The **14-month limit** is the hard end. It is 14 months after the provisional filing date and cannot be extended.
+
+      Example: provisional filed 4 June 2027. Limit: 4 August 2028. The 12-month deadline was Monday 5 June 2028, so the restoration window runs from then to 4 August 2028.
+
+      After that, the date is gone. You can still file a new application, but it gets a new, later date. Anything made public in the meantime can count against you.
+
+  - id: s10
+    type: short
+    title: Check - the limit in months
+    question: How many months after the provisional filing date is the last day for a restoration petition?
+    accept:
+      - { number: 14, tolerance: 0 }
+    why: |
+      12 months for the nonprovisional, plus 2 months of restoration, makes 14.
+
+  - id: s11
+    type: example
+    title: Worked example - set your reminders
+    body: |
+      Provisional filed Friday 4 June 2027.
+
+      1. 12-month deadline: 4 June 2028 is a Sunday, so the legal last day is Monday 5 June 2028.
+      2. Do not use it. Target filing day: 15 May 2028, three weeks early.
+      3. Reminders: 4 Dec 2027 (6 months: decide on counsel and budget), 4 Mar 2028 (9 months: nonprovisional drafting starts), 4 May 2028 (11 months: finalise).
+      4. Restoration limit, only for emergencies: 4 August 2028.
+
+      Put these in a calendar with an alert for each and share them with your co-founder.
+
+  - id: s12
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - calculate the dates and decide
+    task: |
+      Work on the scenario you are given. Use a calendar to check weekdays and US federal holidays.
+
+      Deliverable: a short deadline note for the provisional in your scenario.
+
+      Format and size: 5-8 lines. Give (1) the 12-month deadline, including a weekday check; (2) the 14-month limit; (3) what the founder can do today and what that needs (petition, statement, fee, benefit claim), or why nothing can be restored; (4) one sentence on what is lost or kept.
+
+      Format example (different topic): "Filed 2 Jan 2030. 12-month deadline: Wed 2 Jan 2031. Limit: 2 Mar 2031. Today is 1 Feb 2031, so a petition is still possible if the delay was unintentional."
+
+      Judged on: correct dates with the weekday check; correct restoration conditions; the right action for the scenario.
+    rubric:
+      - name: 12-month deadline
+        max: 30
+        guidance: Same calendar date one year later, and weekday and holiday checked with the next business day rule applied correctly. Deduct if the rule is applied to a weekday date or ignored for a weekend date.
+      - name: 14-month limit
+        max: 25
+        guidance: The correct date, 14 months after the filing date, and stated as the hard end.
+      - name: Action today
+        max: 30
+        guidance: Correct for the scenario. If within 14 months - nonprovisional with a benefit claim plus a restoration petition, unintentional delay statement and fee. If past it - no restoration, a new application gets a new date. Must check whether the delay is unintentional.
+      - name: What is kept or lost
+        max: 15
+        guidance: States that success keeps the provisional's date for what it describes; failure means the new filing date and possible harm from anything made public meanwhile.
+    variants:
+      - id: v1
+        scenario: |
+          A provisional was filed on Friday 10 September 2027. Today is 5 October 2028. The founder's co-founder was meant to track the deadline and forgot. Nothing has been filed since.
+      - id: v2
+        scenario: |
+          A provisional was filed on Saturday 20 November 2027 (electronic filing works on weekends). Today is 10 February 2029. The founder only now remembers the provisional. A competitor posted a similar product online in December 2028.
+    notes: |
+      Tutor only. Do not read out.
+
+      v1: 12-month deadline 10 Sep 2028 is a Sunday, so Mon 11 Sep 2028 (no holiday). 14-month limit: Fri 10 Nov 2028. Today (5 Oct 2028) is inside the window, so: file the nonprovisional with a benefit claim now plus restoration petition, fee and unintentional delay statement (forgetting is unintentional). Do it fast, the limit is 5 weeks away.
+
+      v2: 12-month deadline 20 Nov 2028 (Monday, normal). 14-month limit 20 Jan 2029 is a Saturday, so Mon 22 Jan 2029 at the latest (MLK day is 15 Jan, no effect). Today is after it, so restoration is not available. A new application would get a new date, and the competitor's December 2028 post could be prior art against it. Ideally the learner says so and suggests an attorney. Accept 22 Jan if the weekend rule is applied to the limit; also accept 20 Jan with a note.
+
+      Critical misconceptions (fail the gate):
+      - Believing the 12 months can be extended.
+      - Believing a deliberate delay can be restored, or that restoration works after 14 months.
+
+      If dates are weak: restart with "same date next year", then check the weekday, then add 2 months. Retest with new dates and a different case (for example missed by 2 weeks versus by 2 years). Do not require legal citations.

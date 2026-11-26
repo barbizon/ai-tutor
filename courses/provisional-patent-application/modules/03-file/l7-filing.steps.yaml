@@ -1,0 +1,226 @@
+steps:
+  - id: s1
+    type: explain
+    title: Entity status
+    term: Entity status
+    body: |
+      Your **entity status** is the size class that sets your USPTO fee: undiscounted, small or micro. You claim it yourself, so you must be sure you qualify.
+
+      Example: a solo founder with no employees may pay the small fee. A 2,000-person company pays the undiscounted fee.
+
+      The USPTO does not check this at filing. A wrong claim can cause trouble later, so do not pick the status by the lowest price.
+
+  - id: s2
+    type: explain
+    title: Small entity
+    term: Small entity
+    body: |
+      A **small entity** is a person, a small business (fewer than 500 employees, counting affiliates) or a nonprofit that has not assigned, licensed or promised the invention to a larger organization.
+
+      Example: a 5-person startup that owns its invention outright.
+
+      Watch the licence rule. If you have promised the invention to a big company, you are not small, even with 5 employees.
+
+  - id: s3
+    type: explain
+    title: Micro entity
+    term: Micro entity
+    body: |
+      A **micro entity** gets a deeper discount. You must already qualify as small, and also meet extra limits: few earlier applications, income below a set limit, or a university link.
+
+      Example: a founder with no earlier patent filings and a modest income, who read the rules on the USPTO micro entity page.
+
+      The exact income limit changes each year, so read the current USPTO page. If you cannot tick every condition, use small entity.
+
+  - id: s4
+    type: choice
+    title: Check - which status?
+    question: Two founders own their invention outright. Company has 4 employees. Neither has ever filed a patent, but one founder earns far above the micro income limit. Which status is right?
+    options:
+      - { key: A, text: "Micro entity: the company is tiny and nobody has filed before." }
+      - { key: B, text: "Small entity: it meets the small rules, but not every micro condition (income)." }
+      - { key: C, text: "Undiscounted: only large companies get a discount." }
+    answer: B
+    why: |
+      Four employees and full ownership meet the small entity rules. Micro needs every condition, including income, so A is wrong. C is wrong because small entity exists for exactly this kind of company.
+    reason: true
+
+  - id: s5
+    type: explain
+    title: The fee
+    body: |
+      The provisional filing fee is set in 37 CFR 1.16(d). When this course was written (Nov 2026), the USPTO schedule listed:
+      - undiscounted: $325
+      - small entity: $130
+      - micro entity: $65
+
+      Older material may show $300 / $120 / $60. That is out of date. Fees can change, so open the USPTO fee schedule the day you file and confirm the number.
+
+  - id: s6
+    type: short
+    title: Check - the fee
+    question: "A small entity files a provisional. Using the fee in this lesson, what is the filing fee in dollars?"
+    accept:
+      - { number: 130, tolerance: 0 }
+    why: |
+      Small entity is $130 (undiscounted $325, micro $65). Confirm it on uspto.gov on the day you file.
+
+  - id: s7
+    type: explain
+    title: Cover sheet (PTO/SB/16)
+    term: Cover sheet (PTO/SB/16)
+    body: |
+      The **cover sheet** (form PTO/SB/16) identifies your provisional. It holds:
+      - the title of the invention;
+      - every inventor's legal name and residence;
+      - the correspondence address;
+      - the attorney's details, if you have one;
+      - government interest (usually "none").
+
+      Example: "Pot lid that warns before boil-over; inventor Ana Ruiz, Austin, Texas."
+
+      A provisional needs no claims, no oath or declaration, and no IDS. Send the cover sheet with the fee at filing. Sending either later adds a surcharge.
+
+  - id: s8
+    type: choice
+    title: Check - what is needed
+    question: Which list is what a provisional needs?
+    options:
+      - { key: A, text: "Description (with figures), cover sheet, filing fee." }
+      - { key: B, text: "Description, at least 3 claims, inventor's oath, filing fee." }
+      - { key: C, text: "Description, claims, information disclosure statement (IDS), filing fee." }
+    answer: A
+    why: |
+      A provisional needs a description that meets the written description rules, the cover sheet and the fee. Claims are optional, and an oath and an IDS are not part of a provisional.
+    reason: false
+
+  - id: s9
+    type: explain
+    title: Patent Center
+    term: Patent Center
+    body: |
+      **Patent Center** is the USPTO online system where you upload and pay for an application.
+
+      Example: you log in, start a new provisional, upload a PDF and pay by card.
+
+      Before that you need a USPTO.gov account with identity verification. Do it a few days early, because verification can be slow and you do not want it to eat into your plan.
+
+  - id: s10
+    type: example
+    title: Worked example - filing the pot lid
+    body: |
+      Ana Ruiz owns her pot lid invention outright, works alone, and has no earlier patent filings. Her income is above the micro limit.
+
+      1. Status: small entity. She meets the small rules but not every micro condition.
+      2. Fee: she opens the USPTO fee schedule and confirms the small entity provisional fee ($130 when this was written).
+      3. Cover sheet: title "Pot lid that warns before boil-over", inventor Ana Ruiz, residence Austin, Texas, her mailing address, government interest "none".
+      4. Account: she verified her USPTO.gov identity last week.
+      5. Patent Center: she starts a new provisional, uploads one PDF (description and FIG. 1 to 3), adds the cover sheet data, selects small entity and pays.
+      6. Receipt: she downloads the filing receipt and checks the application number, the filing date, the title, her name and "small entity". She saves it and writes the date + 12 months in her calendar.
+
+      Point out: the order (status, fee, cover sheet, upload, pay, receipt) and that the work is not done until the receipt is checked.
+
+  - id: s11
+    type: explain
+    title: Filing receipt
+    term: Filing receipt
+    body: |
+      The **filing receipt** is the USPTO document sent after you file. It shows your application number, filing date, title, inventors and entity status.
+
+      Example: "Application No. 63/xxx,xxx, filing date 2026-12-01".
+
+      Check every line. A misspelled inventor name or a wrong entity status is easier to fix now than a year later. Then put the filing date + 12 months in your calendar (the clock from lesson 2).
+
+  - id: s12
+    type: choice
+    title: Check - the receipt
+    question: Your receipt arrives. The title is right, but it lists an inventor as "Anna Ruiz" instead of "Ana Ruiz". What do you do?
+    options:
+      - { key: A, text: "Nothing: the filing date is what matters and names can be fixed whenever." }
+      - { key: B, text: "Tell the USPTO about the error soon, using its correction process or an attorney's help, rather than waiting." }
+      - { key: C, text: "File a second provisional so the name is right." }
+    answer: B
+    why: |
+      Fix errors early, through the USPTO's correction process. A is risky because mistakes get harder to untangle later. C is wasteful and does not remove the first filing's error.
+    reason: false
+
+  - id: s13
+    type: open
+    kind: practice
+    title: Practice - choose status and plan the filing
+    task: |
+      Situation: Dev and Mia run a 3-person startup that owns its sensor invention outright. Dev has filed no patents before; Mia filed one US nonprovisional application in 2022. Their draft is finished as one PDF with 2 figures. Neither has a USPTO.gov account.
+
+      Deliverable: an entity status choice and a filing plan.
+
+      Format and size: 1 line giving the status and the reason; 1 line giving the fee and where to confirm it; 1 line listing the cover sheet fields; 5-7 numbered lines of filing steps; 1 line listing what to check on the receipt.
+
+      Format example (different topic): "Status: small entity, because we have 2 employees and own the invention outright."
+
+      Judged on: the status fits the facts and is justified; the fee is right and confirmed; the cover sheet fields and steps are right and in order; the receipt check is concrete.
+    rubric:
+      - name: Status and fee
+        max: 40
+        guidance: Small entity is safe. Micro only if the learner flags that every micro condition must be checked, including the earlier application and income. The fee must match the status and be confirmed on uspto.gov.
+      - name: Cover sheet and steps
+        max: 40
+        guidance: Cover sheet fields are right (title, inventors with residences, address, government interest) and no claims, oath or IDS are required. Steps in order with account verification first.
+      - name: Receipt check
+        max: 20
+        guidance: Names application number, filing date, names, title and entity status.
+    notes: |
+      Practice only, not gated. Do not accept a micro claim without reasoning about the conditions. Do not require exact form wording.
+
+  - id: s14
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - choose status and file
+    task: |
+      Work on the situation in your scenario.
+
+      Deliverable: an entity status decision, a fee, the cover sheet content and a filing checklist.
+
+      Format and size: 2-3 lines giving the entity status and the reasons from the facts; 1-2 lines giving the fee for that status and where you would confirm it; the cover sheet fields filled in with the scenario's data (4-6 lines); 6-8 numbered filing steps in order from account to receipt; 2-3 lines on what you check on the filing receipt and what you do if something is wrong.
+
+      Format example (different topic): "Status: small entity, because we have 2 employees and own the invention outright. Fee: $130 per the USPTO fee schedule (confirm on the day). Cover sheet: Title: Pot lid ...; Inventor: Ana Ruiz, Austin, Texas."
+
+      Judged on: a status that fits the facts, the correct fee, a correct cover sheet, filing steps in the right order, and a concrete receipt check.
+    rubric:
+      - name: Entity status
+        max: 25
+        guidance: The status follows from the scenario facts and the reason names them (employees, ownership or licence, earlier filings, income). No discount the facts do not support.
+      - name: Fee
+        max: 15
+        guidance: States the fee for that status ($325 undiscounted, $130 small, $65 micro when written) and says to confirm on the USPTO fee schedule. Accept a different number if the learner cites a current USPTO source.
+      - name: Cover sheet
+        max: 25
+        guidance: Fills title, every inventor with residence, correspondence address, attorney if any, government interest, using the scenario data. No claims, oath or IDS listed as required.
+      - name: Filing steps
+        max: 20
+        guidance: Account with identity verification, new provisional in Patent Center, upload PDF, fee, submit, download receipt, calendar date. Fee and cover sheet sent at filing.
+      - name: Receipt check
+        max: 15
+        guidance: Checks application number, filing date, title, inventor names and entity status, and says how to correct an error early.
+    variants:
+      - id: v1
+        scenario: |
+          Greta and Omar are two co-founders of a 6-person company that makes a compostable coffee pod. They own the invention outright and have not licensed it. Neither has filed a patent before. The company has no affiliates. Greta lives in Portland, Oregon, and Omar in Denver, Colorado. Title: "Compostable coffee pod with a water-soluble seal". The company address is 14 Pine St, Portland, OR. No attorney. The invention came from private funds only. The draft is one PDF with 4 figures.
+      - id: v2
+        scenario: |
+          Priya is a researcher at a university lab and invented a low-cost water sensor on her own time with her own money. Before filing, she signed a document promising the invention to a medical-device company with 3,000 employees, which will own it once a patent is granted. Priya has never filed a patent. She lives in Boston, Massachusetts. Title: "Low-cost conductivity sensor for drinking water". She has a lawyer friend, Sam Cole, who will receive mail for her at 22 Harbor Rd, Boston, MA. The draft is one PDF with 3 figures. She has no USPTO.gov account.
+    notes: |
+      Tutor only. Do not read out.
+
+      v1 strong answer: small entity (6 employees, owns invention, no licence). Micro only if the learner shows all conditions were checked, including income, which is not given, so small is the safe answer; accept micro only with an explicit "if income is under the limit" caveat. Fee $130 small. Cover sheet: both inventors with residences (Portland, OR; Denver, CO), title, 14 Pine St address, no attorney, government interest none.
+
+      v2 strong answer: NOT small and NOT micro, because Priya has promised (an obligation to assign) the invention to a company with 3,000 employees. Undiscounted fee ($325). Cover sheet: Priya Boston, MA; correspondence address 22 Harbor Rd (attorney details only if Sam is a registered practitioner; otherwise use the address as correspondence address without calling him an attorney). Government interest none.
+
+      Steps in both: verified USPTO.gov account, Patent Center new provisional, PDF upload, fee, submit, receipt, calendar the 12-month date.
+
+      Critical misconceptions (fail the gate):
+      - claiming small or micro status without qualifying (v2 is the trap);
+      - saying claims, an oath or an IDS are required for a provisional;
+      - treating the filing as complete once the upload ends, with no fee or receipt check.
+
+      If status is weak, drill: "Who owns or has been promised the invention, and how many employees do they have?" Do not give legal advice beyond the rules; suggest an attorney for edge cases. On a retest use a different scenario (a nonprofit, a solo inventor with an employer licence).

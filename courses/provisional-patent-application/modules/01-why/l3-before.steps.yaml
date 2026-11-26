@@ -1,0 +1,173 @@
+steps:
+  - id: s1
+    type: explain
+    title: Public disclosure
+    term: Public disclosure
+    body: |
+      A **public disclosure** is making your invention available to people who are not bound to keep it secret.
+
+      Example: posting a video of your prototype on LinkedIn.
+
+      Others: a conference talk, a website, an open pitch deck, a paper, a crowdfunding page. Once it is out, it can count as **prior art** against you.
+
+  - id: s2
+    type: explain
+    title: Prior art
+    term: Prior art
+    body: |
+      **Prior art** is anything made public before your filing date that is like your invention: patents, applications, papers, products, web pages.
+
+      Example: a 2019 patent for a smart bottle cap that tracks water intake.
+
+      Your own early disclosure becomes prior art too. The provisional's filing date is the line: before it can hurt you, after it cannot.
+
+  - id: s3
+    type: explain
+    title: Sale or offer for sale
+    term: Sale or offer for sale
+    body: |
+      A **sale or offer for sale** before you file can also harm your rights. Even a sale made under a secrecy promise counts in the US.
+
+      Example: taking paid pre-orders for a device that works as you will describe in the patent.
+
+      Selling is not only handing over a product. An offer, a quote or a pre-order can be enough.
+
+  - id: s4
+    type: choice
+    title: Check - which action harms your rights?
+    question: You have not filed yet. Which action can harm your patent rights?
+    options:
+      - { key: A, text: "Talking about the idea with your co-founder, who signed an NDA." }
+      - { key: B, text: "Taking paid pre-orders for the working product on your website." }
+      - { key: C, text: "Writing the description in a private document on your laptop." }
+    answer: B
+    why: |
+      A pre-order is an offer for sale. A and C are private and under secrecy, so they do not make the invention public.
+    reason: false
+
+  - id: s5
+    type: explain
+    title: Grace period
+    term: Grace period
+    body: |
+      The US has a **grace period**: your own earlier disclosure does not count against you if you file within 12 months of it.
+
+      Example: you demo in June 2027 and file in March 2028. The US may still allow it.
+
+      Do not plan on it. It is one year only, it does not cover what other people publish in between, and it does not help abroad.
+
+  - id: s6
+    type: explain
+    title: Absolute novelty
+    term: Absolute novelty
+    body: |
+      Many countries, including Europe, use **absolute novelty**: the invention must be new worldwide on the filing date. Your own earlier disclosure destroys it.
+
+      Example: a conference talk before filing means no European patent.
+
+      So if you may want protection abroad, the safe rule is simple: file the provisional first, then talk.
+
+  - id: s7
+    type: choice
+    title: Check - the grace period abroad
+    question: You posted a demo video in June 2027. You file a US provisional in March 2028 and plan to file in Europe later. What is the best view?
+    options:
+      - { key: A, text: "The US grace period probably covers the US, but Europe will likely treat the video as destroying novelty." }
+      - { key: B, text: "The grace period protects you worldwide, so nothing is lost." }
+      - { key: C, text: "Nothing is lost anywhere, because the video had few views." }
+    answer: A
+    why: |
+      The grace period is a US rule. Under absolute novelty a public video before filing counts, however few people saw it. Views do not matter, availability does.
+    reason: true
+
+  - id: s8
+    type: explain
+    title: NDA (non-disclosure agreement)
+    term: NDA (non-disclosure agreement)
+    body: |
+      An **NDA** is a signed contract: the other person promises to keep your information secret and use it only for the stated purpose.
+
+      Example: signed before showing a prototype to a contract manufacturer.
+
+      Use one for private talks with investors, suppliers and advisers. It is not magic: it does not cover a sale, and a leak is still a problem. The best protection is to file first.
+
+  - id: s9
+    type: explain
+    title: After you file
+    body: |
+      Once the provisional is filed, the date is secured. You may demo, pitch, post and say "patent pending".
+
+      One limit: you can only rely on what the provisional describes. If you add new features after filing, they are not covered by that date. Lesson 4 covers writing it fully.
+
+  - id: s10
+    type: choice
+    title: Check - the order of events
+    question: A founder has an investor demo on Friday and has not filed. What should they do?
+    options:
+      - { key: A, text: "Do the demo first, and file next month while the grace period runs." }
+      - { key: B, text: "File the provisional before the demo, or have the investor sign an NDA if the demo is private." }
+      - { key: C, text: "Skip the provisional, because a demo is not a disclosure." }
+    answer: B
+    why: |
+      Filing first costs little and keeps rights abroad. If the demo is private, an NDA is a sensible extra. A relies on the grace period, which does not help abroad. C is wrong: a demo to people with no secrecy duty can be a public disclosure.
+    reason: false
+
+  - id: s11
+    type: explain
+    title: Prior-art search
+    term: Prior-art search
+    body: |
+      A **prior-art search** is a quick look for existing patents and products like yours.
+
+      Example: searching Google Patents for "water intake sensor bottle cap".
+
+      It helps you decide whether to file and what to stress. It is not a legal opinion, and finding nothing does not prove your invention is new.
+
+  - id: s12
+    type: example
+    title: How to run a quick search
+    body: |
+      Method, about 30 minutes:
+      1. Write one sentence: what it does and how.
+      2. Pick 3 to 5 keywords, plus synonyms ("bottle", "container", "flask").
+      3. Search Google Patents and USPTO Patent Public Search. Also search the web and shops for products.
+      4. Open the 3 closest results. For each, note the number, the date and one real difference from yours.
+      5. Try a different keyword set once. If the same patents come back, you are close.
+
+      Example: Smart cap that counts sips with a pressure sensor. Closest result: a cap with a motion sensor that counts tilts. Difference: pressure sensing of the liquid level.
+
+  - id: s13
+    type: short
+    title: Check - a limit of the search
+    question: "You search for 30 minutes and find nothing identical. Does that prove your invention is new? (yes or no)"
+    accept:
+      - { text: "no" }
+    why: |
+      No. A quick search misses unpublished applications, other languages and products. It informs your choices; it does not clear your invention.
+
+  - id: s14
+    type: open
+    kind: practice
+    title: Practice - fix the plan and search
+    task: |
+      Scenario: a founder invented a smart pill box that locks between doses. In May she showed a working prototype at a public meetup. In July she sent a price quote for 500 units to a pharmacy chain, with no NDA. She has not filed. She wants a US patent and possibly a European one.
+
+      Deliverable: a short note that sorts her past actions, gives her plan, and shows a mini prior-art search for the pill box.
+
+      Format and size: (1) 2 lines, one per past action, saying whether it counts and why; (2) 3-4 lines of next steps in order; (3) a list of 3 search keywords and 2 prior-art results you would look for, each with one possible difference, and one line on the limit of the search.
+
+      Format example (different topic): "Posted prototype photos on social media in March | counts as a public disclosure | grace period may cover US only".
+
+      Judged on: both past actions classified correctly, a sensible order of next steps (file first), and an honest prior-art note.
+    rubric:
+      - name: Past actions
+        max: 40
+        guidance: The meetup demo is a public disclosure; the quote is an offer for sale. Notes the US grace period may help in the US but Europe likely lost.
+      - name: Plan
+        max: 30
+        guidance: File the provisional now, before any further disclosure or sale; use NDAs for private talks; consider an attorney for the past disclosures; note the US filing deadline relative to the first disclosure.
+      - name: Prior-art note
+        max: 30
+        guidance: Three sensible keywords, two realistic types of results with differences, and says a quick search does not prove novelty.
+    notes: |
+      Practice only, not gated. Critical misconception: that a confidential or no-NDA quote is safe, or that the grace period protects the European right. Do not require legal conclusions on whether a patent is possible. The US one-year grace period runs from the first disclosure (May), so she should file well before that date. General information, not legal advice.

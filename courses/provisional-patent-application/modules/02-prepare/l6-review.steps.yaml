@@ -1,0 +1,212 @@
+steps:
+  - id: s1
+    type: explain
+    title: Claims are optional here
+    body: |
+      A provisional does not need claims, and the USPTO does not examine it, so nobody will judge your claim wording.
+
+      So why write them? Two reasons:
+      - Drafting a claim forces you to say what you think the invention really is.
+      - Each claim element you write shows you whether the description explains it.
+
+      The description is still what counts. Claims never replace it.
+
+  - id: s2
+    type: explain
+    title: Independent claim
+    term: Independent claim
+    body: |
+      An **independent claim** stands alone. It lists the essential parts of the invention and refers to no other claim. It is the broadest claim in the set.
+
+      Example, bottle cap: "1. A bottle cap comprising: a housing; a capacitive strip along an inner wall of the housing; a microcontroller coupled to the strip; and a radio coupled to the microcontroller."
+
+      List only what the invention cannot work without. Every extra detail makes the claim narrower.
+
+  - id: s3
+    type: explain
+    title: Dependent claim
+    term: Dependent claim
+    body: |
+      A **dependent claim** refers to an earlier claim and adds one detail, so it is narrower.
+
+      Example: "2. The cap of claim 1, wherein the radio is a Bluetooth Low Energy radio."
+
+      Use one dependent claim per variation or range you described. They protect fallback positions and show your variations were intended.
+
+  - id: s4
+    type: explain
+    title: Claim element
+    term: Claim element
+    body: |
+      A **claim element** is one part or step named in a claim.
+
+      Example: in claim 1 above, "a housing", "a capacitive strip", "a microcontroller" and "a radio" are four elements.
+
+      Keep a plain name for each element and use the same name in the description and in the figures.
+
+  - id: s5
+    type: choice
+    title: Check - which is the independent claim?
+    question: Which one is an independent claim for a foldable phone stand?
+    options:
+      - { key: A, text: "2. The stand of claim 1, wherein the hinge is a friction hinge." }
+      - { key: B, text: "1. A phone stand comprising: a first plate; a second plate; and a hinge joining the first plate to the second plate." }
+      - { key: C, text: "3. The stand of claim 2, wherein the plates are aluminum." }
+    answer: B
+    why: |
+      B stands alone and lists the essential elements. A and C refer to other claims and each adds one detail, so they are dependent.
+    reason: false
+
+  - id: s6
+    type: explain
+    title: Support
+    term: Support
+    body: |
+      **Support** is the place in the description (or a figure) that shows each claim element.
+
+      Example: claim 1 says "a radio". The description must name the radio, say what it is connected to and what it sends.
+
+      A claim element with no support is not covered by your priority date. And you cannot add the missing text to this provisional later. So run the check now: for every element, point to the sentence that explains it. If you cannot, add the sentence to the description first.
+
+  - id: s7
+    type: choice
+    title: Check - claim without support
+    question: Your claim 1 includes "a solar panel". Your description never mentions a solar panel, only a coin cell. What is the right fix?
+    options:
+      - { key: A, text: "Leave it; claims are not examined in a provisional, so it does no harm." }
+      - { key: B, text: "Add to the description how a solar panel is connected and used (if you really mean it), or delete the element from the claim." }
+      - { key: C, text: "Keep the claim, because the claim itself counts as the description of the solar panel." }
+    answer: B
+    why: |
+      A claim element needs support in the text. Either explain the solar panel in the description or remove it. A is wrong because the point of the date is what the text shows. C is wrong because a one-word claim element does not teach how to make or use it, and claims do not replace the description.
+    reason: true
+
+  - id: s8
+    type: example
+    title: Worked example - a claim set for a pot lid
+    body: |
+      Invention: a pot lid that warns before boil-over, with a probe 12, a controller 14 and a buzzer 16.
+
+      Claims:
+      1. A pot lid comprising: a probe; a controller coupled to the probe; and a buzzer coupled to the controller, wherein the controller sounds the buzzer when a probe reading passes a threshold.
+      2. The lid of claim 1, wherein the probe is a thermistor.
+      3. The lid of claim 1, wherein the threshold is between 90 and 98 degrees C.
+
+      Support check:
+      - probe: description paragraph 2, "the probe 12 is a thermistor in the lid"; FIG. 1.
+      - controller: paragraph 3, a microcontroller reads the probe every second.
+      - buzzer: paragraph 3, a 85 dB piezo buzzer.
+      - threshold range: paragraph 4, "for example 95 degrees C; in some embodiments 90 to 98".
+
+      Point out: claim 1 has only the essential elements; each dependent claim adds one detail; each element has support. Claim 3 only works because the range is in the text.
+
+  - id: s9
+    type: explain
+    title: Review checklist
+    term: Review checklist
+    body: |
+      A **review checklist** is a set of yes/no checks you run on the finished draft before you file. Use this one:
+
+      1. Title is short and descriptive.
+      2. Background states a problem in a few sentences.
+      3. Summary names the main parts.
+      4. Every part has one name, used the same way in text, claims and figures.
+      5. Connections and step-by-step operation are explained.
+      6. It says how to make and use the invention.
+      7. At least one working example has real numbers, and says what was tested and what is only expected.
+      8. Every figure numeral is in the text, and every numbered part in the text is in a figure.
+      9. Variations and ranges are described for each key part.
+      10. Every claim element has support.
+
+      Mark each pass or fail, and write one fix for each fail.
+
+  - id: s10
+    type: choice
+    title: Check - which item fails?
+    question: |
+      A draft says "the sensor 12" in the first paragraph and "the detector" in the third paragraph. FIG. 1 labels one part 12 and nothing else. Which checklist item fails?
+    options:
+      - { key: A, text: "Item 4: every part has one name used the same way." }
+      - { key: B, text: "Item 1: the title is short and descriptive." }
+      - { key: C, text: "Item 7: a working example has real numbers." }
+    answer: A
+    why: |
+      "Sensor" and "detector" look like two parts, and the figure shows only one. Fix: choose one name and use it everywhere, or explain that they are two different parts and draw both.
+    reason: false
+
+  - id: s11
+    type: open
+    kind: practice
+    title: Practice - claims and a quick review
+    task: |
+      Invention: a foldable phone stand for desks. Two flat plates joined by a hinge; when opened to about 70 degrees it holds a phone upright. The description says the plates are 3 mm aluminum, the hinge is a friction hinge, and the angle can be between 60 and 80 degrees. It does not mention a rubber pad.
+
+      Deliverable: three claims for the stand and a support check.
+
+      Format and size: 1 independent claim and 2 dependent claims, one line each. Then one line per claim element saying where the description supports it, or "no support: add ...".
+
+      Format example (different topic): "1. A pot lid comprising: a probe; a controller coupled to the probe; and a buzzer coupled to the controller." Then "probe: paragraph 2, thermistor in lid".
+
+      Judged on: claim 1 has only essential elements; dependent claims each add one detail; every element is checked for support.
+    rubric:
+      - name: Independent claim
+        max: 40
+        guidance: Lists only essential elements (two plates, a hinge), stands alone, uses plain names.
+      - name: Dependent claims
+        max: 30
+        guidance: Each refers to claim 1 and adds one detail that the description supports (friction hinge, 3 mm aluminum, 60 to 80 degrees).
+      - name: Support check
+        max: 30
+        guidance: Each element is traced to the description. The learner does not add a rubber pad or any element the description lacks, or else flags it as needing an addition to the text.
+    notes: |
+      Practice only, not gated. If claim 1 is too narrow (for example it includes 70 degrees and aluminum), ask whether the stand would still work without that detail. Do not require legal wording.
+
+  - id: s12
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - claims and checklist review
+    task: |
+      Work on the draft in your scenario. It is a short provisional draft with some gaps.
+
+      Deliverable: (1) a draft claim set, (2) a support check, (3) the review checklist run on the draft with a fix for each failure.
+
+      Format and size: 1 independent claim and 2 dependent claims, one or two lines each. Then one line per claim element of claim 1 saying where the draft supports it, or "no support: add ...". Then the 10-item review checklist: one line per item with pass or fail, and for each fail one line saying the exact fix (the sentence or figure to add or the name to change).
+
+      Format example (different topic): "1. A pot lid comprising: a probe; a controller coupled to the probe; and a buzzer coupled to the controller." Then "probe: paragraph 2, thermistor in lid" and "Item 4: fail - 'detector' and 'probe 12' are one part; use 'probe' everywhere."
+
+      Judged on: claim 1 lists only essential elements; dependent claims each add one supported detail; unsupported elements are found; checklist failures are found and fixed concretely.
+    rubric:
+      - name: Claim set
+        max: 30
+        guidance: One independent claim with only essential elements and plain, consistent names. Two dependent claims, each adding one detail that the draft supports. Deduct for a claim 1 that is stuffed with details or for dependent claims that just repeat claim 1.
+      - name: Support check
+        max: 25
+        guidance: Every element of claim 1 is traced to the text or flagged as needing an addition. Never accepts an element with no support in the draft.
+      - name: Checklist review
+        max: 30
+        guidance: Runs all 10 items and finds the real planted gaps in the draft (see notes). Each fail has a concrete fix, not a vague "improve this".
+      - name: Plain, consistent terms
+        max: 15
+        guidance: One name per part across claims, support lines and fixes; no vague filler.
+    variants:
+      - id: v1
+        scenario: |
+          Smart plant pot. Draft text: "Title: Smart plant pot. Background: Houseplants often die from over- or under-watering. Summary: A pot waters a plant by itself. Detailed description: The pot 10 has a soil probe 12 and a pump 14. When the soil is dry, the detector tells the controller to start the pump. FIG. 1 shows the pot 10, the probe 12, the pump 14 and a reservoir 16." Gaps: the text never mentions the reservoir 16 or the controller's connections; "detector" and "probe" are used for one part; no numbers, no working example, no tubing, no alternatives.
+      - id: v2
+        scenario: |
+          Receipt-sorting app. Draft text: "Title: Receipt sorter. Background: Small businesses lose time sorting receipts by hand. Summary: An app reads a receipt photo and files it in a category. Detailed description: The user takes a photo. The app reads the text using a suitable model and then puts the receipt in the right category. The app sends a monthly report." Gaps: "suitable model" gives no detail; categories and how they are chosen are not explained; no flow chart or figures; no working example or numbers; the report is not explained; no alternatives.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer, both variants:
+      - Claim 1 uses only essential elements (v1: pot, probe, pump, controller coupled to the probe and pump; reservoir only if the text explains it. v2: capturing an image, extracting text, assigning a category from the text, storing the receipt in the category). Dependent claims add one supported detail each, or the learner notes the detail must first be added to the text.
+      - Support check finds that "reservoir" (v1) or the categorising logic (v2) has no real explanation in the draft, and says to add it before the claim relies on it.
+      - Checklist: fails include item 4 (v1: detector/probe), item 5 (connections or operation too thin), item 7 (no working example or numbers), item 8 (v1: reservoir 16 in the figure but not in the text; v2: no figure, a flow chart is wanted), item 9 (no variations), item 10 (unsupported elements). Item 1 and 2 are mostly fine. Fixes must be concrete.
+      - Accept any equivalent reasonable invented fix. Do not require legal wording ("comprising" is optional).
+
+      Critical misconceptions (fail the gate):
+      - believing a claim can cover an element the description does not explain;
+      - believing claims can replace the detailed description, or that missing details can be added later to the same provisional and keep the date.
+
+      If support checking is weak, drill one element: "Quote the sentence that explains this." If claim 1 is too narrow, ask which listed details the invention could do without. Do not teach claim strategy or infringement; suggest an attorney. On a retest use a different invention and a different draft (a hardware tool, a food process).

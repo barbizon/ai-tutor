@@ -1,0 +1,147 @@
+steps:
+  - id: s1
+    type: explain
+    title: Provisional application
+    term: Provisional application
+    body: |
+      A **provisional application** is a low-cost US patent filing that holds your place in line for **12 months**.
+
+      Example: a founder files a 20-page description of her new water filter before a trade show.
+
+      It is a first step, not a patent. Think of it as a dated, sealed record of your invention.
+
+  - id: s2
+    type: explain
+    title: Filing date
+    term: Filing date
+    body: |
+      The **filing date** is the day the USPTO receives your application with a written description and the fee.
+
+      Example: you file on 3 March, so 3 March is your date.
+
+      Why it matters: the US gives rights to the first inventor to file. If someone else files the same idea later, your earlier date counts. Later, when you file the full application, this date can become your priority date.
+
+  - id: s3
+    type: explain
+    title: Patent pending
+    term: Patent pending
+    body: |
+      Once an application is on file, you may say **patent pending**. A provisional counts.
+
+      Example: "Patent pending" printed on a product box after filing.
+
+      It is a notice to the market, not a right. It does not stop anyone from copying you. It tells competitors and investors that a filing exists.
+
+  - id: s4
+    type: explain
+    title: What a provisional does not do
+    body: |
+      Three limits to remember:
+
+      - **No examination.** No examiner reads it or checks if your invention is new.
+      - **No patent.** It can never become a patent by itself.
+      - **It ends after 12 months.** It cannot be extended. If you do nothing, it is abandoned and the date is lost.
+
+      It also needs no claims, oath or declaration, which is why it is cheap and quick.
+
+  - id: s5
+    type: explain
+    title: Nonprovisional application
+    term: Nonprovisional application
+    body: |
+      The **nonprovisional application** is the full application, with claims. This is the one that gets examined and can become a patent.
+
+      Example: filing the full application in month 10 of your 12 months.
+
+      You must file it within 12 months of the provisional to keep your date. The next lesson covers the clock.
+
+  - id: s6
+    type: explain
+    title: Examination and claim
+    term: Examination
+    body: |
+      **Examination** is the USPTO examiner's review of whether your invention is new and non-obvious enough to patent. It happens only for the nonprovisional.
+
+      A **claim** is a numbered sentence at the end of a patent that defines exactly what you own. Example: "1. A filter comprising a housing and a carbon layer..."
+
+      A provisional needs no claims, so it is never examined. That is why "patent pending" does not mean "patent likely".
+
+  - id: s7
+    type: choice
+    title: Check - what do you get?
+    question: A founder files a provisional today. Which statement is true?
+    options:
+      - { key: A, text: "She now owns a patent that lasts 12 months." }
+      - { key: B, text: "She has a filing date and may say \"patent pending\", but no examiner will review it." }
+      - { key: C, text: "An examiner will review it and tell her in a year whether it is patentable." }
+    answer: B
+    why: |
+      A provisional gives a filing date and the right to say "patent pending". It is not a patent and is never examined. Only the nonprovisional is examined.
+    reason: false
+
+  - id: s8
+    type: choice
+    title: Check - what happens after 12 months?
+    question: A founder files a provisional and then does nothing for 13 months. What is the state of her protection?
+    options:
+      - { key: A, text: "The provisional is abandoned; she has no application and has lost the date." }
+      - { key: B, text: "The provisional quietly converts into a nonprovisional." }
+      - { key: C, text: "The provisional stays valid as long as she says \"patent pending\"." }
+    answer: A
+    why: |
+      A provisional does not convert on its own and cannot be extended. Without a nonprovisional within 12 months (or a late filing within 14 months with a petition), the date is lost.
+    reason: false
+
+  - id: s9
+    type: example
+    title: Why founders file one
+    body: |
+      Typical reasons:
+
+      1. **A demo, pitch or launch is coming.** File first, show later. The filing date is set before anyone sees it.
+      2. **Cash is tight.** A provisional costs far less than a full application, and you can file it yourself. USPTO fee is $325 undiscounted, $130 small entity, $65 micro entity (Nov 2026; check uspto.gov before filing).
+      3. **The product is still changing.** You get 12 months to test the market, raise money and improve the idea before paying for the full application.
+      4. **Investors ask.** "Patent pending" shows a filing exists.
+
+      A provisional is a poor fit if you cannot describe how the invention works yet, or if it has been public for more than a year.
+
+  - id: s10
+    type: choice
+    title: Check - match the founder
+    question: |
+      Which founder gains the most from a provisional right now?
+    options:
+      - { key: A, text: "Dev who has working code and a demo to investors next week, with little cash for a full patent." }
+      - { key: B, text: "Maker who sold the product in stores 18 months ago and wants to patent it now." }
+      - { key: C, text: "Founder with only a vague idea and no description of how it would work." }
+    answer: A
+    why: |
+      A has something to describe, a public event coming and limited money. B has probably already lost rights because of the earlier sale. C has nothing specific to file, so the filing would give no real protection.
+    reason: true
+
+  - id: s11
+    type: open
+    kind: practice
+    title: Practice - does a provisional fit you?
+    task: |
+      Use your own invention, or one you invent for this exercise.
+
+      Deliverable: a short note on whether a provisional fits.
+
+      Format and size: 4-6 lines. Line 1: the invention in one sentence. Lines 2-3: what a provisional would give you (use the words filing date, patent pending). Line 4: what it would not give you. Lines 5-6: your decision, and why it suits your timing and budget.
+
+      Format example (different topic): "A folding bike lock. A provisional gives me a filing date before the bike show in May... It will not be examined or become a patent... Decision: file, because I have a prototype and $500."
+
+      Judged on: correct facts about benefits and limits, and a reason tied to your own case.
+    rubric:
+      - name: Benefits and limits are correct
+        max: 60
+        guidance: Mentions the filing date, "patent pending" and 12 months; says no examination, no patent by itself, and that a nonprovisional must follow.
+      - name: Fit to own case
+        max: 40
+        guidance: The decision is justified by specifics such as a coming demo, budget or product stage.
+    variants:
+      - { id: v1, scenario: "Your own invention." }
+      - { id: v2, scenario: "A smart pill box that sends alerts to relatives; the founder will show it at a hospital pitch in 3 weeks." }
+    notes: |
+      Practice only, not gated. Critical misconception: calling a provisional a patent, or saying it protects the invention after 12 months with no further filing. If the learner's invention is already public, ask when, and point to the next lessons without giving a final legal view.

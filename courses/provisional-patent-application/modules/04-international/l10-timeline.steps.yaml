@@ -1,0 +1,137 @@
+steps:
+  - id: s1
+    type: explain
+    title: Month 0 and month 12
+    body: |
+      Every international date is counted from one starting point: the filing date of your provisional. Call it **month 0**. This is your priority date.
+
+      **Month 12** (same day, 12 months later) is the last safe day to file a PCT application or direct foreign applications that claim the provisional. You know this clock from earlier lessons. Abroad, do not count on restoration: treat it as a hard deadline.
+
+  - id: s2
+    type: explain
+    title: Month 18 and month 30
+    body: |
+      The rest of the timeline, still counted from the priority date and not from the PCT filing date:
+      - **Month 18**: the PCT application is published. The invention becomes public.
+      - **Month 30**: the usual limit to enter the national phase. The EPO allows 31 months. A few other offices differ, so check the WIPO time limits table for each country.
+
+      Example: provisional filed 14 September 2027.
+      - Month 12: 14 September 2028
+      - Month 18: 14 March 2029
+      - Month 30: 14 March 2030
+
+  - id: s3
+    type: short
+    title: Check - your month 12
+    question: "Provisional filed 20 May 2027. In what year is the month 12 deadline?"
+    accept:
+      - { number: 2028, tolerance: 0 }
+    why: |
+      20 May 2027 plus 12 months is 20 May 2028.
+
+  - id: s4
+    type: choice
+    title: Check - counting month 30
+    question: You filed the provisional on 1 March 2027 and filed a PCT application on 1 February 2028. When is the usual national phase limit?
+    options:
+      - { key: A, text: "About 1 August 2030, which is 30 months from the PCT filing date." }
+      - { key: B, text: "About 1 September 2029, which is 30 months from the provisional's filing date." }
+      - { key: C, text: "1 March 2028, which is 12 months from the provisional." }
+    answer: B
+    why: |
+      The 30 months run from the priority date, the provisional's filing date, not from the day you filed the PCT application. Filing the PCT early does not give you more time. 1 March 2027 plus 30 months is 1 September 2029.
+    reason: false
+
+  - id: s5
+    type: explain
+    title: Target market
+    term: Target market
+    body: |
+      A **target market** is a country where you will sell, make, or face competitors copying you. A patent there is worth its cost only if one of those is true.
+
+      Example: a drone maker sells in Germany and Japan and has its factory in Vietnam. Those three are target markets. A country where none of the three applies is not, even if it is a PCT member.
+
+      A patent only stops others inside the country that granted it.
+
+  - id: s6
+    type: explain
+    title: Per-country cost
+    term: Per-country cost
+    body: |
+      The PCT delays costs, it does not remove them. At national phase each country brings its own **per-country cost**: filing and examination fees, translation, a local agent, and yearly fees to keep the patent alive.
+
+      Example: entering Japan needs a Japanese translation and a local agent on top of the office fees.
+
+      Do not budget from remembered numbers. Read the current fee pages and ask a patent attorney or agent for translation and agent quotes.
+
+  - id: s7
+    type: explain
+    title: Regional office and country shortlist
+    term: Regional office
+    body: |
+      A **regional office** grants a patent for a group of countries after one entry. Example: the European Patent Office (EPO) handles one application for many European countries. After it grants, you validate in each country you want to keep, which has its own costs.
+
+      Your **country shortlist** is the few countries you will actually enter, picked by business need and cost. Example: 3 countries out of 150+ PCT members. A regional office can be one item on the shortlist.
+
+  - id: s8
+    type: choice
+    title: Check - which countries make the shortlist?
+    question: |
+      A startup sells a kitchen gadget online. 80% of sales are in the US, 15% in Germany and France. A small supplier in Brazil may copy it, but the startup does not sell or make there. Cash at month 30 is limited. Which shortlist is best?
+    options:
+      - { key: A, text: "All 150+ PCT countries, to be safe." }
+      - { key: B, text: "US, plus Germany and France through the EPO. Skip Brazil for now." }
+      - { key: C, text: "Only Brazil, because that is where copying may happen." }
+    answer: B
+    why: |
+      The shortlist follows sales and manufacturing first. US, Germany and France hold 95% of sales, and the EPO covers the two European markets in one entry. Brazil has no sales and no production, so its cost is hard to justify with limited cash. Option A is unaffordable: the PCT does not make a patent in every member country.
+    reason: true
+
+  - id: s9
+    type: example
+    title: Worked example - a full timeline
+    body: |
+      Priority date: 14 September 2027. The startup makes in Vietnam and sells in the US, Germany and Japan. Cash is tight until a funding round expected in 2029.
+      1. Month 12, 14 September 2028: file one PCT application, with the US as the home filing and a priority claim to the provisional. This keeps all options open and defers country costs.
+      2. About month 16-17: the search report and written opinion arrive. If they cite strong prior art, narrow the claims or stop before spending more.
+      3. Month 18, 14 March 2029: the application is published. Anything you wanted secret is now public.
+      4. Month 30, 14 March 2030 (31 for the EPO): enter the shortlist. US, EPO (covering Germany) and Japan. Vietnam is dropped to save cost. Check each date on the WIPO table.
+      5. Cash: the big per-country costs fall at month 30, so plan the funding round to land before it.
+
+  - id: s10
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - build an international timeline
+    task: |
+      Work on the invention in your scenario.
+
+      Deliverable: an international timeline with dates, and a country shortlist with reasons.
+
+      Format and size: 8-12 lines. First a dated timeline: month 0, month 12, month 18 and month 30 (say 31 for the EPO if you use it), all calculated from the provisional's filing date. Then a shortlist of 2-4 countries or regions, each with one business reason, and one country you drop with the reason. Finish with 1-2 lines on per-country cost: which costs arrive at national phase and where you will check current numbers.
+
+      Format example (different topic): "Month 0: 3 Jan 2027. Month 12: 3 Jan 2028, file PCT. Month 18: 3 Jul 2028, published. Month 30: 3 Jul 2029. Keep: Canada, our only buyer. Drop: Australia, no sales and no competitor there."
+
+      Judged on: correct dates counted from the priority date, countries chosen by business need and cost, and correct PCT facts.
+    rubric:
+      - name: Correct deadlines and timeline
+        max: 40
+        guidance: Month 12, month 18 and month 30 are all counted from the provisional's filing date with correct calendar dates; month 12 is treated as hard; the EPO's 31 months, if used, is correct. No date counted from the PCT filing date.
+      - name: Market choice and reasons
+        max: 35
+        guidance: Shortlist follows sales, manufacturing or competitors; one country is dropped with a reason; a regional office is used where sensible. Accept any shortlist with a clear business reason.
+      - name: Cost and PCT facts
+        max: 25
+        guidance: Names national phase costs (fees, translation, local agent, yearly fees); says to check current fee pages and the WIPO time limits table; does not claim the PCT grants a patent or covers every country.
+    variants:
+      - id: v1
+        scenario: |
+          A solar-panel cleaning robot, provisional filed 8 November 2027. Sales planned in the US, Spain, Saudi Arabia and Australia. Manufacturing in China. A funding round is expected around month 20. Cash is tight before it.
+      - id: v2
+        scenario: |
+          A wearable asthma sensor, provisional filed 25 March 2028. Sales planned in the US, Canada, the UK and Japan. Manufacturing by a contractor in Mexico. The founder can spend little before month 24.
+    notes: |
+      Tutor only. Strong answer v1: month 12 = 8 Nov 2028, month 18 = 8 May 2029, month 30 = 8 May 2030 (EPO 31 months = 8 June 2030 if Spain via EPO). Shortlist should follow the four markets plus China as the factory; a reasonable choice is US, EPO or Spain, and one of Saudi Arabia, Australia or China with a reason. Funding round at month 20 fits before month 30, which is a good point. Accept different shortlists with reasons.
+      v2: month 12 = 25 Mar 2029, month 18 = 25 Sep 2029, month 30 = 25 Sep 2030 (EPO 31 months = 25 Oct 2030, relevant only if the UK were via EPO, but the UK is also an EPC state so a UK entry can come through the EPO). Mexico is the contractor's country, so manufacturing there can justify filing, but a learner may reasonably drop it. Low spend before month 24 favours the PCT.
+      Critical misconceptions that fail the gate: counting 30 months from the PCT filing date; believing a PCT filing after month 12 still claims the provisional; believing one national phase entry gives a patent in every PCT country.
+      Do not require exact fees or exact national deadlines beyond the WIPO table check. For a retest use a different invention and different dates.

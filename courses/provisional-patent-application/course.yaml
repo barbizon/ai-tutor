@@ -1,0 +1,56 @@
+id: provisional-patent-application
+title: "Provisional Patent Application: File One Yourself (US)"
+description: What a US provisional patent application is, why founders file it, how to prepare and file one with the USPTO, and how to take it international through the PCT.
+category: intellectual property
+audience: Founders and inventors filing in the US, no legal background. About 4-6 hours in total.
+style: practical
+icon: "📄"
+color: "#2f6f9f"
+defaultPassMark: 70
+modules:
+  - id: m1-why
+    title: What a provisional is and why file it
+    file: modules/01-why/module.md
+    lessons:
+      - { id: l1-what, title: "What a provisional does, why founders file it", file: modules/01-why/l1-what.md }
+      - { id: l2-deadlines, title: "The 12-month clock", file: modules/01-why/l2-deadlines.md, gate: true }
+      - { id: l3-before, title: "Before you file: disclosure and checks", file: modules/01-why/l3-before.md }
+    exam:
+      id: exam-m1
+      title: "Module 1 exam: Decide and time it"
+      file: modules/01-why/exam.md
+      rubricSplit: { "Correct facts about benefits and limits": 40, "Deadline calculation": 30, "Judgement on a founder scenario": 30 }
+  - id: m2-prepare
+    title: Prepare the application
+    file: modules/02-prepare/module.md
+    lessons:
+      - { id: l4-write, title: "Write the description", file: modules/02-prepare/l4-write.md, gate: true }
+      - { id: l5-drawings, title: "Drawings and variations", file: modules/02-prepare/l5-drawings.md }
+      - { id: l6-review, title: "Optional claims and review checklist", file: modules/02-prepare/l6-review.md, gate: true }
+    exam:
+      id: exam-m2
+      title: "Module 2 exam: Draft a provisional"
+      file: modules/02-prepare/exam.md
+      rubricSplit: { "Description completeness": 40, "Variations and alternatives covered": 25, "Drawings match text": 20, "Plain, consistent terms": 15 }
+  - id: m3-file
+    title: File it and what comes next
+    file: modules/03-file/module.md
+    lessons:
+      - { id: l7-filing, title: "Entity status, fees and Patent Center", file: modules/03-file/l7-filing.md, gate: true }
+      - { id: l8-after, title: "After filing and common mistakes", file: modules/03-file/l8-after.md, gate: true }
+    exam:
+      id: exam-m3
+      title: "Module 3 exam: File and plan"
+      file: modules/03-file/exam.md
+      rubricSplit: { "Correct filing steps and cover sheet": 35, "Fees and entity status": 20, "12-month plan": 30, "Spotting mistakes": 15 }
+  - id: m4-international
+    title: Going international
+    file: modules/04-international/module.md
+    lessons:
+      - { id: l9-pct, title: "Priority abroad and the PCT route", file: modules/04-international/l9-pct.md, gate: true }
+      - { id: l10-timeline, title: "International timeline and choosing countries", file: modules/04-international/l10-timeline.md, gate: true }
+    exam:
+      id: exam-m4
+      title: "Module 4 exam: Plan international protection"
+      file: modules/04-international/exam.md
+      rubricSplit: { "Correct deadlines and timeline": 40, "Correct PCT facts and limits": 30, "Market and cost judgement": 30 }
