@@ -76,4 +76,9 @@ server.registerTool('log_correction', {
   },
 }, (a) => reply(tools.logCorrection(enrollmentId, a)));
 
+server.registerTool('park_question', {
+  description: 'Park an off-topic learner question for later: it goes to the learner\'s Later list. Answer it in one line at most, then return to the step.',
+  inputSchema: { question: z.string() },
+}, (a) => reply(tools.parkQuestion(enrollmentId, a)));
+
 await server.connect(new StdioServerTransport());

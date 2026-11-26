@@ -299,7 +299,7 @@ test('current lesson messages only; item endpoint returns recap, key terms, grad
 test('insights: empty when nothing was corrected', async () => {
   const d = await json('/api/courses/two-modules/insights');
   assert.deepEqual([d.items, d.recent], [[], []]);
-  assert.deepEqual(Object.values(d.totals), [0, 0, 0, 0, 0]);
+  assert.deepEqual(Object.values(d.totals), [0, 0, 0, 0, 0, 0]);
   assert.equal((await fetch(base + '/api/courses/nope/insights')).status, 404);
 });
 
@@ -318,12 +318,109 @@ test('insights aggregate two runs in course order, grouped by concept, with caus
   log(b, 'x1', 'Idempotency', 'slip', 6);
   const d = await json('/api/courses/two-modules/insights');
   assert.deepEqual(d.items.map((i: any) => [i.itemId, i.count]), [['x1', 5], ['y1', 1]]);
-  assert.deepEqual(d.totals, { 'unclear-material': 1, 'missing-prerequisite': 0, misconception: 2, slip: 2, 'tutor-error': 1 });
+  assert.deepEqual(d.totals, { 'unclear-material': 1, 'missing-prerequisite': 0, misconception: 2, slip: 2, 'tutor-error': 1, 'generated-variant': 0 });
   const idem = d.items[0].concepts[0];
   assert.deepEqual([idem.concept, idem.count], ['Idempotency', 4]);
-  assert.deepEqual(idem.causes, { 'unclear-material': 1, 'missing-prerequisite': 0, misconception: 2, slip: 1, 'tutor-error': 0 });
+  assert.deepEqual(idem.causes, { 'unclear-material': 1, 'missing-prerequisite': 0, misconception: 2, slip: 1, 'tutor-error': 0, 'generated-variant': 0 });
   assert.deepEqual(idem.examples.map((e: any) => [e.learnerSaid, e.run]), [['said 6', 'Run 2'], ['said 5', 'Run 2'], ['said 3', 'Run 2']]);
   assert.equal(d.recent.length, 6);
   assert.equal(d.recent[0].learnerSaid, 'said 6');
   assert.equal(d.recent[0].itemTitle, 'Lesson X1');
+});
+
+// ---- syllabus player API
+const playerOf = (eid: string) => json(`/api/enrollments/${eid}/player`);
+const act = (eid: string, what: string, body: unknown = {}) => post(`/api/enrollments/${eid}/player/${what}`, body);
+
+test('player: state, Next, choice and short answers as JSON', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  const s = await playerOf(eid);
+  assert.deepEqual([s.mode, s.index, s.current.id, s.item.id], ['steps', 0, 's1', 'l1']);
+  assert.equal((await act(eid, 'next')).status, 200);
+  await act(eid, 'next'); await act(eid, 'next');
+  assert.equal((await act(eid, 'next')).status, 409);
+  assert.deepEqual(await (await act(eid, 'next')).json(), { error: 'step-not-done' });
+  assert.deepEqual(await (await act(eid, 'answer', { answer: 'A' })).json(), { correct: false, why: 'Throughput is a rate.' });
+  assert.deepEqual(await (await act(eid, 'answer', { answer: 'B' })).json(), { error: 'already-answered' });
+  assert.equal((await act(eid, 'answer', {})).status, 400);
+});
+
+test('player: an open answer streams thread, text and done; the thread then takes follow-ups until the limit', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  for (const step of ['next', 'next', 'next']) await act(eid, step);
+  await act(eid, 'answer', { answer: 'B' }); await act(eid, 'next');
+  await act(eid, 'answer', { answer: '900' }); await act(eid, 'next');
+  const ev = await events(await act(eid, 'answer', { answer: 'SCORE=75 my estimate' }));
+  assert.deepEqual(ev[0], { type: 'thread', id: 't1', mode: 'grade', stepId: 's6' });
+  assert.ok(ev.some((e) => e.type === 'text'));
+  assert.equal(ev.at(-1).type, 'done');
+  const s = await playerOf(eid);
+  assert.equal(s.steps[5].result.total, 75);
+  assert.equal(s.canNext, true);
+
+  assert.equal((await events(await act(eid, 'thread/t1', { message: 'why?' }))).at(-1).type, 'done');
+  await (await act(eid, 'thread/t1', { message: 'and?' })).text();
+  const over = await act(eid, 'thread/t1', { message: 'one more' });
+  assert.equal(over.status, 409);
+  assert.deepEqual(await over.json(), { error: 'thread-limit' });
+  assert.equal((await playerOf(eid)).threads[0].open, false);
+});
+
+test('player: starting a thread validates step, mode and message; a second AI call while one streams is busy', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  assert.equal((await act(eid, 'thread', { stepId: 'nope', mode: 'ask', message: 'x' })).status, 404);
+  assert.equal((await act(eid, 'thread', { stepId: 's1', mode: 'grade', message: 'x' })).status, 400);
+  assert.equal((await act(eid, 'thread', { stepId: 's1', mode: 'ask', message: ' ' })).status, 400);
+  const first = act(eid, 'thread', { stepId: 's1', mode: 'ask', message: 'SLOW question' });
+  await sleep(0);
+  const second = await act(eid, 'thread', { stepId: 's1', mode: 'explain', message: 'again' });
+  assert.deepEqual([second.status, await second.json()], [409, { error: 'busy' }]);
+  await (await first).text();
+});
+
+test('player: leaving mid-thread stops it and the thread can be continued', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  const ctl = new AbortController();
+  const req = fetch(base + `/api/enrollments/${eid}/player/thread`, { method: 'POST', signal: ctl.signal,
+    body: JSON.stringify({ stepId: 's1', mode: 'ask', message: 'SLOW leave' }) }).catch(() => {});
+  await sleep(50);
+  ctl.abort();
+  await req;
+  await sleep(100);
+  const t = (await playerOf(eid)).threads[0];
+  assert.match(t.messages.at(-1).text, /\(stopped\)$/);
+  assert.equal(t.open, true);
+  assert.equal((await act(eid, 'thread/t1', { message: 'back' })).status, 200);
+});
+
+test('player: known terms skip their explain step; free chat is refused in steps mode', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  const s = await (await act(eid, 'known', { term: 'Backlog' })).json();
+  assert.equal(s.current.id, 's2');
+  assert.equal((await act(eid, 'known', {})).status, 400);
+  const turn = await post(`/api/enrollments/${eid}/turn`, { message: 'hello' });
+  assert.deepEqual([turn.status, await turn.json()], [409, { error: 'steps-mode' }]);
+});
+
+test('player: a lesson without steps is chat mode, its player calls are refused, an unknown run is 404', async () => {
+  const eid = (await enroll('boiled-eggs')).id;
+  assert.equal((await playerOf(eid)).mode, 'chat');
+  assert.deepEqual(await (await act(eid, 'next')).json(), { error: 'chat-mode' });
+  assert.equal((await post(`/api/enrollments/${eid}/turn`, { message: null })).status, 200);
+  assert.equal((await fetch(base + '/api/enrollments/nope/player')).status, 404);
+});
+
+test('player: the gated step ends the lesson through the API and the run detail keeps working', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  for (const step of ['next', 'next', 'next']) await act(eid, step);
+  await act(eid, 'answer', { answer: 'B' }); await act(eid, 'next');
+  await act(eid, 'answer', { answer: '900' }); await act(eid, 'next');
+  await (await act(eid, 'answer', { answer: 'practice' })).text(); await act(eid, 'next');
+  await (await act(eid, 'answer', { answer: 'SCORE=50 first' })).text();
+  const ev = await events(await act(eid, 'answer', { answer: 'SCORE=100 second' }));
+  assert.deepEqual(ev.find((e) => e.type === 'advanced'), { type: 'advanced', from: 'l1', to: 'l2' });
+  const d = await json(`/api/enrollments/${eid}`);
+  assert.equal(d.enrollment.position, 'l2');
+  assert.equal(d.gates.l1, 'passed');
+  assert.equal((await playerOf(eid)).mode, 'chat');
 });

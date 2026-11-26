@@ -1,0 +1,105 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { loadCourse } from './courses.ts';
+import {
+  appendMessage, enrollmentDir, getProgress, getThread, listThreads, readMessages, saveProgress, saveThread,
+} from './enrollment.ts';
+import type { Message, Thread, ThreadMode } from './enrollment.ts';
+import { getRunner } from './engines/index.ts';
+import type { EngineEvent } from './engines/types.ts';
+import { buildThreadPrompt } from './prompt.ts';
+import { runGuarded } from './session.ts';
+import { loadSteps } from './steps.ts';
+
+export const THREAD_MAX_LEARNER_MESSAGES = 3;
+
+export function threadMessages(eid: string, tid: string): Message[] {
+  return readMessages(eid).filter((m) => m.threadId === tid);
+}
+
+export function learnerCount(eid: string, tid: string): number {
+  return threadMessages(eid, tid).filter((m) => m.role === 'learner').length;
+}
+
+// a variant thread is one-shot; the others take learner messages until the limit
+export function threadOpen(eid: string, t: Thread): boolean {
+  return t.mode !== 'variant' && learnerCount(eid, t.id) < THREAD_MAX_LEARNER_MESSAGES;
+}
+
+export function createThread(eid: string, a: { itemId: string; stepId: string; mode: ThreadMode; assessmentId?: string }): Thread {
+  const t: Thread = { id: `t${listThreads(eid).length + 1}`, ...a, sessionId: null, at: new Date().toISOString() };
+  saveThread(eid, t);
+  return t;
+}
+
+// `variant`: the scenario of the current attempt, for the step block of the prompt
+export function runThreadTurn(eid: string, tid: string, learnerText: string | null, variant: string | null,
+                              onEvent: (e: EngineEvent) => void): Promise<void> {
+  return runGuarded(eid, (signal) => doThreadTurn(eid, tid, learnerText, variant, onEvent, signal));
+}
+
+async function doThreadTurn(eid: string, tid: string, learnerText: string | null, variant: string | null,
+                            onEvent: (e: EngineEvent) => void, signal: AbortSignal): Promise<void> {
+  const start = getProgress(eid)!;
+  const thread = getThread(eid, tid)!;
+  const course = loadCourse(start.courseId);
+  const item = course.items.find((i) => i.id === thread.itemId)!;
+  const step = loadSteps(course, item)!.find((s) => s.id === thread.stepId)!;
+
+  const before = threadMessages(eid, tid);
+  let message: string;
+  if (thread.mode === 'variant' || learnerText === null) {
+    message = 'Write the new scenario now.';
+  } else {
+    const n = before.filter((m) => m.role === 'learner').length + 1;
+    const last = n >= THREAD_MAX_LEARNER_MESSAGES ? ' This is the last message: close the thread.' : '';
+    message = `[Learner message ${n} of ${THREAD_MAX_LEARNER_MESSAGES}.${last}] ${learnerText}`;
+    // a fresh session (the thread was stopped) has not seen the conversation so far
+    if (!thread.sessionId && before.length) {
+      message = `Conversation so far in this thread:\n${before.map((m) => `${m.role}: ${m.text}`).join('\n')}\n\n${message}`;
+    }
+    appendMessage(eid, { role: 'learner', text: learnerText, at: new Date().toISOString(), itemId: thread.itemId, threadId: tid });
+  }
+
+  const events: EngineEvent[] = [];
+  let text = '';
+  let error: string | null = null;
+  let usage = { input: 0, cached: 0, output: 0 };
+  const result = await getRunner(start.engine)({
+    enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
+    model: start.model, sessionId: thread.sessionId, signal,
+    onEvent: (e) => {
+      events.push(e);
+      if (e.type === 'text') text += e.delta;
+      if (e.type === 'error') error = e.message;
+      if (e.type === 'usage') usage = { input: e.input, cached: e.cached, output: e.output };
+      onEvent(e);
+    },
+  });
+
+  const now = new Date().toISOString();
+  const tag = { itemId: thread.itemId, threadId: tid };
+  if (signal.aborted) {
+    if (text) appendMessage(eid, { role: 'tutor', text: text + ' …(stopped)', at: now, ...tag });
+    saveThread(eid, { ...thread, sessionId: null });
+    return;
+  }
+  if (text) appendMessage(eid, { role: 'tutor', text, at: now, ...tag });
+  if (!result.ok) appendMessage(eid, { role: 'system', text: error ?? 'The tutor engine failed.', at: now, ...tag });
+  if (result.sessionId) {
+    const dir = path.join(enrollmentDir(eid), 'transcripts');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.appendFileSync(path.join(dir, `${result.sessionId}.jsonl`), events.map((e) => JSON.stringify(e)).join('\n') + '\n');
+    saveThread(eid, { ...thread, sessionId: result.ok ? result.sessionId : thread.sessionId });
+  }
+
+  // the MCP server may have changed progress.json during the turn, so re-read it
+  const p = getProgress(eid)!;
+  p.lastActivityAt = now;
+  if (result.ok) {
+    p.tokens = {
+      input: p.tokens.input + usage.input, cached: (p.tokens.cached ?? 0) + usage.cached, output: p.tokens.output + usage.output,
+    };
+  }
+  saveProgress(p);
+}

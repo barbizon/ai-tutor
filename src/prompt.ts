@@ -4,8 +4,9 @@ import { ROOT } from './paths.ts';
 import { readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
-import { lastNotes, readAttempts, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
-import type { AttemptRecord, Progress } from './enrollment.ts';
+import { knownTerms, lastNotes, readAttempts, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
+import type { AttemptRecord, Progress, Thread } from './enrollment.ts';
+import type { Step } from './steps.ts';
 
 const MAX_NOTES = 15;
 
@@ -97,4 +98,58 @@ export function buildSystemPrompt(course: Course, p: Progress): string {
 export function buildTurnMessage(eid: string, learnerText: string | null, p: Progress): string {
   const prefix = p.session && p.session.passMarkSeen !== p.passMark ? `[Pass mark changed to ${p.passMark}.] ` : '';
   return prefix + (learnerText ?? '[The learner opened the console. Greet briefly and start or resume.]');
+}
+
+// the "## <heading>" sections of the platform rules whose heading starts with one of `names`
+function ruleSections(names: string[]): string {
+  const rules = fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8');
+  return rules.split(/^(?=## )/m).filter((sec) => names.some((n) => sec.startsWith(`## ${n}`))).join('\n').trim();
+}
+
+// the lesson's "## Key terms" section, definitions included
+function keyTermsSection(course: Course, itemFile: string): string {
+  const text = readCourseFile(course, itemFile);
+  const start = text.search(/^## Key terms/m);
+  if (start < 0) return '';
+  const rest = text.slice(start);
+  const end = rest.slice(3).search(/^## /m);
+  return (end < 0 ? rest : rest.slice(0, end + 3)).trim();
+}
+
+function stepBlock(step: Step, variant: string | null): string {
+  const out = [`Step ${step.id} (${step.type})${step.title ? `: ${step.title}` : ''}`];
+  if (step.type === 'explain' || step.type === 'example') out.push(step.body.trim());
+  if (step.type === 'choice') {
+    out.push(`Question: ${step.question}`, ...step.options.map((o) => `${o.key}. ${o.text}`),
+      `Correct answer: ${step.answer}`, `Why: ${step.why ?? ''}`);
+  }
+  if (step.type === 'short') {
+    out.push(`Question: ${step.question}`, `Accepted: ${step.accept.map((a) => 'number' in a ? `${a.number} (tolerance ${a.tolerance ?? 0})` : a.text).join('; ')}`,
+      `Why: ${step.why ?? ''}`);
+  }
+  if (step.type === 'open') {
+    out.push(`Task:\n${step.task.trim()}`);
+    if (variant) out.push(`Scenario for this attempt: ${variant}`);
+    out.push('Rubric:', ...step.rubric.map((r) => `- ${r.name} ${r.max}: ${r.guidance ?? ''}`));
+    if (step.notes) out.push(`Tutor-only notes:\n${step.notes.trim()}`);
+  }
+  return out.join('\n');
+}
+
+// A thread's whole context: the thread rules, the course persona, the one step, the lesson's Key terms and what is known
+// about the learner. No outline, no other lessons, no history outside the thread.
+export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, step: Step, variant: string | null): string {
+  const item = course.items.find((i) => i.id === thread.itemId)!;
+  const notes = lastNotes(p.id, MAX_NOTES);
+  const known = knownTerms(p.id);
+  return [
+    ruleSections(['Tone', 'Offer choices', 'Grading', 'Corrections', 'Threads']),
+    readCourseFile(course, 'tutor.md').trim(),
+    [`# This thread`, `Mode: ${thread.mode}`, `Lesson: ${item.id} ${item.title}`,
+      ...(thread.assessmentId ? [`Assessment id: ${thread.assessmentId}`] : []),
+      `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
+    `# The step\n${stepBlock(step, variant)}`,
+    `# Lesson key terms\n${keyTermsSection(course, item.file) || 'none'}`,
+    `# Learner\nKnown terms: ${known.join(', ') || 'none'}\nLearner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
+  ].join('\n\n');
 }

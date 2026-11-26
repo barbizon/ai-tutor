@@ -1,0 +1,296 @@
+import { loadCourse } from './courses.ts';
+import type { Course, Item } from './courses.ts';
+import {
+  appendAttempt, appendCorrection, appendNote, getProgress, getThread, knownTerms, listThreads, readAttempts, readParked, saveProgress,
+} from './enrollment.ts';
+import type { AttemptRecord, Progress, Thread, ThreadMode } from './enrollment.ts';
+import { stripChoices } from './dashboard.ts';
+import { isPass } from './grading.ts';
+import { checkShort, loadSteps, stepLabel } from './steps.ts';
+import type { ChoiceStep, OpenStep, ShortStep, Step } from './steps.ts';
+import { THREAD_MAX_LEARNER_MESSAGES, createThread, learnerCount, runThreadTurn, threadMessages, threadOpen } from './threads.ts';
+import { isBusy } from './session.ts';
+import { advance, effectiveScores, gateStatus, publishRubric } from './tools.ts';
+
+export class PlayerError extends Error {
+  status: number;
+  constructor(status: number, code: string) { super(code); this.status = status; }
+}
+
+type Ctx = { p: Progress; course: Course; item: Item; steps: Step[]; attempts: AttemptRecord[] };
+type Rubric = Extract<AttemptRecord, { type: 'rubric' }>;
+export type Variant = { id: string; scenario: string; generated?: boolean };
+export type PlayerEvent = unknown;
+
+// null = chat mode: the position has no steps file (or the course is completed)
+export function playerCtx(eid: string): Ctx | null {
+  const p = getProgress(eid);
+  if (!p) return null;
+  const course = loadCourse(p.courseId);
+  const item = course.items.find((i) => i.id === p.position);
+  const steps = item && loadSteps(course, item);
+  return item && steps?.length ? { p, course, item, steps, attempts: readAttempts(eid) } : null;
+}
+
+function needCtx(eid: string): Ctx {
+  const c = playerCtx(eid);
+  if (!c) throw new PlayerError(409, 'chat-mode');
+  return c;
+}
+
+const isKnownExplain = (s: Step, known: string[]) => s.type === 'explain' && !!s.term
+  && known.some((k) => k === s.term!.toLowerCase() || k === s.term!.replace(/\s*\(.*\)\s*$/, '').toLowerCase());
+
+// the index of the first step from `from` on that is not an explain step of a known term (the last step is never skipped)
+function settle(eid: string, c: Ctx, from: number): number {
+  const known = knownTerms(eid);
+  let i = from;
+  while (i < c.steps.length - 1 && isKnownExplain(c.steps[i], known)) i++;
+  return i;
+}
+
+function setIndex(eid: string, i: number): void {
+  const p = getProgress(eid)!;
+  saveProgress({ ...p, stepIndex: i });
+}
+
+function currentIndex(eid: string, c: Ctx): number {
+  const stored = Math.min(c.p.stepIndex ?? 0, c.steps.length - 1);
+  const i = settle(eid, c, stored);
+  if (i !== (c.p.stepIndex ?? 0)) setIndex(eid, i);
+  return i;
+}
+
+const lastStepRecord = (c: Ctx, step: Step) =>
+  c.attempts.findLast((a) => a.type === 'step' && a.itemId === c.item.id && a.stepId === step.id) as Extract<AttemptRecord, { type: 'step' }> | undefined;
+
+const stepRubrics = (c: Ctx, step: Step) =>
+  c.attempts.filter((a): a is Rubric => a.type === 'rubric' && a.gateId === c.item.id && a.stepId === step.id);
+
+// every graded attempt of an open step, oldest first, judged at the current pass mark
+function openGrades(c: Ctx, step: Step) {
+  const ids = new Set(stepRubrics(c, step).map((r) => r.assessmentId));
+  return effectiveScores(c.attempts).filter((s) => ids.has(s.assessmentId))
+    .map((s) => ({ assessmentId: s.assessmentId, total: s.result.total, critical: s.result.critical, passed: isPass(s.result, c.p.passMark) }));
+}
+
+function stepResult(c: Ctx, step: Step) {
+  if (step.type === 'choice' || step.type === 'short') {
+    const r = lastStepRecord(c, step);
+    return r && { correct: r.correct, answer: r.answer };
+  }
+  if (step.type === 'open') return openGrades(c, step).at(-1);
+  return undefined;
+}
+
+// can the learner move on from this step? A gated open step needs a pass at the current pass mark.
+function complete(c: Ctx, step: Step): boolean {
+  if (step.type === 'choice' || step.type === 'short') return !!lastStepRecord(c, step);
+  if (step.type === 'open') {
+    const grades = openGrades(c, step);
+    return step.gate ? grades.some((g) => g.passed) : grades.length > 0;
+  }
+  return true;
+}
+
+// what the learner may see of a step: tutor-only fields are removed, answers and explanations only after answering
+function publicStep(c: Ctx, step: Step) {
+  if (step.type === 'explain' || step.type === 'example') return step;
+  const answered = step.type !== 'open' && !!lastStepRecord(c, step);
+  const { id, title, type } = step;
+  if (step.type === 'choice') {
+    return { id, title, type, question: step.question, options: step.options, reason: step.reason === true,
+      ...(answered ? { answer: step.answer, why: step.why } : {}) };
+  }
+  if (step.type === 'short') return { id, title, type, question: step.question, ...(answered ? { why: step.why } : {}) };
+  return { id, title, type, kind: step.kind, gate: step.gate === true, task: step.task,
+    rubric: step.rubric.map((r) => ({ name: r.name, max: r.max })) };
+}
+
+// the scenario the AI wrote for a variant thread: its last finished tutor message
+function generatedScenario(eid: string, t: Thread): string | null {
+  const m = threadMessages(eid, t.id).findLast((x) => x.role === 'tutor' && !x.text.endsWith('…(stopped)'));
+  return m ? stripChoices(m.text).trim() : null;
+}
+
+// the scenario of the learner's next attempt at an open step: the written variants one per attempt, then AI-written ones
+function variantFor(eid: string, c: Ctx, step: OpenStep): { variant: Variant | null; needsVariant: boolean } {
+  const written = step.variants ?? [];
+  if (!written.length) return { variant: null, needsVariant: false };
+  const n = stepRubrics(c, step).length;
+  if (n < written.length) return { variant: written[n], needsVariant: false };
+  const generated = listThreads(eid).filter((t) => t.mode === 'variant' && t.itemId === c.item.id && t.stepId === step.id)
+    .flatMap((t) => generatedScenario(eid, t) ?? []);
+  const scenario = generated[n - written.length];
+  return scenario ? { variant: { id: `generated-${n - written.length + 1}`, scenario, generated: true }, needsVariant: false }
+    : { variant: null, needsVariant: true };
+}
+
+export function playerState(eid: string) {
+  const c = playerCtx(eid);
+  if (!c) {
+    const p = getProgress(eid)!;
+    const item = loadCourse(p.courseId).items.find((i) => i.id === p.position);
+    return { mode: 'chat' as const, item: item ? { id: item.id, title: item.title, kind: item.kind, gated: item.gated } : null };
+  }
+  const index = currentIndex(eid, c);
+  const step = c.steps[index];
+  const canNext = complete(c, step);
+  return {
+    mode: 'steps' as const,
+    item: { id: c.item.id, title: c.item.title, kind: c.item.kind, gated: c.item.gated },
+    steps: c.steps.map((s, i) => ({ id: s.id, type: s.type, title: s.title, done: i < index || (i === index && canNext && s.type !== 'explain' && s.type !== 'example'), result: stepResult(c, s) })),
+    index,
+    current: publicStep(c, step),
+    canNext,
+    ...(step.type === 'open' ? variantFor(eid, c, step) : {}),
+    threads: listThreads(eid).filter((t) => t.itemId === c.item.id).map((t) => ({
+      id: t.id, stepId: t.stepId, mode: t.mode, open: threadOpen(eid, t),
+      remaining: THREAD_MAX_LEARNER_MESSAGES - learnerCount(eid, t.id),
+      messages: threadMessages(eid, t.id).map((m) => ({ role: m.role, text: m.text, at: m.at })),
+    })),
+    later: readParked(eid).map((q) => ({ text: q.text, at: q.at, itemId: q.itemId })),
+    gate: c.item.gated ? gateStatus(c.course, c.p, c.attempts)[c.item.id] : null,
+  };
+}
+
+// The lesson is over: write the recap from data and move the position on. Returns where the learner went.
+function finishLesson(eid: string, c: Ctx): { from: string; to: string } {
+  const checks = c.attempts.filter((a): a is Extract<AttemptRecord, { type: 'step' }> => a.type === 'step' && a.itemId === c.item.id);
+  const latestChecks = new Map(checks.map((a) => [a.stepId, a.correct]));
+  const grades = effectiveScores(c.attempts).filter((s) => s.gateId === c.item.id);
+  const weak = [...new Set(grades.at(-1)?.result.items.filter((i) => i.earned < i.max).map((i) => i.name) ?? [])];
+  const known = knownTerms(eid);
+  const recap = [
+    `Finished the written steps.`,
+    latestChecks.size ? `Checks: ${[...latestChecks.values()].filter(Boolean).length}/${latestChecks.size} correct.` : '',
+    grades.length ? `Scores: ${grades.map((g) => g.result.total).join(', ')}.` : '',
+    weak.length ? `Weak: ${weak.join(', ')}.` : '',
+    known.length ? `Known terms: ${known.join(', ')}.` : '',
+  ].filter(Boolean).join(' ');
+  const next = c.course.items[c.course.items.findIndex((i) => i.id === c.item.id) + 1];
+  const to = next?.id ?? 'completed';
+  const r = advance(eid, { to, recap });
+  if (!r.ok) throw new PlayerError(409, r.text);
+  return { from: c.item.id, to };
+}
+
+// on the last step, complete, with the gate passed at the current pass mark: the lesson is done
+function maybeFinish(eid: string): { from: string; to: string } | null {
+  const c = playerCtx(eid);
+  if (!c) return null;
+  const index = currentIndex(eid, c);
+  const gateOpen = c.item.gated && gateStatus(c.course, c.p, c.attempts)[c.item.id] !== 'passed';
+  return index === c.steps.length - 1 && complete(c, c.steps[index]) && !gateOpen ? finishLesson(eid, c) : null;
+}
+
+export function next(eid: string) {
+  const c = needCtx(eid);
+  const index = currentIndex(eid, c);
+  if (!complete(c, c.steps[index])) throw new PlayerError(409, 'step-not-done');
+  if (index < c.steps.length - 1) {
+    setIndex(eid, settle(eid, c, index + 1));
+    return playerState(eid);
+  }
+  if (!maybeFinish(eid)) throw new PlayerError(409, 'gate-open');
+  return { ...playerState(eid), advancedFrom: c.item.id };
+}
+
+export function known(eid: string, term: unknown) {
+  const c = needCtx(eid);
+  if (typeof term !== 'string' || !term.trim()) throw new PlayerError(400, 'term is required');
+  appendNote(eid, `knows: ${term.trim()}`);
+  currentIndex(eid, c);      // skips the current explain step if it teaches this term
+  return playerState(eid);
+}
+
+export type Run = (onEvent: (e: PlayerEvent) => void) => Promise<void>;
+
+// runs one thread turn, then lets the lesson finish when that turn completed it
+function runThread(eid: string, t: Thread, text: string | null, variant: string | null): Run {
+  return async (onEvent) => {
+    onEvent({ type: 'thread', id: t.id, mode: t.mode, stepId: t.stepId });
+    await runThreadTurn(eid, t.id, text, variant, onEvent);
+    if (t.mode === 'variant') {
+      const scenario = generatedScenario(eid, t);
+      const c = playerCtx(eid);
+      if (scenario && c) {
+        const step = c.steps.find((s) => s.id === t.stepId)!;
+        appendCorrection(eid, {
+          itemId: c.item.id, enrollmentId: eid, courseId: c.course.id, at: new Date().toISOString(), concept: stepLabel(step),
+          learnerSaid: `used all ${(step as OpenStep).variants?.length ?? 0} written scenarios`,
+          correction: 'the AI wrote a new scenario for the next attempt', cause: 'generated-variant',
+        });
+      }
+    }
+    const done = maybeFinish(eid);
+    if (done) onEvent({ type: 'advanced', ...done });
+  };
+}
+
+const currentOpenVariant = (eid: string, c: Ctx, step: Step) => step.type === 'open' ? variantFor(eid, c, step).variant?.scenario ?? null : null;
+
+// choice/short: checked at once. open: rubric published, grade thread created; `run` streams it.
+export function answer(eid: string, text: unknown):
+  { checked: { correct: boolean; why?: string } } | { run: Run } {
+  const c = needCtx(eid);
+  const step = c.steps[currentIndex(eid, c)];
+  if (typeof text !== 'string' || !text.trim()) throw new PlayerError(400, 'answer is required');
+  if (step.type === 'explain' || step.type === 'example') throw new PlayerError(409, 'nothing-to-answer');
+  if (step.type === 'choice' || step.type === 'short') {
+    if (lastStepRecord(c, step)) throw new PlayerError(409, 'already-answered');
+    const choice = step as ChoiceStep;
+    if (step.type === 'choice' && !choice.options.some((o) => o.key === text.trim())) throw new PlayerError(400, 'unknown option');
+    const correct = step.type === 'choice' ? text.trim() === choice.answer : checkShort(step as ShortStep, text);
+    appendAttempt(eid, { type: 'step', itemId: c.item.id, stepId: step.id, answer: text.trim(), correct, at: new Date().toISOString() });
+    return { checked: { correct, why: step.why } };
+  }
+  if (complete(c, step)) throw new PlayerError(409, 'already-passed');
+  if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  const { variant, needsVariant } = variantFor(eid, c, step);
+  if (needsVariant) throw new PlayerError(409, 'variant-needed');
+  const scenario = variant?.scenario ?? stepLabel(step);
+  const pub = publishRubric(eid, {
+    gateId: c.item.id, stepId: step.id, kind: step.kind, scenario, items: step.rubric.map((r) => ({ name: r.name, max: r.max })),
+  });
+  if (!pub.ok) throw new PlayerError(409, pub.text);
+  const assessmentId = pub.text.match(/Rubric published as (\S+)\./)![1];
+  const t = createThread(eid, { itemId: c.item.id, stepId: step.id, mode: 'grade', assessmentId });
+  return { run: runThread(eid, t, text, scenario) };
+}
+
+// the gated step has used every written scenario: the AI writes the next one in a one-shot thread
+export function newVariant(eid: string): { run: Run } {
+  const c = needCtx(eid);
+  const step = c.steps[currentIndex(eid, c)];
+  if (step.type !== 'open' || !variantFor(eid, c, step).needsVariant) throw new PlayerError(409, 'no-variant-needed');
+  if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  const t = createThread(eid, { itemId: c.item.id, stepId: step.id, mode: 'variant' });
+  return { run: runThread(eid, t, null, null) };
+}
+
+const ASK_MODES: ThreadMode[] = ['ask', 'explain', 'reason'];
+
+export function startThread(eid: string, stepId: unknown, mode: unknown, message: unknown): { run: Run } {
+  const c = needCtx(eid);
+  const step = c.steps.find((s) => s.id === stepId);
+  if (!step) throw new PlayerError(404, 'step not found');
+  if (!ASK_MODES.includes(mode as ThreadMode)) throw new PlayerError(400, 'mode must be ask, explain or reason');
+  if (typeof message !== 'string' || !message.trim()) throw new PlayerError(400, 'message is required');
+  if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  const t = createThread(eid, { itemId: c.item.id, stepId: step.id, mode: mode as ThreadMode });
+  return { run: runThread(eid, t, message, currentOpenVariant(eid, c, step)) };
+}
+
+export function continueThread(eid: string, tid: string, message: unknown): { run: Run } {
+  const t = getThread(eid, tid);
+  if (!t || t.mode === 'variant') throw new PlayerError(404, 'thread not found');
+  if (typeof message !== 'string' || !message.trim()) throw new PlayerError(400, 'message is required');
+  if (!threadOpen(eid, t)) throw new PlayerError(409, 'thread-limit');
+  if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  const c = needCtx(eid);
+  const step = c.steps.find((s) => s.id === t.stepId)!;
+  // a grade thread keeps the scenario it was graded on, not the next attempt's
+  const graded = c.attempts.find((a): a is Rubric => a.type === 'rubric' && a.assessmentId === t.assessmentId);
+  return { run: runThread(eid, t, message, graded?.scenario ?? currentOpenVariant(eid, c, step)) };
+}

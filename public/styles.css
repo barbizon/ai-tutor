@@ -341,5 +341,6 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .cause.misconception, .cause-tile.misconception { --cause: #d64545; }
 .cause.slip, .cause-tile.slip { --cause: #6b7280; }
 .cause.tutor-error, .cause-tile.tutor-error { --cause: #5b4bd6; }
+.cause.generated-variant, .cause-tile.generated-variant { --cause: #0f8b8d; }
 @media (max-width: 760px) { .ins-card { padding: 16px; } .ins-tiles { grid-template-columns: repeat(2, 1fr); } }
 .card-actions button { white-space: nowrap; }

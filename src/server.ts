@@ -11,9 +11,12 @@ import {
 import type { AttemptRecord, Engine, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { isBusy, runTurn, stopTurn } from './session.ts';
+import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
+import * as player from './player.ts';
+import type { Run } from './player.ts';
 
 const STATIC: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -137,7 +140,7 @@ function itemJson(eid: string, itemId: string) {
   const item = course.items.find((i) => i.id === itemId);
   if (!item) throw new HttpError(404, 'item not found');
   const attempts = readAttempts(eid);
-  const corrections = attempts.filter((a): a is Exclude<AttemptRecord, { type: 'rubric' }> => a.type === 'correction');
+  const corrections = attempts.filter((a): a is Extract<AttemptRecord, { type: 'grade' | 'correction' }> => a.type === 'correction');
   const grades = effectiveScores(attempts).filter((s) => s.gateId === item.id).map((s) => ({
     assessmentId: s.assessmentId, attempt: attemptNumber(s.assessmentId), kind: s.kind, total: s.result.total,
     critical: s.result.critical, passed: isPass(s.result, p.passMark),
@@ -150,6 +153,39 @@ function itemJson(eid: string, itemId: string) {
     keyTerms: keyTerms(course, item), grades,
     messages: messages.filter((m) => m.itemId === item.id),
   };
+}
+
+// streams one turn as server-sent events; the learner leaving stops it instead of letting it finish unseen
+async function stream(res: http.ServerResponse, eid: string, work: Run): Promise<void> {
+  res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+  res.on('close', () => { if (!res.writableFinished) void stopTurn(eid); });
+  const write = (e: unknown) => { if (!res.destroyed) res.write(`data: ${JSON.stringify(e)}\n\n`); };
+  try {
+    await work(write);
+  } catch (e) {
+    write({ type: 'error', message: (e as Error).message });
+  }
+  write({ type: 'done' });
+  res.end();
+}
+
+// the routes under /api/enrollments/:eid/player
+async function handlePlayer(req: http.IncomingMessage, res: http.ServerResponse, eid: string, parts: string[]): Promise<void> {
+  const [, , , , sub, tid] = parts;
+  if (req.method === 'GET' && parts.length === 4) return send(res, 200, player.playerState(eid));
+  if (req.method !== 'POST') throw new HttpError(404, 'not found');
+  const body = await readJson(req);
+  if (sub === 'next') return send(res, 200, player.next(eid));
+  if (sub === 'known') return send(res, 200, player.known(eid, body.term));
+  // everything below runs the AI, one turn at a time per enrollment
+  let started: { run: Run } | { checked: unknown };
+  if (sub === 'answer') started = player.answer(eid, body.answer);
+  else if (sub === 'variant') started = player.newVariant(eid);
+  else if (sub === 'thread' && !tid) started = player.startThread(eid, body.stepId, body.mode, body.message);
+  else if (sub === 'thread') started = player.continueThread(eid, tid, body.message);
+  else throw new HttpError(404, 'not found');
+  if ('checked' in started) return send(res, 200, started.checked);
+  return stream(res, eid, started.run);
 }
 
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
@@ -173,6 +209,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   }
 
   if (kind !== 'enrollments' || !id) throw new HttpError(404, 'not found');
+  if (action === 'player') { enrollmentOr404(id); return handlePlayer(req, res, id, parts); }
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id));
   if (req.method === 'GET' && action === 'items' && parts.length === 5) return send(res, 200, itemJson(id, decodeURIComponent(parts[4])));
   const p = enrollmentOr404(id);
@@ -208,19 +245,9 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'POST' && action === 'turn') {
     const { message } = await readJson(req);
     if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
+    if (playerCtx(id)) return send(res, 409, { error: 'steps-mode' });   // lessons with steps have no free chat
     if (isBusy(id)) return send(res, 409, { error: 'busy' });
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-    // the learner left: stop the turn instead of letting it finish unseen
-    res.on('close', () => { if (!res.writableFinished) void stopTurn(id); });
-    const write = (e: unknown) => { if (!res.destroyed) res.write(`data: ${JSON.stringify(e)}\n\n`); };
-    try {
-      await runTurn(id, message, write);
-    } catch (e) {
-      write({ type: 'error', message: (e as Error).message });
-    }
-    write({ type: 'done' });
-    res.end();
-    return;
+    return stream(res, id, (write) => runTurn(id, message, write));
   }
   throw new HttpError(404, 'not found');
 }
@@ -236,7 +263,7 @@ export function createServer(): http.Server {
       res.end(fs.readFileSync(path.join(ROOT, 'public', entry[0])));
     } catch (e) {
       if (res.headersSent) return res.end();
-      send(res, e instanceof HttpError ? e.status : 500, { error: (e as Error).message });
+      send(res, (e as { status?: number }).status ?? 500, { error: (e as Error).message });
     }
   });
 }

@@ -3,14 +3,14 @@ import type { Course } from './courses.ts';
 import { computeResult, isPass, validateRubric } from './grading.ts';
 import type { Deduction, Result, RubricItem } from './grading.ts';
 import {
-  appendAttempt, appendCorrection, appendNote, appendRecap, getProgress, readAttempts, readMessages, saveProgress, writeCheckpoint,
+  appendAttempt, appendCorrection, appendNote, appendParked, appendRecap, getProgress, readAttempts, readMessages, saveProgress, writeCheckpoint,
 } from './enrollment.ts';
 import { CAUSES } from './enrollment.ts';
 import type { AttemptRecord, Cause, Progress } from './enrollment.ts';
 
 export const TOOL_NAMES = [
   'publish_rubric', 'record_grade', 'correct_grade', 'advance', 'save_checkpoint', 'note_learner', 'read_course',
-  'log_correction',
+  'log_correction', 'park_question',
 ];
 
 export type ToolResult = { ok: boolean; text: string };
@@ -28,7 +28,7 @@ export function effectiveScores(attempts: AttemptRecord[]): Scored[] {
   const results = new Map<string, Result>();
   for (const a of attempts) {
     if (a.type === 'rubric') rubrics.set(a.assessmentId, a);
-    else results.set(a.assessmentId, a.result);
+    else if (a.type !== 'step') results.set(a.assessmentId, a.result);
   }
   const out: Scored[] = [];
   for (const [id, result] of results) {
@@ -73,7 +73,7 @@ function state(eid: string): { course: Course; p: Progress } {
   return { course: loadCourse(p.courseId), p };
 }
 
-export function publishRubric(eid: string, a: { gateId: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[] }): ToolResult {
+export function publishRubric(eid: string, a: { gateId: string; stepId?: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[] }): ToolResult {
   const { course } = state(eid);
   const item = course.items.find((i) => i.id === a.gateId);
   if (!item) return no(`unknown gate_id ${a.gateId}`);
@@ -81,7 +81,7 @@ export function publishRubric(eid: string, a: { gateId: string; kind: 'practice'
   if (bad) return no(bad);
   const n = readAttempts(eid).filter((r) => r.type === 'rubric' && r.gateId === a.gateId).length + 1;
   const assessmentId = `${a.gateId}-a${n}`;
-  appendAttempt(eid, { type: 'rubric', assessmentId, gateId: a.gateId, kind: a.kind, scenario: a.scenario, items: a.items, at: new Date().toISOString() });
+  appendAttempt(eid, { type: 'rubric', assessmentId, gateId: a.gateId, stepId: a.stepId, kind: a.kind, scenario: a.scenario, items: a.items, at: new Date().toISOString() });
   return ok(`Rubric published as ${assessmentId}. Show it to the learner, then wait for the answer.`);
 }
 
@@ -103,7 +103,7 @@ export function recordGrade(eid: string, a: { assessmentId: string; items: Grade
   if (!rubric) return no(result as string);
   if (attempts.some((r) => r.type === 'grade' && r.assessmentId === a.assessmentId)) return no(`${a.assessmentId} is already graded; use correct_grade`);
   const lastLearner = readMessages(eid).filter((m) => m.role === 'learner').at(-1);
-  if (!lastLearner || lastLearner.at <= rubric.at) return no("wait for the learner's answer before grading");
+  if (!lastLearner || lastLearner.at < rubric.at) return no("wait for the learner's answer before grading");
   if (typeof result === 'string') return no(result);
   appendAttempt(eid, { type: 'grade', assessmentId: a.assessmentId, result, feedback: a.feedback, at: new Date().toISOString() });
   return ok(describe(eid, a.assessmentId, result));
@@ -150,6 +150,7 @@ export function advance(eid: string, a: { to: string; recap: string }): ToolResu
   }
   const left = p.position;
   p.position = a.to;
+  delete p.stepIndex;
   saveProgress(p);
   if (left !== 'completed') appendRecap(eid, { itemId: left, text: a.recap.trim(), at: new Date().toISOString() });
   return ok(`Position is now ${a.to}.`);
@@ -170,6 +171,12 @@ export function saveCheckpoint(eid: string, a: { summary: string; strengths: str
   ].join('\n');
   writeCheckpoint(eid, md);
   return ok('Checkpoint saved.');
+}
+
+export function parkQuestion(eid: string, a: { question: string }): ToolResult {
+  if (!a.question.trim()) return no('park_question needs the learner\'s question');
+  appendParked(eid, { itemId: state(eid).p.position, text: a.question.trim(), at: new Date().toISOString() });
+  return ok('Parked. Tell the learner in one line that it is on their Later list, then return to the step.');
 }
 
 export function noteLearner(eid: string, a: { text: string }): ToolResult {

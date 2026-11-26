@@ -3,6 +3,7 @@ import type { Course } from './courses.ts';
 import { listEnrollments, runsOf, readAttempts, readCheckpoint, readMessages } from './enrollment.ts';
 import type { AttemptRecord, Progress } from './enrollment.ts';
 import { isPass } from './grading.ts';
+import { loadSteps, stepLabel } from './steps.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 
 type Status = 'passed' | 'retest' | 'in-progress' | 'not-started';
@@ -14,7 +15,7 @@ const stripMarkdown = (s: string) => s
   .replace(/[*_~]+/g, '').replace(/\s+/g, ' ').trim();
 
 // the tutor's trailing "[[choices: ...]]" line is UI-only
-const stripChoices = (s: string) => s.replace(/\s*\[\[[\s\S]*$/, '');
+export const stripChoices = (s: string) => s.replace(/\s*\[\[[\s\S]*$/, '');
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s);
 
@@ -29,6 +30,13 @@ function stoppedAt(eid: string): string {
   if (next) return next;
   const last = readMessages(eid).filter((m) => m.role === 'tutor').at(-1);
   return last ? clip(stripMarkdown(stripChoices(last.text)), 160) : '';
+}
+
+// steps mode: the current step's title or question
+function stepsStoppedAt(course: Course, p: Progress): string | null {
+  const item = course.items.find((i) => i.id === p.position);
+  const steps = item && loadSteps(course, item);
+  return steps?.length ? stepLabel(steps[Math.min(p.stepIndex ?? 0, steps.length - 1)]) : null;
 }
 
 function gradeRows(course: Course, p: Progress, attempts: AttemptRecord[]) {
@@ -82,7 +90,7 @@ export function dashboardJson() {
       passed, gated, percent: gated ? Math.round((passed / gated) * 100) : 0, lastActivityAt: p.lastActivityAt,
       position: { id: p.position, title: item?.title ?? null, moduleTitle: c.modules.find((m) => m.id === item?.moduleId)?.title ?? null },
       stage: stageOf(c, p, attempts),
-      stoppedAt: stoppedAt(p.id),
+      stoppedAt: stepsStoppedAt(c, p) ?? stoppedAt(p.id),
       grades: rows, notStartedCount,
     });
   }

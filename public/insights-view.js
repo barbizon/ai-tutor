@@ -1,7 +1,7 @@
 /* ---------- course insights: where learners were corrected, across all runs of a course ---------- */
 const CAUSE_LABEL = {
   'unclear-material': 'Unclear material', 'missing-prerequisite': 'Missing prerequisite',
-  misconception: 'Misconception', slip: 'Slip', 'tutor-error': 'Tutor error',
+  misconception: 'Misconception', slip: 'Slip', 'tutor-error': 'Tutor error', 'generated-variant': 'Generated variant',
 };
 const shortDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 

@@ -8,6 +8,7 @@ export type Engine = 'claude' | 'codex';
 export type Progress = { id: string;               // enrollment id = directory name, not stored in progress.json
   courseId: string; passMark: number; engine: Engine; model: string;
   position: string;                 // item id, or 'completed'
+  stepIndex?: number;               // steps mode: index of the current step of the position's lesson (missing = 0)
   startedAt: string; lastActivityAt: string;
   binnedAt?: string;                // set while the course sits in the recycle bin
   // position and context describe the CLI session: where it started (its system prompt holds that lesson) and how many
@@ -16,12 +17,13 @@ export type Progress = { id: string;               // enrollment id = directory 
   tokens: { input: number; cached?: number; output: number } };   // input = new (uncached); cached missing in old data
 
 export type AttemptRecord =
-  | { type: 'rubric'; assessmentId: string; gateId: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[]; at: string }
-  | { type: 'grade' | 'correction'; assessmentId: string; result: Result; feedback: string; reason?: string; at: string };
+  | { type: 'rubric'; assessmentId: string; gateId: string; stepId?: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[]; at: string }
+  | { type: 'grade' | 'correction'; assessmentId: string; result: Result; feedback: string; reason?: string; at: string }
+  | { type: 'step'; itemId: string; stepId: string; answer: string; correct: boolean; at: string };   // a choice/short answer
 
 // itemId: the enrollment position when the message was written; backfillMessages tags older untagged ones
-export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string; itemId?: string };
-export const CAUSES = ['unclear-material', 'missing-prerequisite', 'misconception', 'slip', 'tutor-error'] as const;
+export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string; itemId?: string; threadId?: string };
+export const CAUSES = ['unclear-material', 'missing-prerequisite', 'misconception', 'slip', 'tutor-error', 'generated-variant'] as const;
 export type Cause = typeof CAUSES[number];
 export type Correction = { itemId: string; enrollmentId: string; courseId: string; at: string;
   concept: string; learnerSaid: string; correction: string; cause: Cause };
@@ -165,4 +167,50 @@ export function writeCheckpoint(eid: string, md: string): void {
   const dir = path.join(enrollmentDir(eid), 'checkpoints');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, new Date().toISOString().replace(/:/g, '-') + '.md'), md);
+}
+
+// terms the learner already knows, lower-cased, from "knows: a, b" notes
+export function knownTerms(eid: string): string[] {
+  return readNotes(eid).split('\n').flatMap((l) => {
+    const m = l.match(/^- knows:\s*(.+)$/i);
+    return m ? m[1].split(',').map((t) => t.trim().toLowerCase()).filter(Boolean) : [];
+  });
+}
+
+// A bounded AI conversation attached to one step of a lesson. Its messages live in messages.jsonl (tagged with threadId).
+export type ThreadMode = 'grade' | 'ask' | 'explain' | 'reason' | 'variant';
+export type Thread = { id: string; itemId: string; stepId: string; mode: ThreadMode; assessmentId?: string;
+                       sessionId: string | null; at: string };
+
+function threadFile(eid: string, tid: string): string {
+  const dir = path.join(enrollmentDir(eid), 'threads');
+  fs.mkdirSync(dir, { recursive: true });
+  return path.join(dir, `${tid}.json`);
+}
+
+export function saveThread(eid: string, t: Thread): void {
+  fs.writeFileSync(threadFile(eid, t.id), JSON.stringify(t, null, 2));
+}
+
+export function getThread(eid: string, tid: string): Thread | null {
+  const p = threadFile(eid, tid);
+  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) as Thread : null;
+}
+
+export function listThreads(eid: string): Thread[] {
+  const dir = path.join(enrollmentDir(eid), 'threads');
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as Thread)
+    .sort((a, b) => a.at.localeCompare(b.at) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+}
+
+// questions the tutor parked for later ("Later" list)
+export type Parked = { itemId: string; text: string; at: string };
+
+export function appendParked(eid: string, q: Parked): void {
+  fs.appendFileSync(file(eid, 'later.jsonl'), JSON.stringify(q) + '\n');
+}
+
+export function readParked(eid: string): Parked[] {
+  return readJsonl<Parked>(path.join(enrollmentDir(eid), 'later.jsonl'));
 }
