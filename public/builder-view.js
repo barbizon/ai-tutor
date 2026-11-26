@@ -47,7 +47,7 @@ async function showBuilderList(courses) {
   for (const b of builds) {
     const row = el('article', { class: 'bld-row' },
       el('div', { class: 'bld-row-main' },
-        el('h3', {}, b.title, el('span', { class: 'chip kind' }, b.kind === 'new' ? 'New course' : 'Add steps'), b.category && chip(b.category, 'cat')),
+        el('h3', {}, b.title, el('span', { class: 'chip kind' }, { new: 'New course', 'fill-steps': 'Add steps', revise: 'Improve lesson' }[b.kind]), b.category && chip(b.category, 'cat')),
         el('div', { class: 'muted bld-row-sub' }, `Updated ${timeAgo(b.updatedAt)} · ${b.model}`),
         b.progress.total ? unitsBar(b.progress) : ''),
       phaseChip(b.phase),
@@ -113,6 +113,48 @@ function unitsBar({ done, total }) {
 const unitDone = (b) => ({ done: b.units.filter((u) => u.status === 'done').length, total: b.units.length });
 const tokens = (n) => compact(n);
 
+/* ---------- line diff for revise builds ---------- */
+// LCS line diff: [{ t: '=' | '+' | '-', text }]
+function lineDiff(before, after) {
+  const a = before === null ? [] : before.split('\n'), b = after.split('\n');
+  const m = a.length, n = b.length;
+  const lcs = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const out = [];
+  let i = 0, j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) { out.push({ t: '=', text: a[i] }); i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ t: '-', text: a[i++] });
+    else out.push({ t: '+', text: b[j++] });
+  }
+  while (i < m) out.push({ t: '-', text: a[i++] });
+  while (j < n) out.push({ t: '+', text: b[j++] });
+  return out;
+}
+
+// changed lines in green/red; unchanged runs collapse to one clickable row, keeping 3 lines of context
+function diffFile(c) {
+  const lines = lineDiff(c.before, c.after);
+  const added = lines.filter((l) => l.t === '+').length, removed = lines.filter((l) => l.t === '-').length;
+  const body = el('pre', { class: 'diff-body' });
+  const row = (l) => el('div', { class: `diff-line ${{ '+': 'add', '-': 'del', '=': '' }[l.t]}` }, el('span', { class: 'mark' }, l.t === '=' ? '' : l.t), l.text || ' ');
+  const CTX = 3;
+  const keep = lines.map((l, i) => l.t !== '=' || lines.slice(Math.max(0, i - CTX), i + CTX + 1).some((x) => x.t !== '='));
+  for (let i = 0; i < lines.length;) {
+    if (keep[i]) { body.append(row(lines[i])); i++; continue; }
+    let end = i;
+    while (end < lines.length && !keep[end]) end++;
+    const hidden = lines.slice(i, end);
+    const gap = el('button', { class: 'diff-gap', onclick: () => gap.replaceWith(...hidden.map(row)) }, `${hidden.length} unchanged line${hidden.length === 1 ? '' : 's'}`);
+    body.append(gap);
+    i = end;
+  }
+  return el('section', { class: 'diff-file' },
+    el('div', { class: 'file-head' }, el('strong', {}, c.path), c.before === null && el('span', { class: 'chip' }, 'new file'),
+      el('span', { class: 'diff-stat' }, el('span', { class: 'a' }, `+${added}`), ' ', el('span', { class: 'd' }, `−${removed}`))),
+    body);
+}
+
 /* ---------- one build ---------- */
 async function showBuild(courses, bid) {
   let data = await api(`/builds/${bid}`);
@@ -127,6 +169,7 @@ async function showBuild(courses, bid) {
   const lessonTitles = () => {
     const out = { course: 'Course files' };
     for (const m of b0().outline?.modules ?? []) for (const l of m.lessons) out[l.id] = l.title;
+    if (b0().itemId) out[b0().itemId] = b0().title;
     return out;
   };
 
@@ -318,6 +361,12 @@ async function showBuild(courses, bid) {
       failed.length ? el('div', { class: 'muted' }, `Units that failed generation: ${failed.map((u) => lessonTitles()[u.id] ?? u.id).join(', ')}`) : '');
     const fixBox = el('pre', { class: 'fix-log', hidden: !fixText }, fixText);
     fixBox.id = 'fix-log';
+    if (b.kind === 'revise') {
+      body.replaceChildren(el('div', { class: 'bld-review' }, summary, fixBox,
+        data.changes.length ? el('div', { class: 'diff-list' }, ...data.changes.map(diffFile))
+          : el('div', { class: 'muted' }, 'The builder has not changed any file yet.')));
+      return;
+    }
 
     const tree = el('nav', { class: 'file-tree', ariaLabel: 'Draft files' });
     const seen = new Set();

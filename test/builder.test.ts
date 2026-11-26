@@ -16,6 +16,7 @@ const { createServer } = await import('../src/server.ts');
 const { buildSystemPrompt } = await import('../src/builder.ts');
 const { getBuild } = await import('../src/builds.ts');
 const { loadCourse } = await import('../src/courses.ts');
+const { appendAttempt, appendCorrection } = await import('../src/enrollment.ts');
 
 let server: http.Server;
 let base: string;
@@ -184,6 +185,40 @@ test('fill-steps copies the course, makes units of the lessons without steps, an
   assert.ok(!fs.existsSync(path.join(process.env.AI_TUTOR_DATA!, 'builds', b.id, 'previous', 'steps-demo', 'l2.steps.yaml')));
   assert.equal((await json('/api/courses')).find((c: any) => c.id === 'steps-demo').missingSteps, 0);
   assert.equal((await post('/api/builds/fill-steps', { courseId: 'steps-demo', model: 'sonnet' })).status, 400);
+});
+
+test('revise: one unit, the lesson insights in its prompt, a diff to review, publish replaces the course and keeps previous/', async () => {
+  const enrolled = await (await post('/api/courses/steps-demo/enroll', { passMark: 80, model: 'sonnet' })).json() as any;
+  appendAttempt(enrolled.id, { type: 'step', itemId: 'l1', stepId: 's4', answer: 'A', correct: false, at: new Date().toISOString() });
+  appendCorrection(enrolled.id, { itemId: 'l1', enrollmentId: enrolled.id, courseId: 'steps-demo', at: new Date().toISOString(), stepId: 's4',
+    concept: 'rates', learnerSaid: 'a rate is a total', correction: 'a rate is per time', cause: 'missing-prerequisite' });
+
+  assert.equal((await post('/api/builds/revise', { courseId: 'nope', itemId: 'l1', model: 'sonnet' })).status, 404);
+  assert.equal((await post('/api/builds/revise', { courseId: 'steps-demo', itemId: 'zzz', model: 'sonnet' })).status, 404);
+  assert.equal((await post('/api/builds/revise', { courseId: 'steps-demo', itemId: 'l1', model: ' ' })).status, 400);
+  const before = fs.readFileSync(path.join(courses, 'steps-demo', 'l1.md'), 'utf8');
+  const stepsBefore = fs.readFileSync(path.join(courses, 'steps-demo', 'l1.steps.yaml'), 'utf8');
+
+  const b = await (await post('/api/builds/revise', { courseId: 'steps-demo', itemId: 'l1', model: 'sonnet' })).json() as any;
+  assert.deepEqual([b.kind, b.phase, b.itemId, b.units], ['revise', 'generating', 'l1', [{ id: 'l1', status: 'todo' }]]);
+  const d = await waitFor(b.id, ['review']);
+  assert.deepEqual(d.build.units, [{ id: 'l1', status: 'done' }]);
+  assert.deepEqual(d.validation, { errors: [], warnings: [] });
+  assert.deepEqual(d.changes.map((c: any) => c.path), ['l1.md']);
+  assert.equal(d.changes[0].before, before);
+  assert.match(d.changes[0].after, /Worked example \(revised\)/);
+
+  const prompt = buildSystemPrompt(getBuild(b.id)!, 'unit', 'l1');
+  assert.match(prompt, /Your task now: revise lesson l1 \(Queues\)/);
+  assert.match(prompt, /Learner evidence for lesson l1/);
+  assert.match(prompt, /Teach “rates” earlier/);
+  assert.match(prompt, /Which is a throughput\?/);             // the current steps file is in the prompt
+  assert.match(prompt, /A \*\*backlog\*\* is work that waits/);
+
+  assert.deepEqual(await (await post(`/api/builds/${b.id}/publish`)).json(), { courseId: 'steps-demo' });
+  assert.match(fs.readFileSync(path.join(courses, 'steps-demo', 'l1.md'), 'utf8'), /\(revised\)/);
+  assert.equal(fs.readFileSync(path.join(courses, 'steps-demo', 'l1.steps.yaml'), 'utf8'), stepsBefore);
+  assert.equal(fs.readFileSync(path.join(process.env.AI_TUTOR_DATA!, 'builds', b.id, 'previous', 'steps-demo', 'l1.md'), 'utf8'), before);
 });
 
 test('the file route stays inside the draft', async () => {

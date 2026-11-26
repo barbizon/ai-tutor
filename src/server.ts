@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT } from './paths.ts';
+import { ROOT, coursesDir } from './paths.ts';
 import { listCourses, loadCourse, readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import {
@@ -13,7 +13,7 @@ import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { abortRun, isBusy, runTurn, stopTurn } from './session.ts';
 import { draftFiles, draftRoot, getBuild, listBuilds, readBuildMessages, recoverBuilds, saveBuild, unitsFor, createBuild, buildDir } from './builds.ts';
 import type { Build } from './builds.ts';
-import { fixAll, interviewTurn, publishBuild, startFillSteps, startGeneration, stopBuild } from './builder.ts';
+import { fixAll, interviewTurn, publishBuild, startFillSteps, startRevise, startGeneration, stopBuild } from './builder.ts';
 import { readFile } from './builder-tools.ts';
 import { stepsFile } from './steps.ts';
 import { validateCourse } from './validate.ts';
@@ -205,10 +205,22 @@ function buildOr404(bid: string): Build {
 
 const progressOf = (b: Build) => ({ done: b.units.filter((u) => u.status === 'done').length, total: b.units.length });
 
+// revise builds: the draft files that differ from the live course, with both texts for the diff
+function changedFiles(b: Build) {
+  const live = path.join(coursesDir(), b.courseId);
+  return draftFiles(b.id).flatMap((f) => {
+    const after = fs.readFileSync(path.join(draftRoot(b.id), b.courseId, f), 'utf8');
+    const p = path.join(live, f);
+    const before = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : null;
+    return before === after ? [] : [{ path: f, before, after }];
+  });
+}
+
 function buildDetailJson(b: Build) {
   const files = draftFiles(b.id);
   const checked = files.includes('course.yaml') && (b.phase === 'review' || b.phase === 'stopped');
-  return { build: b, messages: readBuildMessages(b.id), files, validation: checked ? validateCourse(b.courseId, draftRoot(b.id)) : null };
+  return { build: b, messages: readBuildMessages(b.id), files, validation: checked ? validateCourse(b.courseId, draftRoot(b.id)) : null,
+    changes: b.kind === 'revise' && (b.phase === 'review' || b.phase === 'stopped') ? changedFiles(b) : [] };
 }
 
 async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse, url: URL, parts: string[]): Promise<void> {
@@ -226,6 +238,13 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const course = courseOr404(courseId);
     if (!course.items.some((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i)))) throw new HttpError(400, 'every lesson already has steps');
     return send(res, 200, startFillSteps(course.id, model.trim()));
+  }
+  if (req.method === 'POST' && bid === 'revise' && parts.length === 3) {
+    const { courseId, itemId, model } = await readJson(req);
+    if (typeof model !== 'string' || !model.trim()) throw new HttpError(400, 'model is required');
+    const course = courseOr404(courseId);
+    if (!course.items.some((i) => i.id === itemId && i.kind === 'lesson')) throw new HttpError(404, 'lesson not found');
+    return send(res, 200, startRevise(course.id, itemId, model.trim()));
   }
   if (!bid) throw new HttpError(404, 'not found');
   const b = buildOr404(bid);

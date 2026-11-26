@@ -283,6 +283,18 @@ Prerequisites already in place for it:
   | misconception | slip | tutor-error); grade corrections are logged too.
 - "Course insights" page aggregates corrections across all runs of a course,
   per lesson and concept, so the author can fix the course material.
+- Insights go further than corrections: per lesson and step, over every run
+  (binned too), the page combines first-try wrong answers (with the wrong
+  option or text), "Explain differently" and question threads, rubric items
+  that lose points and their grouped deductions, retries and AI-written
+  variants, known-term skips, corrections (`log_correction` records the step
+  when called from a thread) and time on step (gaps over 30 min ignored). A
+  weighted score ranks lessons and steps; zero-score steps are only counted.
+  Rule-based suggestions (one list in `src/insights.ts`) turn the evidence into
+  what to change. "Improve with AI" starts a `revise` build for one lesson:
+  the builder gets the lesson's evidence, rewrites its `.md` and `.steps.yaml`
+  keeping answered step ids, the review shows a line diff, and publish replaces
+  the course keeping `previous/` like fill-steps.
 
 ## 7. Decided by the owner
 

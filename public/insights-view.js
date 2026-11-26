@@ -1,4 +1,4 @@
-/* ---------- course insights: where learners were corrected, across all runs of a course ---------- */
+/* ---------- course insights: what to change in the course, from every run of it ---------- */
 const CAUSE_LABEL = {
   'unclear-material': 'Unclear material', 'missing-prerequisite': 'Missing prerequisite',
   misconception: 'Misconception', slip: 'Slip', 'tutor-error': 'Tutor error', 'generated-variant': 'Generated variant',
@@ -8,6 +8,74 @@ const shortDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'num
 function causeChips(causes) {
   return el('div', { class: 'cause-chips' }, ...Object.entries(causes).filter(([, n]) => n)
     .map(([k, n]) => el('span', { class: `cause ${k}` }, `${CAUSE_LABEL[k]} ${n}`)));
+}
+
+
+const TYPE_LABEL = { explain: 'Explain', example: 'Example', choice: 'Choice', short: 'Short answer', open: 'Open task' };
+
+function fmtTime(sec) {
+  const m = Math.round(sec / 60);
+  if (!sec) return '—';
+  if (m < 1) return `${sec}s`;
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+// these rules' evidence repeats the step's own evidence lines
+const ECHOED = ['explain', 'rubric', 'distractor'];
+const suggestionEl = (x) => el('li', { class: 'sug' },
+  el('span', { class: 'sug-icon', ariaHidden: 'true' }, '💡'),
+  el('div', {}, el('strong', {}, x.text),
+    x.evidence.length && !ECHOED.includes(x.rule) ? el('ul', { class: 'sug-evidence muted' }, ...x.evidence.map((e) => el('li', {}, e))) : ''));
+
+function hotStep(s, top) {
+  const fill = el('div', { class: 'bar-fill hot-fill' });
+  fill.style.width = Math.max(6, Math.round((s.score / top) * 100)) + '%';
+  return el('div', { class: 'hot-step' },
+    el('div', { class: 'hot-head' },
+      el('span', { class: 'hot-no' }, `Step ${s.number}`), el('span', { class: 'chip kind' }, TYPE_LABEL[s.type] ?? s.type),
+      el('strong', { class: 'hot-title' }, s.title)),
+    el('div', { class: 'hot-score', title: 'Score: first-try wrong ×3, explain differently ×2, questions ×2, weak rubric item ×3, corrections by cause' },
+      el('div', { class: 'bar' }, fill), el('span', { class: 'muted' }, `score ${s.score}`)),
+    s.evidence.length ? el('ul', { class: 'evidence' }, ...s.evidence.map((e) => el('li', {}, e))) : '',
+    s.suggestions.length ? el('ul', { class: 'sugs' }, ...s.suggestions.map(suggestionEl)) : '');
+}
+
+function lessonCard(course, l, top) {
+  const quiet = l.quietSteps ? `${l.quietSteps} more step${l.quietSteps === 1 ? '' : 's'} with nothing to report` : '';
+  return el('article', { class: 'ins-card' },
+    el('header', { class: 'ins-head' },
+      el('h2', {}, l.title.replace(': ', ' — ')),
+      el('div', { class: 'ins-head-side' }, el('span', { class: 'chip' }, `score ${l.score}`),
+        l.kind === 'lesson' && el('button', { class: 'primary', onclick: () => improveDialog(course, l) }, 'Improve with AI'))),
+    l.suggestions.length ? el('ul', { class: 'sugs lesson-sugs' }, ...l.suggestions.map(suggestionEl)) : '',
+    ...l.steps.map((s) => hotStep(s, top)),
+    quiet && el('p', { class: 'muted ins-quiet' }, quiet + '.'));
+}
+
+/* "Improve with AI": a revise build for one lesson, written into a draft; nothing changes until it is published */
+function improveDialog(course, l) {
+  const model = modelSelect();
+  const err = el('div', { class: 'error' });
+  const close = openModal(el('div', { class: 'setup' },
+    el('h2', {}, `Improve “${l.title.replace(': ', ' — ')}”`),
+    el('p', { class: 'muted' }, 'The builder rewrites this lesson and its steps to fix what the runs showed, in a draft. You review the changes and publish; nothing changes until then.'),
+    el('label', {}, 'Model', model), err,
+    el('div', { class: 'modal-actions' },
+      el('button', { onclick: () => close() }, 'Cancel'),
+      el('button', { class: 'primary', onclick: async () => {
+        try { const b = await api('/builds/revise', 'POST', { courseId: course.courseId, itemId: l.itemId, model: model.value }); close(); location.hash = `#/builder/${b.id}`; }
+        catch (x) { err.textContent = x.message; }
+      } }, 'Improve'))));
+}
+
+function summaryTiles(sm) {
+  const tokens = sm.tokens.input + sm.tokens.cached + sm.tokens.output;
+  return el('div', { class: 'stats ins-tiles' },
+    statTile('Runs', String(sm.runs)),
+    statTile('First-try accuracy', sm.firstTryAccuracy === null ? '—' : sm.firstTryAccuracy + '%', 'checks answered right at once'),
+    statTile('Average grade', sm.avgGrade === null ? '—' : String(sm.avgGrade), 'open tasks'),
+    statTile('Time on the course', fmtTime(sm.activeSeconds), 'breaks over 30 min left out'),
+    statTile('Tokens', compact(tokens), 'all runs'));
 }
 
 function conceptRow(c) {
@@ -33,22 +101,34 @@ function downloadJson(data, name) {
   URL.revokeObjectURL(url);
 }
 
+function downloadJson(data, name) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = el('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 async function showInsights(courses, courseId) {
   const course = courses.find((c) => c.id === courseId) ?? courses[0];
-  if (!course) return [header('Course insights', 'Where learners needed correcting.'), empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
+  if (!course) return [header('Course insights', 'What to change in a course.'), empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
   const data = await api(`/courses/${course.id}/insights`);
   const picker = courses.length > 1 && el('select', { class: 'ins-picker', ariaLabel: 'Course', onchange: (ev) => { location.hash = `#/insights/${ev.target.value}`; } },
     ...courses.map((c) => el('option', { value: c.id, selected: c.id === course.id }, c.title)));
-  const total = Object.values(data.totals).reduce((a, b) => a + b, 0);
-  const tiles = el('div', { class: 'stats ins-tiles' }, ...Object.entries(data.totals).map(([k, n]) => {
-    const t = statTile(CAUSE_LABEL[k], String(n));
-    t.classList.add('cause-tile', k);
-    return t;
-  }));
   const tools = el('div', { class: 'ins-tools' }, picker || '',
     el('button', { onclick: () => downloadJson(data, `${course.id}-insights.json`) }, 'Download JSON'));
-  const body = total ? data.items.map(insightItem)
-    : [empty('✨', 'No corrections yet', 'Corrections the tutor logs during runs of this course will show up here.')];
-  return [header('Course insights', `${course.icon} ${course.title} · ${total} correction${total === 1 ? '' : 's'} across all runs`),
-    tools, tiles, el('div', { class: 'ins-list' }, ...body)];
+  const sub = `${course.icon} ${course.title} · ${data.summary.runs} run${data.summary.runs === 1 ? '' : 's'}`;
+  if (!data.summary.runs) {
+    return [header('Course insights', sub), tools, empty('📭', 'No runs yet', 'Once learners work through this course, the steps that tripped them up show up here, with what to change.')];
+  }
+  const top = Math.max(1, ...data.lessons.flatMap((l) => l.steps.map((s) => s.score)));
+  const lessons = data.lessons.length ? data.lessons.map((l) => lessonCard(data, l, top))
+    : [empty('✨', 'Nothing stands out', 'No step caused trouble in the runs so far.')];
+  const total = Object.values(data.corrections.totals).reduce((a, b) => a + b, 0);
+  const all = el('details', { class: 'ins-all' },
+    el('summary', {}, `All corrections (${total})`),
+    total ? el('div', { class: 'ins-list' }, ...data.corrections.items.map(insightItem))
+      : el('p', { class: 'muted' }, 'The tutor has logged no corrections yet.'));
+  return [header('Course insights', sub), tools, summaryTiles(data.summary), el('div', { class: 'ins-list' }, ...lessons), all];
 }

@@ -11,8 +11,10 @@ export type Outline = { id: string; title: string; description: string; audience
   modules: { id: string; title: string; goal: string;
              lessons: { id: string; title: string; goal: string; gate: boolean }[];
              exam?: { id: string; title: string; rubricSplit: Record<string, number> } }[] };
-export type Build = { id: string; kind: 'new' | 'fill-steps'; title: string; description: string; category: string; model: string;
-  courseId: string; phase: BuildPhase; outline: Outline | null; units: Unit[]; session: string | null;
+export type BuildKind = 'new' | 'fill-steps' | 'revise';
+export type Build = { id: string; kind: BuildKind; title: string; description: string; category: string; model: string;
+  courseId: string; itemId?: string;        // itemId: the lesson a `revise` build rewrites
+  phase: BuildPhase; outline: Outline | null; units: Unit[]; session: string | null;
   createdAt: string; updatedAt: string; usage: { input: number; cached: number; output: number } };
 
 export function buildsDir(): string {
@@ -28,14 +30,14 @@ export function draftRoot(bid: string): string {
   return path.join(buildDir(bid), 'draft');
 }
 
-export function createBuild(a: { kind: 'new' | 'fill-steps'; title: string; description: string; category: string; model: string; courseId?: string }): Build {
+export function createBuild(a: { kind: BuildKind; title: string; description: string; category: string; model: string; courseId?: string; itemId?: string }): Build {
   const now = new Date().toISOString();
   const stamp = now.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
   let id = `b-${stamp}`;
   for (let n = 2; fs.existsSync(buildDir(id)); n++) id = `b-${stamp}-${n}`;
   const b: Build = {
     id, kind: a.kind, title: a.title, description: a.description, category: a.category, model: a.model,
-    courseId: a.courseId ?? slugFor(a.title), phase: 'interview', outline: null, units: [], session: null,
+    courseId: a.courseId ?? slugFor(a.title), ...(a.itemId ? { itemId: a.itemId } : {}), phase: 'interview', outline: null, units: [], session: null,
     createdAt: now, updatedAt: now, usage: { input: 0, cached: 0, output: 0 },
   };
   saveBuild(b);

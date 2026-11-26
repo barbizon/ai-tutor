@@ -25,7 +25,8 @@ export type AttemptRecord =
 export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string; itemId?: string; threadId?: string };
 export const CAUSES = ['unclear-material', 'missing-prerequisite', 'misconception', 'slip', 'tutor-error', 'generated-variant'] as const;
 export type Cause = typeof CAUSES[number];
-export type Correction = { itemId: string; enrollmentId: string; courseId: string; at: string;
+// stepId: the step the correction belongs to, when it came from a thread (chat mode has none)
+export type Correction = { itemId: string; enrollmentId: string; courseId: string; at: string; stepId?: string;
   concept: string; learnerSaid: string; correction: string; cause: Cause };
 export type Recap = { itemId: string; text: string; at: string };
 

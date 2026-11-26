@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import {
-  appendMessage, createEnrollment, enrollmentDir, getProgress, readAttempts, readCorrections, readMessages, readRecaps, saveProgress,
+  appendMessage, createEnrollment, enrollmentDir, getProgress, saveThread, readAttempts, readCorrections, readMessages, readRecaps, saveProgress,
 } from '../src/enrollment.ts';
 import {
   advance, correctGrade, gateStatus, logCorrection, publishRubric, readCourse, recordGrade, stageOf,
@@ -179,6 +179,23 @@ test('log_correction stores the entry with position, run, course and time', () =
   assert.ok(c.at);
   assert.equal(logCorrection(ID, { concept: 'x', learnerSaid: 'y', correction: 'z', cause: 'bored' }).ok, false);
   assert.equal(readCorrections(ID).length, 1);
+});
+
+test('log_correction from a thread records the thread\'s step; chat mode records none', () => {
+  saveThread(ID, { id: 't1', itemId: 'l1', stepId: 's9', mode: 'ask', sessionId: null, at: new Date().toISOString() });
+  const a = { concept: 'c', learnerSaid: 'y', correction: 'z', cause: 'slip' };
+  assert.ok(logCorrection(ID, a, 't1').ok);
+  assert.ok(logCorrection(ID, a).ok);
+  assert.deepEqual(readCorrections(ID).map((c) => c.stepId), ['s9', undefined]);
+});
+
+test('correct_grade records the step of the graded rubric', async () => {
+  const pub = publishRubric(ID, { gateId: 'l1', stepId: 's7', kind: 'practice', scenario: 's', items: rubric });
+  const id = pub.text.match(/l1-a\d+/)![0];
+  await sleep(); learner(); await sleep();
+  assert.ok(grade(id, 20).ok);
+  assert.ok(correctGrade(ID, { assessmentId: id, critical: false, reason: 'fair', items: [{ name: 'a', deductions: [] }, { name: 'b', deductions: [] }] }).ok);
+  assert.equal(readCorrections(ID)[0].stepId, 's7');
 });
 
 test('correct_grade logs a tutor-error correction with the reason', async () => {

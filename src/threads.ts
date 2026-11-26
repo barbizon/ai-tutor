@@ -62,7 +62,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   let error: string | null = null;
   let usage = { input: 0, cached: 0, output: 0 };
   const result = await getRunner(start.engine)({
-    enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
+    enrollmentId: eid, threadId: tid, cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
     model: start.model, sessionId: thread.sessionId, signal,
     onEvent: (e) => {
       events.push(e);

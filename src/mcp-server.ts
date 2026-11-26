@@ -8,6 +8,8 @@ import type { ToolResult } from './tools.ts';
 const enrollmentId = process.env.ENROLLMENT_ID;
 if (!enrollmentId) throw new Error('ENROLLMENT_ID is required');
 
+const threadId = process.env.THREAD_ID;       // set while the tutor runs inside a step's thread
+
 const server = new McpServer({ name: 'tutor', version: '1.0.0' });
 
 const rubricItems = z.array(z.object({ name: z.string(), max: z.number() }));
@@ -74,7 +76,7 @@ server.registerTool('log_correction', {
     correction: z.string().describe('the correct version, short'),
     cause: z.enum(CAUSES),
   },
-}, (a) => reply(tools.logCorrection(enrollmentId, a)));
+}, (a) => reply(tools.logCorrection(enrollmentId, a, threadId)));
 
 server.registerTool('park_question', {
   description: 'Park an off-topic learner question for later: it goes to the learner\'s Later list. Answer it in one line at most, then return to the step.',

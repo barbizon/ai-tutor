@@ -1,5 +1,5 @@
 import { stringify } from 'yaml';
-import { writeFile, proposeOutline } from '../builder-tools.ts';
+import { writeFile, readFile, proposeOutline } from '../builder-tools.ts';
 import type { Outline } from '../builds.ts';
 import { draftRoot, getBuild } from '../builds.ts';
 import { loadCourse } from '../courses.ts';
@@ -58,6 +58,11 @@ function fakeWriteUnit(bid: string, unit: string, how: 'bad' | 'fixing' | 'plain
     return;
   }
   const item = loadCourse(b.courseId, draftRoot(bid)).items.find((i) => i.id === unit)!;
+  if (b.kind === 'revise') {          // a small valid change, so the review has a diff to show
+    const md = readFile(bid, { path: item.file }).text;
+    if (how !== 'fixing' && !md.includes('(revised)')) writeFile(bid, { path: item.file, content: md.trimEnd() + '\n\n## Worked example (revised)\nA short example added from learner evidence.\n' });
+    return;
+  }
   const steps = item.file.replace(/\.md$/, '') + '.steps.yaml';
   if (b.outline) writeFile(bid, { path: item.file, content: `# ${item.title}\n\n## Key terms (teach before asking)\n- **Idea**: a thing. Example: this one.\n` });
   if (unit === 'l1' || !b.outline || (unit === 'l2' && how === 'fixing')) writeFile(bid, { path: steps, content: goodSteps });

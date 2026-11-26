@@ -38,7 +38,7 @@ function needCtx(eid: string): Ctx {
   return c;
 }
 
-const isKnownExplain = (s: Step, known: string[]) => s.type === 'explain' && !!s.term
+export const isKnownExplain = (s: Step, known: string[]) => s.type === 'explain' && !!s.term
   && known.some((k) => k === s.term!.toLowerCase() || k === s.term!.replace(/\s*\(.*\)\s*$/, '').toLowerCase());
 
 // the index of the first step from `from` on that is not an explain step of a known term (the last step is never skipped)
@@ -216,7 +216,7 @@ function runThread(eid: string, t: Thread, text: string | null, variant: string 
       if (scenario && c) {
         const step = c.steps.find((s) => s.id === t.stepId)!;
         appendCorrection(eid, {
-          itemId: c.item.id, enrollmentId: eid, courseId: c.course.id, at: new Date().toISOString(), concept: stepLabel(step),
+          itemId: c.item.id, enrollmentId: eid, courseId: c.course.id, at: new Date().toISOString(), stepId: step.id, concept: stepLabel(step),
           learnerSaid: `used all ${(step as OpenStep).variants?.length ?? 0} written scenarios`,
           correction: 'the AI wrote a new scenario for the next attempt', cause: 'generated-variant',
         });

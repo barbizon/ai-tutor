@@ -13,6 +13,7 @@ import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
 import { abortRun, runGuarded } from './session.ts';
 import { stepsFile } from './steps.ts';
+import { lessonInsights, lessonInsightsText } from './insights.ts';
 import { validateCourse } from './validate.ts';
 
 export const BUILD_FIX_ROUNDS = 2;
@@ -68,6 +69,22 @@ function unitPrompt(b: Build, unitId: string): string {
   const notes = path.join(buildDir(b.id), 'research.md');
   const research = fs.existsSync(notes) ? `## Research notes\n${fs.readFileSync(notes, 'utf8')}` : '';
   const format = `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`;
+  if (b.kind === 'revise') {
+    const course = draftCourse(b)!;
+    const item = course.items.find((i) => i.id === unitId)!;
+    const rel = path.relative(course.dir, stepsFile(course, item));
+    const read = (f: string) => fs.existsSync(path.join(course.dir, f)) ? fs.readFileSync(path.join(course.dir, f), 'utf8') : '(none)';
+    const evidence = path.join(buildDir(b.id), 'insights.md');
+    return [format, qualityExample(),
+      `## Your task now: revise lesson ${item.id} (${item.title}) of course ${course.title}
+Learners' real runs showed the problems below. Rewrite the lesson file \`${item.file}\` and its steps file \`${rel}\` so they fix them.
+- Keep the lesson id and its item ids. Do not change any other file.
+- Keep the step ids that learners already answered (the ids named below and every other existing id), unless a fix really needs a new step: then add one with a new id, or remove one only when merging it.
+- Change only what the evidence points at; leave steps that worked as they are.`,
+      fs.existsSync(evidence) ? fs.readFileSync(evidence, 'utf8') : '',
+      `### Current lesson file ${item.file}\n\n${read(item.file)}`, `### Current steps file ${rel}\n\n${read(rel)}`,
+      'Then call `validate`.'].filter(Boolean).join('\n\n');
+  }
   if (!b.outline) {
     // fill-steps: the lesson exists, only its steps file is missing
     const course = draftCourse(b)!;
@@ -252,7 +269,7 @@ export function publishBuild(bid: string): { courseId: string } | { errors: stri
   if (errors.length) return { errors };
   const target = path.join(coursesDir(), b.courseId);
   if (b.kind === 'new' && fs.existsSync(target)) return { errors: [`courses/${b.courseId} already exists`] };
-  if (b.kind === 'fill-steps') move(target, path.join(buildDir(bid), 'previous', b.courseId));
+  if (b.kind !== 'new') move(target, path.join(buildDir(bid), 'previous', b.courseId));
   move(path.join(draftRoot(bid), b.courseId), target);
   b.phase = 'published';
   saveBuild(b);
@@ -265,6 +282,21 @@ export function startFillSteps(courseId: string, model: string): Build {
   const b = createBuild({ kind: 'fill-steps', title: course.title, description: `Add the missing steps files to ${course.title}`, category: course.category, model, courseId });
   fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
   b.units = course.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i))).map((i): Unit => ({ id: i.id, status: 'todo' }));
+  b.phase = 'generating';
+  saveBuild(b);
+  startGeneration(b.id);
+  return b;
+}
+
+// a build whose draft is a copy of the course and whose single unit is the lesson to rewrite from its insights
+export function startRevise(courseId: string, itemId: string, model: string): Build {
+  const course = loadCourse(courseId);
+  const item = course.items.find((i) => i.id === itemId)!;
+  const b = createBuild({ kind: 'revise', title: `${course.title} — ${item.title}`, description: `Improve lesson ${item.title} from learner insights`, category: course.category, model, courseId, itemId });
+  fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
+  const lesson = lessonInsights(courseId, itemId);
+  fs.writeFileSync(path.join(buildDir(b.id), 'insights.md'), lesson ? lessonInsightsText(lesson) : '');
+  b.units = [{ id: itemId, status: 'todo' }];
   b.phase = 'generating';
   saveBuild(b);
   startGeneration(b.id);
