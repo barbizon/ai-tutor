@@ -156,6 +156,9 @@ async function showMy(courses, reload) {
 const CATEGORY_KEY = 'ai-tutor.category-filter';
 
 async function showAll(courses, reload) {
+  // a steps job already exists for a course: link to it instead of offering a second one
+  let stepJobs = [];
+  try { stepJobs = (await api('/builds')).filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'); } catch { /* the cards still render */ }
   const grid = el('div', { class: 'grid' });
   const categories = [...new Set(courses.map((c) => c.category).filter(Boolean))].sort();
   let selected = '';
@@ -188,7 +191,13 @@ async function showAll(courses, reload) {
       actions = [restoreBtn(binned.at(-1).id, reload)];
     }
     actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
-    if (c.missingSteps > 0) actions.push(el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`));
+    const job = stepJobs.find((b) => b.courseId === c.id);
+    if (job) {
+      const label = job.phase === 'review' ? 'Steps ready to review →'
+        : job.phase === 'stopped' ? `Steps paused (${job.progress.done}/${job.progress.total}) →`
+        : `Steps being written… ${job.progress.done}/${job.progress.total} →`;
+      actions.push(el('button', { class: 'fill-steps', onclick: () => { location.hash = `#/builder/${job.id}`; } }, label));
+    } else if (c.missingSteps > 0) actions.push(el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`));
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description),
