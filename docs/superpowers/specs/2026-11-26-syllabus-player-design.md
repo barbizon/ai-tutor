@@ -49,11 +49,12 @@ notes + the answer; no course outline, no other lessons).
 - **Explain differently** (button on explain/example): one alternative explanation.
 - **Reason comment** (choice with `reason`).
 
-Limits: a thread allows **3 learner messages**; at the limit the AI closes with
-a short summary and the app returns to the step. Off-topic questions get one
-line and are parked with `park_question` → a "Later" list in the sidebar.
-Every thread ends by pointing back to the step / next step. There is no
-free-form chat outside steps.
+Focus, not limits (owner): on-topic conversation about the current step may go
+on as long as the learner wants — that is learning. Off-topic tangents (e.g.
+food in the middle of a capacity lesson) get one line and are parked with
+`park_question` on a "Later" list; topics of a later lesson are parked for that
+lesson. Every reply steers back toward the step's goal and offers choices that
+lead back to the lesson. There is no free-form chat outside steps.
 
 ## 5. Progress, gates, retests
 
