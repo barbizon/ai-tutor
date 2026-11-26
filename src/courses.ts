@@ -19,8 +19,8 @@ type RawModule = { id: string; title: string; file: string; lessons?: RawLesson[
 // a pleasant colour from the course id when course.yaml has none
 function colorFor(id: string): string {
   let h = 0;
-  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return `hsl(${h}, 55%, 48%)`;
+  for (const ch of id) h = (h * 131 + ch.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360}, 55%, 48%)`;
 }
 
 export function loadCourse(id: string): Course {

@@ -15,6 +15,9 @@ import { isPass } from './grading.ts';
 const STATIC: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/util.js': ['util.js', 'text/javascript; charset=utf-8'],
+  '/courses-view.js': ['courses-view.js', 'text/javascript; charset=utf-8'],
+  '/console-view.js': ['console-view.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
 

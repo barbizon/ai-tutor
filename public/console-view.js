@@ -1,0 +1,185 @@
+/* ---------- console ---------- */
+const TOOL_LABELS = {
+  publish_rubric: 'rubric published', record_grade: 'grade recorded', correct_grade: 'grade corrected',
+  advance: 'position checked', save_checkpoint: 'checkpoint saved', note_learner: 'note saved', read_course: 'course file read',
+};
+
+// passed | current | open for every item. Ungated lessons count as passed once the learner moved past them.
+function itemStates({ course, enrollment, gates }) {
+  const at = course.items.findIndex((i) => i.id === enrollment.position);
+  const out = {};
+  course.items.forEach((i, n) => {
+    if (i.id === enrollment.position) out[i.id] = 'current';
+    else if (i.gated ? gates[i.id] === 'passed' : (at === -1 || n < at)) out[i.id] = 'passed';
+    else out[i.id] = 'open';
+  });
+  return out;
+}
+
+function stepText({ course, enrollment }) {
+  const lessons = course.items.filter((i) => i.kind === 'lesson');
+  const cur = course.items.find((i) => i.id === enrollment.position);
+  if (!cur) return 'Completed';
+  const week = cur.title.match(/^Week (\d+)/);
+  if (week && lessons.every((l) => /^Week \d+/.test(l.title))) return `Week ${week[1]} of ${lessons.length}`;
+  return `Step ${course.items.indexOf(cur) + 1} of ${course.items.length}`;
+}
+
+function segmentedBar(detail) {
+  const state = itemStates(detail);
+  const bar = el('div', { class: 'segbar' });
+  for (const m of detail.course.modules) {
+    const items = detail.course.items.filter((i) => i.moduleId === m.id);
+    const done = items.filter((i) => state[i.id] === 'passed').length;
+    const seg = el('div', { class: 'seg' }, ...items.map((i) => el('span', { class: `cell ${state[i.id]}` })));
+    seg.style.flexGrow = items.length;
+    seg.addEventListener('mouseenter', () => showTip(seg, `${m.title} · ${done}/${items.length}`));
+    seg.addEventListener('mouseleave', hideTip);
+    bar.append(seg);
+  }
+  return bar;
+}
+
+function showTip(target, text) {
+  hideTip();
+  const tip = el('div', { class: 'tip', id: 'tip' }, text);
+  document.body.append(tip);
+  const r = target.getBoundingClientRect();
+  tip.style.top = r.bottom + 8 + 'px';
+  tip.style.left = Math.min(Math.max(8, r.left + r.width / 2 - tip.offsetWidth / 2), innerWidth - tip.offsetWidth - 8) + 'px';
+}
+function hideTip() { document.getElementById('tip')?.remove(); }
+
+async function showConsole(id) {
+  let detail = await api(`/courses/${id}`);
+  if (!detail.enrollment) { location.hash = '#/my'; return; }
+  activeConsole = id;
+  let streaming = false;
+  let lastTurn = 0;
+  let sessionTotal = 0;
+
+  const scroll = el('div', { class: 'scroll' });
+  const input = el('textarea', { placeholder: 'Type your answer. Enter sends, Shift+Enter adds a line.' });
+  const side = el('div', { class: 'side' });
+  const top = el('header', { class: 'topbar' });
+  const bottom = () => { scroll.scrollTop = scroll.scrollHeight; };
+
+  function addLine(cls, text) {
+    const d = el('div', { class: `line ${cls}` }, text);
+    scroll.append(d); bottom(); return d;
+  }
+  function addTutor(text) {
+    const d = el('div', { class: 'tutor' });
+    d.innerHTML = marked.parse(text);
+    scroll.append(d); bottom(); return d;
+  }
+
+  function renderSide() {
+    const { course, enrollment: en, gates, scores } = detail;
+    const state = itemStates(detail);
+    const map = el('ul', { class: 'map' });
+    for (const i of course.items) {
+      const st = state[i.id];
+      const mark = st === 'passed' ? '✓' : st === 'current' ? '●' : '○';
+      map.append(el('li', { class: st }, el('span', { class: 'mark' }, mark), `${i.title}${i.kind === 'exam' ? ' (exam)' : ''}`));
+    }
+    const pm = el('input', { type: 'number', min: 1, max: 100, value: en.passMark });
+    pm.addEventListener('change', async () => {
+      try {
+        await api(`/courses/${id}/settings`, 'PATCH', { passMark: Number(pm.value) });
+        await refresh();
+      } catch (x) { addLine('system', x.message); pm.value = detail.enrollment.passMark; }
+    });
+    const list = el('ul', { class: 'scores' });
+    for (const s of scores.slice(-5)) {
+      list.append(el('li', {}, el('span', { class: s.passed ? 'ok' : 'bad' }, s.passed ? '✓' : '✗'),
+        el('span', { class: 'score-name' }, `${s.assessmentId} · ${s.kind}`), el('strong', {}, `${s.total}`)));
+    }
+    if (!scores.length) list.append(el('li', { class: 'muted' }, 'No scores yet'));
+    side.replaceChildren(
+      el('h3', {}, 'Course map'), map,
+      el('h3', {}, 'Pass mark'), pm,
+      el('h3', {}, 'Engine'), chip(`${en.engine} · ${en.model}`),
+      el('h3', {}, 'Last scores'), list,
+      el('h3', {}, 'Tokens'),
+      el('div', { class: 'tokens' },
+        el('div', {}, el('strong', {}, String(lastTurn)), el('span', {}, 'last turn')),
+        el('div', {}, el('strong', {}, String(sessionTotal)), el('span', {}, 'session'))));
+    renderTop();
+  }
+
+  function renderTop() {
+    const { course, enrollment: en, gates } = detail;
+    const passed = Object.values(gates).filter((g) => g === 'passed').length;
+    const gated = Object.keys(gates).length;
+    const pct = gated ? Math.round((passed / gated) * 100) : 0;
+    top.replaceChildren(
+      el('a', { class: 'back', href: '#/my', title: 'Back to my courses' }, '←'),
+      el('span', { class: 'top-icon' }, course.icon),
+      el('strong', { class: 'top-title' }, course.title),
+      segmentedBar(detail),
+      el('span', { class: 'top-stat' }, `${pct}% · ${stepText(detail)}`));
+    top.style.setProperty('--course', course.color);
+  }
+
+  async function refresh() { detail = await api(`/courses/${id}`); renderSide(); }
+
+  async function sendTurn(message) {
+    streaming = true; input.disabled = true;
+    if (message !== null) addLine('learner', '> ' + message);
+    let tutorBox = null, raw = '';
+    lastTurn = 0;
+    try {
+      const res = await fetch(`/api/courses/${id}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
+      if (res.status === 409) { addLine('system', 'The tutor is still answering. Wait a moment.'); return; }
+      if (!res.ok) { addLine('system', (await res.json()).error); return; }
+      const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += dec.decode(value, { stream: true });
+        const chunks = buf.split('\n\n'); buf = chunks.pop();
+        for (const c of chunks) {
+          const e = JSON.parse(c.replace(/^data: /, ''));
+          if (e.type === 'text') {
+            raw += e.delta;
+            if (!tutorBox) tutorBox = addTutor('');
+            tutorBox.innerHTML = marked.parse(raw); bottom();
+          } else if (e.type === 'tool') {
+            tutorBox = null; raw = '';       // text after a tool call starts a new block
+            addLine('tool', `· ${TOOL_LABELS[e.name] || e.name}`);
+          } else if (e.type === 'usage') {
+            lastTurn = e.input + e.output; sessionTotal += lastTurn;
+          } else if (e.type === 'error') {
+            addLine('system', e.message);
+          }
+        }
+      }
+    } catch (x) {
+      addLine('system', x.message);
+    } finally {
+      streaming = false; input.disabled = false; input.focus();
+      await refresh();
+    }
+  }
+
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || ev.shiftKey || streaming) return;
+    ev.preventDefault();
+    const text = input.value.trim();
+    if (!text) return;
+    input.value = '';
+    sendTurn(text);
+  });
+
+  for (const m of detail.messages) {
+    if (m.role === 'tutor') addTutor(m.text);
+    else addLine(m.role, m.role === 'learner' ? '> ' + m.text : m.text);
+  }
+  app.replaceChildren(el('div', { class: 'console' }, top,
+    el('div', { class: 'console-body' },
+      el('div', { class: 'main' }, scroll, el('div', { class: 'inputbar' }, input)), side)));
+  renderSide();
+  if (!detail.messages.length) sendTurn(null);
+}
+
