@@ -134,7 +134,7 @@ async function showConsole(id, startItem = null) {
   let sessionNew = 0, sessionCached = 0;
 
   const scroll = el('div', { class: 'scroll' });
-  const input = el('textarea', { rows: 1, placeholder: 'Type your answer. Enter sends, Shift+Enter adds a line.' });
+  const input = el('textarea', { rows: 1, placeholder: ps ? 'Ask about this step…' : 'Type your answer. Enter sends, Shift+Enter adds a line.' });
   const draftKey = `ai-tutor.draft.${id}`;
   const expandBtn = el('button', { class: 'expand-btn', title: 'Open editor', ariaLabel: 'Open editor', onclick: () => openEditor() }, '⤢');
   let syncEditor = () => {};
@@ -314,8 +314,10 @@ async function showConsole(id, startItem = null) {
   // notepad-like popup sharing its text with the bottom input
   function openEditor(opts = {}) {
     setEditorOpen(true);
-    const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: 'Write your answer here. Enter adds a line.' });
-    area.value = input.value;
+    const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: ps && !opts.question ? 'Ask about this step here. Enter adds a line.' : 'Write your answer here. Enter adds a line.' });
+    // the lesson's "Write answer" editor keeps its own draft, apart from the ask bar
+    const ownKey = opts.question ? `${draftKey}.answer` : null;
+    area.value = ownKey ? (() => { try { return localStorage.getItem(ownKey) || ''; } catch { return ''; } })() : input.value;
     const count = el('span', { class: 'editor-count' });
     const sendBtn = el('button', { class: 'primary', onclick: send }, 'Send', el('span', { class: 'hint' }, 'Ctrl+Enter'));
     const item = detail.course.items.find((i) => i.id === detail.enrollment.position);
@@ -338,9 +340,16 @@ async function showConsole(id, startItem = null) {
       count.textContent = `${words} ${words === 1 ? 'word' : 'words'} · ${lines} ${lines === 1 ? 'line' : 'lines'}`;
     }
     function send() {
-      input.value = area.value;
-      const text = takeText();
-      if (text === null) return;
+      let text;
+      if (ownKey) {
+        text = area.value.trim();
+        if (!text || streaming) return;
+        try { localStorage.removeItem(ownKey); } catch { /* no storage */ }
+      } else {
+        input.value = area.value;
+        text = takeText();
+        if (text === null) return;
+      }
       close(true);
       (opts.onSend ?? sendTurn)(text);
     }
@@ -353,7 +362,11 @@ async function showConsole(id, startItem = null) {
       if (!streaming) input.focus();
     }
     syncEditor = () => { sendBtn.disabled = streaming; };
-    area.addEventListener('input', () => { input.value = area.value; autosize(); saveDraft(); refreshCount(); });
+    area.addEventListener('input', () => {
+      if (ownKey) { try { if (area.value) localStorage.setItem(ownKey, area.value); else localStorage.removeItem(ownKey); } catch { /* no storage */ } }
+      else { input.value = area.value; autosize(); saveDraft(); }
+      refreshCount();
+    });
     area.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape') { ev.preventDefault(); close(true); }
       else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); send(); }
@@ -451,6 +464,7 @@ async function showConsole(id, startItem = null) {
   input.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' || ev.shiftKey || streaming) return;
     ev.preventDefault();
+    if (ps) { if (!pane.canAsk()) return; const text = takeText(); if (text !== null) pane.ask(text); return; }
     const text = takeText();
     if (text !== null) sendTurn(text);
   });
@@ -459,13 +473,17 @@ async function showConsole(id, startItem = null) {
 
   if (ps) {
     pane = playerPane({
-      id, scroll, getDetail: () => detail, openEditor,
-      setBusy: (b) => { streaming = b; syncEditor(); },
+      id, scroll, getDetail: () => detail, openEditor, focusBar: () => input.focus(),
+      setBusy: (b) => {
+        streaming = b; input.disabled = b; syncEditor();
+        if (!b && !document.querySelector('.editor-overlay')) input.focus();
+      },
       onState: (s) => { ps = s; },
       refreshDetail: async () => { detail = await api(`/enrollments/${id}`); renderSide(); },
       reload: () => showConsole(id),
     }, ps);
-    chat.append(scroll);
+    chat.append(scroll, el('div', { class: 'inputbar' }, input,
+      el('button', { class: 'expand-btn', title: 'Open editor', ariaLabel: 'Open editor', onclick: () => openEditor({ onSend: pane.ask }) }, '⤢')));
   } else {
     for (const m of detail.messages) scroll.append(messageEl(m));
     chat.append(scroll, el('div', { class: 'inputbar' }, input, expandBtn));

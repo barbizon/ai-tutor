@@ -35,7 +35,6 @@ function playerPane(h, initial) {
   let busy = false;
   let live = null;            // the thread being streamed: { tid, mode, learner, el }
   let notice = '';
-  let askOpen = false;
   const away = new Set();     // threads the learner stepped out of with "Back to the lesson"
   let finished = null;        // set when the lesson was completed by a stream: the card stays, a Continue button appears
   const scroll = h.scroll;
@@ -129,8 +128,16 @@ function playerPane(h, initial) {
 
   function newVariant() { stream('variant', {}, { mode: 'variant' }); }
   function ask(message, mode = 'ask') {
-    askOpen = false;
     stream('thread', { stepId: state.current.id, mode, message }, { mode, learner: message });
+  }
+  // the bottom bar: continue the step's open ask thread, or start one
+  const openAsk = () => state.threads.find((t) => t.stepId === state.current.id && t.mode === 'ask' && t.open);
+  const canAsk = () => !busy && !finished;
+  function askBar(message) {
+    const t = openAsk();
+    if (!t) return ask(message);
+    away.delete(t.id);
+    stream(`thread/${t.id}`, { message }, { tid: t.id, mode: t.mode, learner: message });
   }
   function sendOpenAnswer(text) { stream('answer', { answer: text }, { mode: 'grade', learner: text }); }
 
@@ -259,7 +266,7 @@ function playerPane(h, initial) {
     if ((c.type === 'explain' || c.type === 'example') && !explained) {
       row.append(btn('Explain differently', () => ask('Explain this differently.', 'explain')));
     }
-    row.append(btn('Ask the tutor', () => { askOpen = !askOpen; render(); }, askOpen ? 'on' : ''));
+    row.append(btn('Ask the tutor', h.focusBar, '', false));
     return row;
   }
 
@@ -293,11 +300,6 @@ function playerPane(h, initial) {
     }
     const reason = !busy && reasonBox(c);
     if (reason) card.append(reason);
-    if (askOpen && !busy) {
-      const { row, input } = inputRow('Ask the tutor about this step', (v) => ask(v), 'Ask');
-      card.append(el('div', { class: 'ask' }, row));
-      setTimeout(() => input.focus());
-    }
     if (notice) card.append(el('div', { class: 'inline-note' }, notice));
     card.append(actions(c));
     kids.push(card);
@@ -307,7 +309,8 @@ function playerPane(h, initial) {
 
   render();
   return {
-    render,
+    render, canAsk,
+    ask: askBar,
     openAnswerEditor: () => { if (state.current?.type === 'open' && !state.canNext && !state.needsVariant && !busy) writeAnswer(); },
   };
 }
