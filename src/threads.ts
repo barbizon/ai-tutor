@@ -11,8 +11,6 @@ import { buildThreadPrompt } from './prompt.ts';
 import { runGuarded } from './session.ts';
 import { loadSteps } from './steps.ts';
 
-export const THREAD_MAX_LEARNER_MESSAGES = 3;
-
 export function threadMessages(eid: string, tid: string): Message[] {
   return readMessages(eid).filter((m) => m.threadId === tid);
 }
@@ -21,9 +19,9 @@ export function learnerCount(eid: string, tid: string): number {
   return threadMessages(eid, tid).filter((m) => m.role === 'learner').length;
 }
 
-// a variant thread is one-shot; the others take learner messages until the limit
-export function threadOpen(eid: string, t: Thread): boolean {
-  return t.mode !== 'variant' && learnerCount(eid, t.id) < THREAD_MAX_LEARNER_MESSAGES;
+// a variant thread is one-shot; the others take learner messages for as long as the learner wants
+export function threadOpen(t: Thread): boolean {
+  return t.mode !== 'variant';
 }
 
 export function createThread(eid: string, a: { itemId: string; stepId: string; mode: ThreadMode; assessmentId?: string }): Thread {
@@ -51,9 +49,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   if (thread.mode === 'variant' || learnerText === null) {
     message = 'Write the new scenario now.';
   } else {
-    const n = before.filter((m) => m.role === 'learner').length + 1;
-    const last = n >= THREAD_MAX_LEARNER_MESSAGES ? ' This is the last message: close the thread.' : '';
-    message = `[Learner message ${n} of ${THREAD_MAX_LEARNER_MESSAGES}.${last}] ${learnerText}`;
+    message = learnerText;
     // a fresh session (the thread was stopped) has not seen the conversation so far
     if (!thread.sessionId && before.length) {
       message = `Conversation so far in this thread:\n${before.map((m) => `${m.role}: ${m.text}`).join('\n')}\n\n${message}`;

@@ -7,7 +7,7 @@ import { loadCourse } from '../src/courses.ts';
 import { appendNote, createEnrollment, getProgress, getThread, readAttempts, readMessages } from '../src/enrollment.ts';
 import { buildThreadPrompt } from '../src/prompt.ts';
 import { loadSteps } from '../src/steps.ts';
-import { THREAD_MAX_LEARNER_MESSAGES, createThread, learnerCount, runThreadTurn, threadMessages, threadOpen } from '../src/threads.ts';
+import { createThread, learnerCount, runThreadTurn, threadMessages, threadOpen } from '../src/threads.ts';
 import { isBusy, stopTurn } from '../src/session.ts';
 
 // tests use fixture courses, never the real ones
@@ -50,14 +50,13 @@ test('a thread turn stores both messages tagged with the thread and resumes its 
   assert.equal(isBusy(ID), false);
 });
 
-test('the learner message count stops a thread at the limit', async () => {
+test('an ask thread stays open however many messages the learner sends; a variant thread is closed', async () => {
   const t = createThread(ID, { itemId: 'l1', stepId: 's1', mode: 'ask' });
-  for (let i = 0; i < THREAD_MAX_LEARNER_MESSAGES; i++) {
-    assert.equal(threadOpen(ID, getThread(ID, t.id)!), true);
-    await runThreadTurn(ID, t.id, `q${i}`, null, noop);
-  }
-  assert.equal(learnerCount(ID, t.id), 3);
-  assert.equal(threadOpen(ID, getThread(ID, t.id)!), false);
+  for (let i = 0; i < 5; i++) await runThreadTurn(ID, t.id, `q${i}`, null, noop);
+  assert.equal(learnerCount(ID, t.id), 5);
+  assert.equal(threadOpen(getThread(ID, t.id)!), true);
+  const v = createThread(ID, { itemId: 'l1', stepId: 's1', mode: 'variant' });
+  assert.equal(threadOpen(v), false);
 });
 
 test('a stopped thread turn forgets its session; the next turn gets the transcript so far', async () => {
@@ -71,15 +70,6 @@ test('a stopped thread turn forgets its session; the next turn gets the transcri
   await runThreadTurn(ID, t.id, 'third', null, noop);
   assert.equal(learnerCount(ID, t.id), 3);
   assert.equal(readAttempts(ID).length, 0);
-});
-
-test('the AI is told which learner message it is on, and to close on the last one', async () => {
-  const t = createThread(ID, { itemId: 'l1', stepId: 's1', mode: 'ask' });
-  for (let i = 1; i <= 3; i++) await runThreadTurn(ID, t.id, `ECHO q${i}`, null, noop);
-  const replies = threadMessages(ID, t.id).filter((m) => m.role === 'tutor').map((m) => m.text);
-  assert.match(replies[0], /\[Learner message 1 of 3\.\] ECHO q1/);
-  assert.match(replies[1], /\[Learner message 2 of 3\.\] ECHO q2/);
-  assert.match(replies[2], /\[Learner message 3 of 3\. This is the last message: close the thread\.\] ECHO q3/);
 });
 
 test('after a stop the next turn carries the conversation so far', async () => {

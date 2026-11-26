@@ -118,22 +118,20 @@ test('a grade thread: the app publishes the rubric, the AI grades, the step is d
   assert.deepEqual(s.steps[5].result, { assessmentId: 'l1-a1', total: 80, critical: false, passed: false });
   assert.equal(s.canNext, true);                         // practice: any grade completes it
   assert.deepEqual(s.threads[0].messages.map((m: any) => m.role), ['learner', 'tutor']);
-  assert.deepEqual([s.threads[0].open, s.threads[0].remaining], [true, 2]);
+  assert.equal(s.threads[0].open, true);
   next(ID);
   assert.equal(state().current.id, 's7');
 });
 
-test('Review 2: the 4th learner message in a thread is rejected, the thread shows closed', async () => {
-  await walkTo('s6');
-  await play(answer(ID, 'my estimate'));
-  await play(continueThread(ID, 't1', 'why?'));
-  await play(continueThread(ID, 't1', 'because'));
-  assert.deepEqual([state().threads[0].open, state().threads[0].remaining], [false, 0]);
-  reject(() => continueThread(ID, 't1', 'one more'), 'thread-limit');
-  assert.equal(state().threads[0].messages.length, 6);
+test('a 5th learner message in an ask thread is accepted, the thread stays open', async () => {
+  await walkTo('s4');
+  await play(startThread(ID, 's4', 'ask', 'q1'));
+  for (const q of ['q2', 'q3', 'q4', 'q5']) await play(continueThread(ID, 't1', q));
+  assert.equal(state().threads[0].open, true);
+  assert.equal(state().threads[0].messages.length, 10);
 });
 
-test('Review 1: leaving mid-thread keeps the transcript and the step; the thread continues under the limit', async () => {
+test('Review 1: leaving mid-thread keeps the transcript and the step; the thread continues', async () => {
   await walkTo('s4');
   await play(startThread(ID, 's4', 'ask', 'what is a rate?'));
   const first = state().threads[0];
@@ -153,7 +151,6 @@ test('Review 1: leaving mid-thread keeps the transcript and the step; the thread
   assert.equal(stopped.open, true);
   await play(continueThread(ID, 't2', 'back again'));
   assert.deepEqual(state().threads[1].messages.map((m: any) => m.role), ['learner', 'tutor', 'learner', 'tutor']);
-  assert.equal(state().threads[1].remaining, 1);
 });
 
 test('park_question puts the question on the Later list', async () => {

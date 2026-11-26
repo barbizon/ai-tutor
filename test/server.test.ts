@@ -345,7 +345,7 @@ test('player: state, Next, choice and short answers as JSON', async () => {
   assert.equal((await act(eid, 'answer', {})).status, 400);
 });
 
-test('player: an open answer streams thread, text and done; the thread then takes follow-ups until the limit', async () => {
+test('player: an open answer streams thread, text and done; the thread then takes follow-ups', async () => {
   const eid = (await enroll('steps-demo')).id;
   for (const step of ['next', 'next', 'next']) await act(eid, step);
   await act(eid, 'answer', { answer: 'B' }); await act(eid, 'next');
@@ -360,10 +360,10 @@ test('player: an open answer streams thread, text and done; the thread then take
 
   assert.equal((await events(await act(eid, 'thread/t1', { message: 'why?' }))).at(-1).type, 'done');
   await (await act(eid, 'thread/t1', { message: 'and?' })).text();
-  const over = await act(eid, 'thread/t1', { message: 'one more' });
-  assert.equal(over.status, 409);
-  assert.deepEqual(await over.json(), { error: 'thread-limit' });
-  assert.equal((await playerOf(eid)).threads[0].open, false);
+  const more = await act(eid, 'thread/t1', { message: 'one more' });
+  assert.equal(more.status, 200);
+  await more.text();
+  assert.equal((await playerOf(eid)).threads[0].open, true);
 });
 
 test('player: starting a thread validates step, mode and message; a second AI call while one streams is busy', async () => {

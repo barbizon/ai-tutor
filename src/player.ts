@@ -8,7 +8,7 @@ import { stripChoices } from './dashboard.ts';
 import { isPass } from './grading.ts';
 import { checkShort, loadSteps, stepLabel } from './steps.ts';
 import type { ChoiceStep, OpenStep, ShortStep, Step } from './steps.ts';
-import { THREAD_MAX_LEARNER_MESSAGES, createThread, learnerCount, runThreadTurn, threadMessages, threadOpen } from './threads.ts';
+import { createThread, runThreadTurn, threadMessages, threadOpen } from './threads.ts';
 import { isBusy } from './session.ts';
 import { advance, effectiveScores, gateStatus, publishRubric } from './tools.ts';
 
@@ -145,8 +145,7 @@ export function playerState(eid: string) {
     canNext,
     ...(step.type === 'open' ? variantFor(eid, c, step) : {}),
     threads: listThreads(eid).filter((t) => t.itemId === c.item.id).map((t) => ({
-      id: t.id, stepId: t.stepId, mode: t.mode, open: threadOpen(eid, t),
-      remaining: THREAD_MAX_LEARNER_MESSAGES - learnerCount(eid, t.id),
+      id: t.id, stepId: t.stepId, mode: t.mode, open: threadOpen(t),
       messages: threadMessages(eid, t.id).map((m) => ({ role: m.role, text: m.text, at: m.at })),
     })),
     later: readParked(eid).map((q) => ({ text: q.text, at: q.at, itemId: q.itemId })),
@@ -286,7 +285,6 @@ export function continueThread(eid: string, tid: string, message: unknown): { ru
   const t = getThread(eid, tid);
   if (!t || t.mode === 'variant') throw new PlayerError(404, 'thread not found');
   if (typeof message !== 'string' || !message.trim()) throw new PlayerError(400, 'message is required');
-  if (!threadOpen(eid, t)) throw new PlayerError(409, 'thread-limit');
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const c = needCtx(eid);
   const step = c.steps.find((s) => s.id === t.stepId)!;
