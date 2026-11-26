@@ -66,3 +66,27 @@ test('a failing engine streams error then done', async () => {
   const ev = await events(await post('/api/courses/boiled-eggs/turn', { message: 'FAIL' }));
   assert.deepEqual(ev.map((e) => e.type).slice(-2), ['error', 'done']);
 });
+
+test('POST stop ends a streaming turn and forgets the session', async () => {
+  await post('/api/courses/boiled-eggs/enroll', { passMark: 90, engine: 'claude', model: 'sonnet' });
+  const turn = post('/api/courses/boiled-eggs/turn', { message: 'SLOW stop me' }).then((r) => r.text());
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal((await post('/api/courses/boiled-eggs/stop', {})).status, 200);
+  await turn;
+  const d = await json('/api/courses/boiled-eggs');
+  assert.equal(d.enrollment.session, null);
+  assert.match(d.messages.at(-1).text, /\(stopped\)$/);
+});
+
+test('a client that disconnects mid-turn stops it', async () => {
+  const ctl = new AbortController();
+  const req = fetch(base + '/api/courses/boiled-eggs/turn', { method: 'POST', body: JSON.stringify({ message: 'SLOW leave' }), signal: ctl.signal }).catch(() => {});
+  await new Promise((r) => setTimeout(r, 50));
+  ctl.abort();
+  await req;
+  await new Promise((r) => setTimeout(r, 100));
+  const d = await json('/api/courses/boiled-eggs');
+  assert.equal(d.enrollment.session, null);
+  assert.match(d.messages.at(-1).text, /\(stopped\)$/);
+  assert.equal((await post('/api/courses/boiled-eggs/turn', { message: 'next' })).status, 200);
+});

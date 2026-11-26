@@ -55,6 +55,6 @@ export function parseClaudeLine(line: string): EngineEvent[] {
 
 export const runClaude: EngineRunner = async (o) => {
   const newId = crypto.randomUUID();
-  const ok = await runCli('claude', buildClaudeArgs(o, newId), o.cwd, parseClaudeLine, o.onEvent);
+  const ok = await runCli('claude', buildClaudeArgs(o, newId), o.cwd, parseClaudeLine, o.onEvent, o.signal);
   return { ok, sessionId: o.sessionId ?? newId };
 };

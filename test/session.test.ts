@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import { createEnrollment, getProgress, readMessages, saveProgress } from '../src/enrollment.ts';
-import { isBusy, runTurn } from '../src/session.ts';
+import { isBusy, runTurn, stopTurn } from '../src/session.ts';
 import type { EngineEvent } from '../src/engines/types.ts';
 
 // tests use fixture courses, never the real ones
@@ -67,4 +67,34 @@ test('busy during a turn; cleared after a failing turn, session untouched', asyn
   assert.equal(isBusy(ID), false);
   assert.equal(getProgress(ID)!.session!.turns, 1);
   assert.equal(readMessages(ID).at(-1)!.role, 'system');
+});
+
+test('stop during a turn kills it, saves the partial text as stopped, clears busy, nulls the session', async () => {
+  await runTurn(ID, null, noop);
+  assert.ok(getProgress(ID)!.session);
+  const turn = runTurn(ID, 'SLOW one', noop);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(isBusy(ID), true);
+  await stopTurn(ID);
+  await turn;
+  assert.equal(isBusy(ID), false);
+  const last = readMessages(ID).at(-1)!;
+  assert.equal(last.role, 'tutor');
+  assert.match(last.text, / …\(stopped\)$/);
+  assert.equal(getProgress(ID)!.session, null);
+});
+
+test('stop with nothing running just nulls the session', async () => {
+  await runTurn(ID, null, noop);
+  const before = readMessages(ID).length;
+  await stopTurn(ID);
+  assert.equal(getProgress(ID)!.session, null);
+  assert.equal(readMessages(ID).length, before);
+});
+
+test('the next turn after a stop is fresh, without a resume id', async () => {
+  await runTurn(ID, null, noop);
+  await stopTurn(ID);
+  await runTurn(ID, 'again', noop);
+  assert.equal(getProgress(ID)!.session!.turns, 1);
 });

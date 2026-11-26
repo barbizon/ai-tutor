@@ -10,13 +10,34 @@ export const FRESH_AFTER_TURNS = 30;
 export const FRESH_AFTER_IDLE_MS = 3 * 60 * 60 * 1000;
 
 const busy = new Set<string>();
+const running = new Map<string, { abort: AbortController; done: Promise<void> }>();
 
 export function isBusy(courseId: string): boolean {
   return busy.has(courseId);
 }
 
-export async function runTurn(courseId: string, learnerText: string | null, onEvent: (e: EngineEvent) => void): Promise<void> {
+// Kills the running turn (if any) and forgets the CLI session, so the next visit starts fresh from the digest.
+export async function stopTurn(courseId: string): Promise<void> {
+  const r = running.get(courseId);
+  if (r) {
+    r.abort.abort();
+    await r.done;
+  }
+  const p = getProgress(courseId);
+  if (p) saveProgress({ ...p, session: null });
+}
+
+export function runTurn(courseId: string, learnerText: string | null, onEvent: (e: EngineEvent) => void): Promise<void> {
+  const abort = new AbortController();
   busy.add(courseId);
+  const entry = { abort, done: Promise.resolve() };
+  running.set(courseId, entry);
+  const turn = doTurn(courseId, learnerText, onEvent, abort.signal);
+  entry.done = turn.catch(() => {});
+  return turn;
+}
+
+async function doTurn(courseId: string, learnerText: string | null, onEvent: (e: EngineEvent) => void, signal: AbortSignal): Promise<void> {
   try {
     const course = loadCourse(courseId);
     const start = getProgress(courseId);
@@ -37,7 +58,7 @@ export async function runTurn(courseId: string, learnerText: string | null, onEv
     let usage = { input: 0, output: 0 };
     const result = await getRunner(start.engine)({
       courseId, cwd: enrollmentDir(courseId), systemPrompt, message, model: start.model,
-      sessionId: fresh ? null : s!.id,
+      sessionId: fresh ? null : s!.id, signal,
       onEvent: (e) => {
         events.push(e);
         if (e.type === 'text') text += e.delta;
@@ -48,6 +69,10 @@ export async function runTurn(courseId: string, learnerText: string | null, onEv
     });
 
     const now = new Date().toISOString();
+    if (signal.aborted) {
+      if (text) appendMessage(courseId, { role: 'tutor', text: text + ' …(stopped)', at: now });
+      return;
+    }
     if (text) appendMessage(courseId, { role: 'tutor', text, at: now });
     if (!result.ok) appendMessage(courseId, { role: 'system', text: error ?? 'The tutor engine failed.', at: now });
     if (result.sessionId) {
@@ -66,5 +91,6 @@ export async function runTurn(courseId: string, learnerText: string | null, onEv
     saveProgress(p);
   } finally {
     busy.delete(courseId);
+    running.delete(courseId);
   }
 }

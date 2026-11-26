@@ -11,7 +11,7 @@ process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'cours
 
 const opts = (over: Partial<TurnOptions> = {}): TurnOptions => ({
   courseId: 'boiled-eggs', cwd: '/tmp', systemPrompt: 'SYS', message: 'hello', model: 'sonnet',
-  sessionId: null, onEvent: () => {}, ...over,
+  sessionId: null, signal: new AbortController().signal, onEvent: () => {}, ...over,
 });
 
 test('claude args isolate the CLI', () => {

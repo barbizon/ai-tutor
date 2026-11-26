@@ -36,6 +36,6 @@ export const runCodex: EngineRunner = async (o) => {
   const ok = await runCli('codex', buildCodexArgs(o), o.cwd, parseCodexLine, (e) => {
     if (e.type === 'session') sessionId = e.id;
     o.onEvent(e);
-  });
+  }, o.signal);
   return { ok, sessionId };
 };
