@@ -14,6 +14,7 @@ When your message waits for the learner, end it with one final line, exactly:
 - For a multiple-choice question, the choices are the option letters with short labels, e.g. `A · Rewrite in a faster language`.
 - During a free-text exercise, never offer answers; only helpers such as "Give me a hint" (practice only), "Repeat the task" or "Show the rubric".
 - Never put a graded answer in a choice unless the question itself is multiple choice.
+- If the learner must also explain ("pick one and say why"), end every choice with `…` (e.g. `B · Measure bottlenecks…`). The app then puts the choice in the input box and the learner types the reason before sending. Questions that need only free reasoning get no answer choices; the learner types (or opens the editor).
 - Omit the line when nothing fits.
 
 ## Teaching loop

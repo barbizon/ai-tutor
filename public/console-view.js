@@ -150,7 +150,15 @@ async function showConsole(id, startItem = null) {
       el('button', { class: 'choice', disabled: streaming, title: `Alt+${n + 1}`, onclick: () => pick(c) }, c))));
     bottom();
   }
-  function pick(text) { if (!streaming) sendTurn(text); }
+  // a choice ending with "…" needs a reason: put it in the input for the learner to finish instead of sending
+  function pick(text) {
+    if (streaming) return;
+    const fill = text.match(/^(.*?)\s*(…|\.\.\.)$/);
+    if (!fill) return sendTurn(text);
+    input.value = fill[1] + ' — because ';
+    autosize(); saveDraft(); input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
   if (choiceKeys) document.removeEventListener('keydown', choiceKeys);
   choiceKeys = (ev) => {
     const n = ev.altKey && /^Digit[1-4]$/.test(ev.code) ? Number(ev.code.slice(5)) - 1 : -1;
