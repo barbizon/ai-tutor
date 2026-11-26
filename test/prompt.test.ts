@@ -88,3 +88,13 @@ test('learner notes are bounded to the last 15 entries, multi-line entries stay 
   assert.match(prompt, /- note 21 line one\nline two/);
   assert.equal((prompt.match(/^- note \d+/gm) ?? []).length, 15);
 });
+
+test('"knows:" notes are always kept even beyond the last 15 entries', () => {
+  const course = loadCourse('boiled-eggs');
+  const p = createEnrollment(course, 80, 'claude', 'sonnet');
+  appendNote(p.id, 'knows: functional requirement, SLA');
+  for (let i = 1; i <= 20; i++) appendNote(p.id, `note ${i}`);
+  const prompt = buildSystemPrompt(course, p);
+  assert.match(prompt, /- knows: functional requirement, SLA/);
+  assert.equal((prompt.match(/^- note \d+/gm) ?? []).length, 15);
+});

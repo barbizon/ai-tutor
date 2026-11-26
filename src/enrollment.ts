@@ -102,8 +102,11 @@ export function readNotes(eid: string): string {
 }
 
 // each note is one "- ..." entry, possibly spanning several lines
+// "knows: ..." notes (terms the learner already knows) are always kept; other notes are bounded to the last n
 export function lastNotes(eid: string, n: number): string {
-  return readNotes(eid).trim().split(/\n(?=- )/).filter(Boolean).slice(-n).join('\n');
+  const entries = readNotes(eid).trim().split(/\n(?=- )/).filter(Boolean);
+  const isKnows = (e: string) => /^- knows:/i.test(e);
+  return [...entries.filter(isKnows), ...entries.filter((e) => !isKnows(e)).slice(-n)].join('\n');
 }
 
 export function appendNote(eid: string, text: string): void {
