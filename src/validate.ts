@@ -13,7 +13,7 @@ const TERM_LINE = /^- \*\*[^*]+\*\*: .+ Example: .+/;
 
 type Sections = Map<string, string[]>;       // heading text -> body lines
 
-function sectionsOf(text: string): Sections {
+export function sectionsOf(text: string): Sections {
   const out: Sections = new Map();
   let body: string[] | null = null;
   for (const line of text.split('\n')) {
@@ -23,7 +23,7 @@ function sectionsOf(text: string): Sections {
   return out;
 }
 
-const find = (s: Sections, prefix: string) => [...s].find(([name]) => name.toLowerCase().startsWith(prefix.toLowerCase()))?.[1];
+export const find = (s: Sections, prefix: string) => [...s].find(([name]) => name.toLowerCase().startsWith(prefix.toLowerCase()))?.[1];
 
 // term names of a Key terms section; the name without a trailing "(...)" counts too
 function termNames(lines: string[]): string[] {

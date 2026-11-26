@@ -520,3 +520,22 @@ test('active: attribution is per lesson and step, and bad input is 400', async (
   assert.equal((await beat(eid, { itemId: 'l1', stepId: 5 })).status, 400);
   assert.equal((await beat('nope', { itemId: 'l1' })).status, 404);
 });
+
+test('GET /api/courses/:id returns the syllabus: outcomes, key terms and the step mix', async () => {
+  const c = await json('/api/courses/steps-demo');
+  assert.equal(c.title, 'Steps Demo');
+  assert.equal(c.style, 'deep');
+  const [l1, l2] = c.modules[0].items;
+  assert.deepEqual({ id: l1.id, kind: l1.kind, gated: l1.gated, outcomes: l1.outcomes, keyTerms: l1.keyTerms }, { id: 'l1', kind: 'lesson', gated: true, outcomes: ['Compute a backlog.'], keyTerms: ['Backlog', 'Throughput'] });
+  assert.equal(l1.steps.total, 7);
+  assert.deepEqual(l1.steps.byType, { explain: 2, example: 1, choice: 1, short: 1, open: 2 });
+  assert.equal(l2.steps, null);
+});
+
+test('GET /api/courses/:id lists exams with their rubric split; unknown course is 404', async () => {
+  const c = await json('/api/courses/deep-demo');
+  const exam = c.modules[0].items.find((i: any) => i.kind === 'exam');
+  assert.deepEqual(exam.rubricSplit, { concepts: 20, practical: 45, risks: 20, defense: 15 });
+  assert.equal(exam.steps, null);
+  assert.equal((await fetch(base + '/api/courses/nope')).status, 404);
+});

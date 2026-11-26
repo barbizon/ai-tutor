@@ -1,0 +1,103 @@
+/* ---------- the course page: header, actions and the syllabus ---------- */
+const STEP_WORDS = { choice: ['check', 'checks'], short: ['quick answer', 'quick answers'], open: ['task', 'tasks'] };
+
+function stepMixText(steps) {
+  if (!steps) return 'AI-led lesson (no written steps)';
+  const parts = [`${steps.total} steps`];
+  for (const [type, [one, many]] of Object.entries(STEP_WORDS)) {
+    const n = steps.byType[type];
+    if (n) parts.push(`${n} ${n === 1 ? one : many}`);
+  }
+  return parts.join(' · ');
+}
+
+// "Week 3: Storage" -> ["Week 3", "Storage"]; any other title keeps its place number
+function splitTitle(title, index) {
+  const m = title.match(/^(Week \d+):\s*(.+)$/);
+  return m ? [m[1], m[2]] : [String(index), title];
+}
+
+function list(cls, items) { return el('ul', { class: cls }, ...items.map((t) => el('li', {}, t))); }
+
+function stateMark(state) {
+  return state === 'passed' ? el('span', { class: 'syl-mark passed', title: 'Passed' }, '✓')
+    : state === 'current' ? el('span', { class: 'syl-mark current', title: 'You are here' }, '●') : el('span', { class: 'syl-mark' });
+}
+
+function lessonRow(item, index, state) {
+  const [num, title] = splitTitle(item.title, index);
+  const detail = el('div', { class: 'syl-detail', hidden: true },
+    item.outcomes.length ? el('div', {}, el('h4', {}, 'Outcomes'), list('syl-outcomes', item.outcomes)) : '',
+    item.keyTerms.length ? el('div', {}, el('h4', {}, 'Key terms'), el('div', { class: 'chips' }, ...item.keyTerms.map((t) => chip(t)))) : '');
+  const toggle = el('button', { class: 'syl-toggle', title: 'Outcomes and key terms', ariaLabel: 'Outcomes and key terms', ariaExpanded: 'false', onclick: () => {
+    detail.hidden = !detail.hidden;
+    toggle.setAttribute('aria-expanded', String(!detail.hidden));
+    row.classList.toggle('open', !detail.hidden);
+  } }, '⌄');
+  toggle.hidden = item.outcomes.length === 0 && item.keyTerms.length === 0;
+  const row = el('li', { class: 'syl-row ' + state },
+    el('div', { class: 'syl-main' },
+      stateMark(state), el('span', { class: 'syl-num' }, num),
+      el('div', { class: 'syl-text' },
+        el('strong', {}, title, item.gated && el('span', { class: 'chip gate' }, 'Gate')),
+        el('span', { class: 'muted syl-mix' }, stepMixText(item.steps))),
+      toggle),
+    detail);
+  return row;
+}
+
+function examRow(item, state) {
+  const split = el('div', { class: 'rchips' }, ...Object.entries(item.rubricSplit ?? {}).map(([k, v]) => el('span', { class: 'rchip' }, `${k} ${v}`)));
+  return el('li', { class: 'syl-row exam ' + state },
+    el('div', { class: 'syl-main' }, stateMark(state), el('span', { class: 'syl-num' }, 'Exam'),
+      el('div', { class: 'syl-text' }, el('strong', {}, item.title.replace(': ', ' — '), el('span', { class: 'chip gate' }, 'Gate')), split)));
+}
+
+// passed / current for the items of the learner's latest live run
+function progressStates(syllabus, detail) {
+  const states = {};
+  if (!detail) return states;
+  const order = syllabus.modules.flatMap((m) => m.items.map((i) => i.id));
+  const at = order.indexOf(detail.enrollment.position);
+  order.forEach((id, i) => {
+    if (detail.gates[id] === 'passed') states[id] = 'passed';
+    else if (id === detail.enrollment.position) states[id] = 'current';
+    else if (detail.gates[id] === undefined && at >= 0 && i < at) states[id] = 'passed';   // ungated lessons before the current one
+  });
+  return states;
+}
+
+async function showCourse(courses, courseId) {
+  const c = courses.find((x) => x.id === courseId);
+  if (!c) throw new Error('course not found');
+  const [syllabus, builds] = await Promise.all([api(`/courses/${courseId}`), api('/builds').catch(() => [])]);
+  const run = liveRuns(c).at(-1);
+  const detail = run ? await api(`/enrollments/${run.id}`) : null;
+  const states = progressStates(syllabus, detail);
+
+  const actions = [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
+  if (run) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
+  actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
+  const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
+  if (stepsBtn) actions.push(stepsBtn);
+
+  const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;
+  const hero = el('section', { class: 'course-hero' },
+    el('div', { class: 'hero-icon' }, syllabus.icon),
+    el('div', { class: 'hero-text' },
+      el('h1', {}, syllabus.title),
+      el('div', { class: 'chips' }, syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
+        chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`)),
+      syllabus.description && el('p', { class: 'hero-desc' }, syllabus.description),
+      syllabus.audience && el('p', { class: 'hero-aud' }, el('strong', {}, 'Who it is for: '), syllabus.audience)),
+    el('div', { class: 'hero-actions' }, ...actions));
+  hero.style.setProperty('--course', syllabus.color);
+
+  let n = 0;
+  const modules = syllabus.modules.map((m, mi) => el('section', { class: 'syl-module' },
+    el('h2', {}, el('span', { class: 'syl-modnum' }, `Module ${mi + 1}`), m.title),
+    m.outcomes.length ? list('syl-outcomes', m.outcomes) : '',
+    el('ol', { class: 'syl-list' }, ...m.items.map((i) => i.kind === 'exam' ? examRow(i, states[i.id] ?? '') : lessonRow(i, ++n, states[i.id] ?? '')))));
+
+  return [el('a', { class: 'back-link', href: '#/all' }, '← All courses'), hero, el('div', { class: 'syl' }, ...modules)];
+}

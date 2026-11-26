@@ -47,8 +47,11 @@ function empty(icon, title, text, button) {
   return el('div', { class: 'empty' }, el('div', { class: 'empty-icon' }, icon), el('h2', {}, title), el('p', { class: 'muted' }, text), button || '');
 }
 
-function card(c, { badge, label, body, actions }) {
-  const node = el('article', { class: 'card' }, cover(c), el('div', { class: 'card-body' }, el('h2', {}, c.title, label && el('span', { class: 'run-label' }, label)), ...body), el('div', { class: 'card-actions' }, ...actions));
+// link: the cover and the title open the course page
+function card(c, { badge, label, body, actions, link }) {
+  const title = link ? el('a', { class: 'plain-link', href: `#/course/${c.id}` }, c.title) : c.title;
+  const node = el('article', { class: 'card' }, cover(c), el('div', { class: 'card-body' }, el('h2', {}, title, label && el('span', { class: 'run-label' }, label)), ...body), el('div', { class: 'card-actions' }, ...actions));
+  if (link) { node.firstChild.classList.add('clickable'); node.firstChild.addEventListener('click', () => { location.hash = `#/course/${c.id}`; }); }
   if (badge) node.firstChild.append(badge);
   return node;
 }
@@ -56,6 +59,7 @@ function card(c, { badge, label, body, actions }) {
 // square ghost button with an inline SVG icon; the label shows as a tooltip and is read by screen readers
 const ICONS = {
   restart: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
   insights: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
 };
 function iconBtn(paths, label, onclick) {
@@ -125,8 +129,8 @@ function dashCard(c, full, reload) {
     stage || '',
     c.stoppedAt && el('blockquote', { class: 'quote' }, c.stoppedAt));
   const head = el('header', { class: 'dash-head' },
-    el('span', { class: 'dash-icon' }, c.icon),
-    el('div', { class: 'dash-title' }, el('h2', {}, c.title, c.runCount > 1 && el('span', { class: 'run-label' }, runLabel(c))),
+    el('a', { class: 'dash-icon plain-link', href: `#/course/${c.id}`, title: 'Syllabus' }, c.icon),
+    el('div', { class: 'dash-title' }, el('h2', {}, el('a', { class: 'plain-link', href: `#/course/${c.id}` }, c.title), c.runCount > 1 && el('span', { class: 'run-label' }, runLabel(c))),
       el('div', { class: 'chips' }, chip(`Pass mark ${c.passMark}`), chip(`${c.passed} of ${c.gated} gates`), chip(`Active ${timeAgo(c.lastActivityAt)}`))),
     ring(c.percent, c.color),
     el('div', { class: 'dash-actions' }, continueBtn(c.id), menu([
@@ -154,6 +158,18 @@ async function showMy(courses, reload) {
 }
 
 const CATEGORY_KEY = 'ai-tutor.category-filter';
+
+// the steps-job link of a course (or the offer to add the missing steps); null when there is nothing to do
+function stepsButton(c, stepJobs) {
+  const job = stepJobs.find((b) => b.courseId === c.id);
+  if (job) {
+    const label = job.phase === 'review' ? 'Steps ready to review →'
+      : job.phase === 'stopped' ? `Steps paused (${job.progress.done}/${job.progress.total}) →`
+      : `Steps being written… ${job.progress.done}/${job.progress.total} →`;
+    return el('button', { class: 'fill-steps', onclick: () => { location.hash = `#/builder/${job.id}`; } }, label);
+  }
+  return c.missingSteps > 0 ? el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`) : null;
+}
 
 async function showAll(courses, reload) {
   // a steps job already exists for a course: link to it instead of offering a second one
@@ -190,19 +206,15 @@ async function showAll(courses, reload) {
       badge = el('span', { class: 'ribbon bin' }, 'In recycle bin');
       actions = [restoreBtn(binned.at(-1).id, reload)];
     }
+    actions.push(iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }));
     actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
-    const job = stepJobs.find((b) => b.courseId === c.id);
-    if (job) {
-      const label = job.phase === 'review' ? 'Steps ready to review →'
-        : job.phase === 'stopped' ? `Steps paused (${job.progress.done}/${job.progress.total}) →`
-        : `Steps being written… ${job.progress.done}/${job.progress.total} →`;
-      actions.push(el('button', { class: 'fill-steps', onclick: () => { location.hash = `#/builder/${job.id}`; } }, label));
-    } else if (c.missingSteps > 0) actions.push(el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`));
+    const stepsBtn = stepsButton(c, stepJobs);
+    if (stepsBtn) actions.push(stepsBtn);
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description),
         el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))],
-      actions,
+      actions, link: true,
     }));
     grid.lastChild.dataset.category = c.category;
   }
@@ -234,8 +246,9 @@ const SCREENS = { my: showMy, all: showAll, bin: showBin };
 
 async function showCatalog(screen, courseId) {
   const courses = await api('/courses');
-  const content = screen === 'insights' ? await showInsights(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
-  app.replaceChildren(shell(screen, courses, content));
+  const content = screen === 'insights' ? await showInsights(courses, courseId)
+    : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
+  app.replaceChildren(shell(screen === 'course' ? 'all' : screen, courses, content));
 }
 
 /* setup panel (Start and Settings), shown in a modal */

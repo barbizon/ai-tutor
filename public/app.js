@@ -28,13 +28,14 @@ async function route() {
   root.classList.remove('in-console');
   document.getElementById('scores-pop')?.remove();
   const ins = location.hash.match(/^#\/insights(?:\/([\w-]*))?$/);
-  const screen = ins ? 'insights' : location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
+  const cm = location.hash.match(/^#\/course\/([\w-]+)$/);
+  const screen = ins ? 'insights' : cm ? 'course' : location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
     catch (x) { app.replaceChildren(el('div', { class: 'content error' }, x.message)); }
     return;
   }
-  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, ins?.[1])); }
+  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, ins?.[1] ?? cm?.[1])); }
   catch (x) { app.replaceChildren(el('div', { class: 'content error' }, x.message)); }
 }
 window.addEventListener('hashchange', route);

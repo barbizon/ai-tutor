@@ -17,6 +17,7 @@ import { fixAll, interviewTurn, publishBuild, startFillSteps, startRevise, start
 import { readFile } from './builder-tools.ts';
 import { stepsFile } from './steps.ts';
 import { validateCourse } from './validate.ts';
+import { syllabusJson } from './syllabus.ts';
 import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
@@ -29,6 +30,7 @@ const STATIC: Record<string, [string, string]> = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/util.js': ['util.js', 'text/javascript; charset=utf-8'],
   '/courses-view.js': ['courses-view.js', 'text/javascript; charset=utf-8'],
+  '/course-view.js': ['course-view.js', 'text/javascript; charset=utf-8'],
   '/insights-view.js': ['insights-view.js', 'text/javascript; charset=utf-8'],
   '/console-view.js': ['console-view.js', 'text/javascript; charset=utf-8'],
   '/builder-view.js': ['builder-view.js', 'text/javascript; charset=utf-8'],
@@ -320,6 +322,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   const [, kind, id, action] = parts;
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson());
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson());
+  if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, syllabusJson(courseOr404(id)));
   if (kind === 'builds') return handleBuilds(req, res, url, parts);
 
   if (req.method === 'GET' && kind === 'courses' && action === 'insights' && parts.length === 4) {
