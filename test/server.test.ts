@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type http from 'node:http';
 import { createServer } from '../src/server.ts';
+import { appendAttempt, appendMessage, writeCheckpoint } from '../src/enrollment.ts';
 
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
@@ -113,4 +114,61 @@ test('bin, restore and delete forever', async () => {
 test('course detail carries the lesson stage', async () => {
   const d = await json('/api/courses/boiled-eggs');
   assert.deepEqual(d.stage, { name: 'learn', attempt: 0 });
+});
+
+test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', async () => {
+  const id = 'boiled-eggs';
+  const rubric = [{ name: 'concepts', max: 20 }, { name: 'practical', max: 80 }];
+  const at = () => new Date().toISOString();
+  // fresh enrollment, nothing graded yet, no messages
+  await fetch(base + `/api/courses/${id}/enrollment`, { method: 'DELETE' });
+  await post(`/api/courses/${id}/enroll`, { passMark: 80, engine: 'claude', model: 'sonnet' });
+  const find = async () => (await json('/api/dashboard')).courses.find((c: any) => c.id === id);
+
+  let c = await find();
+  assert.equal(c.percent, 0);
+  assert.equal(c.stoppedAt, '');
+  assert.deepEqual(c.grades.map((g: any) => [g.itemId, g.status, g.attempts]), [['l1', 'not-started', 0]]);
+
+  // fallback: last tutor message, markdown stripped
+  appendMessage(id, { role: 'tutor', text: '## Hello\n**Boil** the eggs for `6` minutes.', at: at() });
+  assert.equal((await find()).stoppedAt, 'Hello Boil the eggs for 6 minutes.');
+
+  // failed assessment, then a passing one
+  appendAttempt(id, { type: 'rubric', assessmentId: 'l1-a1', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
+  assert.equal((await find()).grades[0].status, 'in-progress');
+  appendAttempt(id, { type: 'grade', assessmentId: 'l1-a1', feedback: '', at: at(), result: { total: 72, critical: false,
+    items: [{ name: 'concepts', max: 20, earned: 18, deductions: [] }, { name: 'practical', max: 80, earned: 54, deductions: [] }] } });
+  c = await find();
+  assert.equal(c.percent, 0);
+  assert.equal(c.grades[0].status, 'retest');
+  assert.equal(c.grades[0].latest.total, 72);
+  assert.equal(c.grades[0].latest.passed, false);
+
+  appendAttempt(id, { type: 'rubric', assessmentId: 'l1-a2', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
+  appendAttempt(id, { type: 'grade', assessmentId: 'l1-a2', feedback: '', at: at(), result: { total: 90, critical: false,
+    items: [{ name: 'concepts', max: 20, earned: 20, deductions: [] }, { name: 'practical', max: 80, earned: 70, deductions: [] }] } });
+  c = await find();
+  assert.equal(c.percent, 100);
+  const g = c.grades[0];
+  assert.equal(g.status, 'passed');
+  assert.equal(g.attempts, 2);
+  assert.equal(g.best, 90);
+  assert.equal(g.latest.total, 90);
+  assert.deepEqual(g.latest.items, [{ name: 'concepts', earned: 20, max: 20 }, { name: 'practical', earned: 70, max: 80 }]);
+
+  // checkpoint "Next" wins over the last message
+  writeCheckpoint(id, '# Checkpoint\n\n## Summary\nx\n\n## Next\nRetry the **soft** egg.\n');
+  c = await find();
+  assert.equal(c.stoppedAt, 'Retry the soft egg.');
+  assert.equal(c.position.title, 'Boil your eggs');
+  assert.equal(c.position.moduleTitle, 'Boiled eggs');
+
+  const summary = (await json('/api/dashboard')).summary;
+  assert.ok(summary.gatesPassed >= 1 && summary.gatesTotal >= summary.gatesPassed);
+  assert.equal(summary.averageScore, 90);
+
+  // binned courses are left out
+  await post(`/api/courses/${id}/bin`, {});
+  assert.equal(await find(), undefined);
 });

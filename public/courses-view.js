@@ -36,21 +36,85 @@ function progressBlock(c) {
   return [el('p', { class: 'position' }, positionText(e)), progressBar(e.passedGates, e.gatedCount)];
 }
 
+function statTile(label, value, sub) {
+  return el('div', { class: 'stat' }, el('span', { class: 'stat-label' }, label), el('strong', {}, value), sub && el('span', { class: 'muted stat-sub' }, sub));
+}
+
+function ring(pct, color) {
+  const r = el('div', { class: 'ring', title: `${pct}% passed` }, el('span', {}, pct + '%'));
+  r.style.setProperty('--pct', pct + '%');
+  r.style.setProperty('--course', color);
+  return r;
+}
+
+function scoreBar(latest, passMark) {
+  if (!latest) return el('span', { class: 'muted' }, '—');
+  const fill = el('div', { class: 'score-fill ' + (latest.passed ? 'ok' : 'low') });
+  fill.style.width = latest.total + '%';
+  const mark = el('div', { class: 'score-mark', title: `Pass mark ${passMark}` });
+  mark.style.left = passMark + '%';
+  return el('div', { class: 'score' }, el('div', { class: 'score-track' }, fill, mark), el('strong', {}, String(latest.total)));
+}
+
+function rubricChips(latest) {
+  if (!latest) return '';
+  return el('div', { class: 'rchips' }, ...latest.items.map((i) =>
+    el('span', { class: 'rchip' + (i.earned / i.max < 0.75 ? ' low' : '') }, `${i.name} ${i.earned}/${i.max}`)));
+}
+
+const STATUS_LABEL = { passed: 'Passed', retest: 'Retest', 'in-progress': 'In progress', 'not-started': 'Not started' };
+
+function gradesTable(c) {
+  const head = el('div', { class: 'grow ghead' }, ...['Item', 'Attempts', 'Latest score', 'Breakdown', 'Best', 'Status'].map((t) => el('span', {}, t)));
+  const rows = c.grades.map((g) => {
+    const row = el('div', { class: 'grow' },
+      el('span', { class: 'g-title' }, g.title.replace(': ', ' — ')),
+      el('span', { class: 'g-att' }, String(g.attempts)),
+      el('span', { class: 'g-score' }, scoreBar(g.latest, c.passMark)),
+      el('span', { class: 'g-break' }, rubricChips(g.latest)),
+      el('span', { class: 'g-best' }, g.best === null ? '—' : String(g.best)),
+      el('span', { class: 'g-status' }, el('span', { class: 'status ' + g.status }, STATUS_LABEL[g.status])));
+    return row;
+  });
+  return el('div', { class: 'grades' }, head, ...rows,
+    c.notStartedCount ? el('p', { class: 'muted not-started' }, `+ ${c.notStartedCount} not started`) : '');
+}
+
+function dashCard(c, full, reload) {
+  const course = full.find((x) => x.id === c.id);
+  const stage = c.stage && stageStepper({ stage: c.stage, enrollment: { passMark: c.passMark } });
+  const where = el('section', { class: 'where' },
+    el('h3', {}, 'Where you stopped'),
+    el('p', { class: 'where-at' }, el('strong', {}, c.position.title ? c.position.title.replace(': ', ' — ') : 'Completed'),
+      c.position.moduleTitle && el('span', { class: 'muted' }, ` · ${c.position.moduleTitle}`)),
+    stage || '',
+    c.stoppedAt && el('blockquote', { class: 'quote' }, c.stoppedAt));
+  const head = el('header', { class: 'dash-head' },
+    el('span', { class: 'dash-icon' }, c.icon),
+    el('div', { class: 'dash-title' }, el('h2', {}, c.title),
+      el('div', { class: 'chips' }, chip(`Pass mark ${c.passMark}`), chip(`${c.passed} of ${c.gated} gates`), chip(`Active ${timeAgo(c.lastActivityAt)}`))),
+    ring(c.percent, c.color),
+    el('div', { class: 'dash-actions' }, continueBtn(c), menu([
+      ['Settings', () => showSetup(course)],
+      ['Move to recycle bin', async () => { await api(`/courses/${c.id}/bin`, 'POST'); reload(); }],
+    ])));
+  const node = el('article', { class: 'dash-card' }, head, where,
+    el('section', {}, el('h3', {}, 'Grades'), gradesTable(c)));
+  node.style.setProperty('--course', c.color);
+  return node;
+}
+
 async function showMy(courses, reload) {
-  const mine = courses.filter(onList);
-  const grid = el('div', { class: 'grid' });
-  for (const c of mine) {
-    const e = c.enrollment;
-    grid.append(card(c, {
-      body: [...progressBlock(c), el('div', { class: 'chips' }, chip(`Pass mark ${e.passMark}`), chip(`Active ${timeAgo(e.lastActivityAt)}`))],
-      actions: [continueBtn(c), menu([
-        ['Settings', () => showSetup(c)],
-        ['Move to recycle bin', async () => { await api(`/courses/${c.id}/bin`, 'POST'); reload(); }],
-      ])],
-    }));
-  }
+  const dash = await api('/dashboard');
+  const s = dash.summary;
+  const strip = el('div', { class: 'stats' },
+    statTile('Courses in progress', String(s.coursesInProgress)),
+    statTile('Gates passed', `${s.gatesPassed} / ${s.gatesTotal}`),
+    statTile('Average score', s.averageScore === null ? '—' : String(s.averageScore), 'latest assessments'),
+    statTile('Last active', s.lastActivityAt ? timeAgo(s.lastActivityAt) : '—'));
+  const list = el('div', { class: 'dash-list' }, ...dash.courses.map((c) => dashCard(c, courses, reload)));
   return [header('My courses', 'Pick up where you left off.'),
-    mine.length ? grid : empty('🌱', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
+    dash.courses.length ? el('div', {}, strip, list) : empty('🌱', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
       el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse all courses'))];
 }
 

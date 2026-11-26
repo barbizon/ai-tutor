@@ -11,6 +11,7 @@ import type { Engine } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { isBusy, runTurn, stopTurn } from './session.ts';
 import { isPass } from './grading.ts';
+import { dashboardJson } from './dashboard.ts';
 
 const STATIC: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -100,6 +101,7 @@ function detailJson(id: string) {
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
   const parts = url.pathname.split('/').filter(Boolean);          // ['api','courses',id,action?]
   const [, , id, action] = parts;
+  if (req.method === 'GET' && parts[1] === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson());
   if (req.method === 'GET' && parts.length === 2) return send(res, 200, listJson());
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id));
 
