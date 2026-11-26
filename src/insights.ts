@@ -30,7 +30,6 @@ type CorrectionOut = { concept: string; learnerSaid: string; correction: string;
 export type StepInsight = {
   stepId: string; number: number; type: Step['type']; title: string; score: number;
   attempts: number; firstTryWrong: number; wrongAnswers: WrongAnswer[];
-  wrongThenRight: { stepId: string; count: number }[];          // wrong here, then the same answer was right on that later step
   explainThreads: number; askThreads: number; reasonThreads: number; questions: string[];
   open: null | { graded: number; items: RubricStat[]; deductions: { reason: string; count: number }[]; retries: number; variantsUsed: number; aiVariants: number };
   corrections: CorrectionOut[]; knownSkips: number; avgSeconds: number | null;
@@ -69,16 +68,15 @@ const correctionRules = (list: CorrectionOut[], where: string): Suggestion[] => 
 
 type Rule = (s: StepInsight, titleOf: (id: string) => string) => Suggestion[];
 const STEP_RULES: Rule[] = [
-  // wrong first, then right with the same answer on a later step: the question wording is the likely culprit
-  (s, titleOf) => s.wrongThenRight.map((w) => ({
-    rule: 'wording', text: `Check the wording of this question, or merge it with ${titleOf(w.stepId)}.`,
-    evidence: [`${plural(w.count, 'learner')} answered wrong here and gave the same answer, right, on ${titleOf(w.stepId)}`] })),
   // one wrong option chosen by most of the wrong answers
   (s) => {
     const total = s.wrongAnswers.reduce((n, w) => n + w.count, 0);
     const top = s.wrongAnswers[0];
-    if (s.type !== 'choice' || total < 2 || !top || top.count * 2 <= total) return [];
-    return [{ rule: 'distractor', text: `Option ${top.answer} is a tempting distractor: make sure the “why” explains it, or that the explain step before covers it.`,
+    if ((s.type !== 'choice' && s.type !== 'short') || total < 2 || !top || top.count * 2 <= total) return [];
+    const text = s.type === 'choice'
+      ? `Option ${top.answer} is a tempting distractor: make sure the “why” explains it, or that the explain step before covers it.`
+      : `Most wrong answers are “${top.answer}”: name this mistake in the “why”, or in the explain step before.`;
+    return [{ rule: 'distractor', text,
       evidence: [`${top.count} of ${total} wrong answers were ${top.answer}${top.text ? ` (${quote(top.text)})` : ''}`] }];
   },
   (s) => s.explainThreads < 1 ? [] : [{ rule: 'explain', text: 'The explanation did not land: add an example or simplify it.',
@@ -94,14 +92,13 @@ const STEP_RULES: Rule[] = [
 type Acc = {
   firstTry: { right: number; wrong: number };
   wrong: Map<string, WrongAnswer>; attempts: number;
-  wrongThenRight: Map<string, number>;
   explain: number; ask: number; reason: number; questions: { text: string; at: string }[];
   rubric: Map<string, { earned: number; max: number; n: number }>; deductions: Map<string, { reason: string; count: number }>;
   graded: number; retries: number; variantsUsed: number; aiVariants: number;
   corrections: Correction[]; knownSkips: number; seconds: number[];
 };
 const newAcc = (): Acc => ({
-  firstTry: { right: 0, wrong: 0 }, wrong: new Map(), attempts: 0, wrongThenRight: new Map(),
+  firstTry: { right: 0, wrong: 0 }, wrong: new Map(), attempts: 0,
   explain: 0, ask: 0, reason: 0, questions: [], rubric: new Map(), deductions: new Map(),
   graded: 0, retries: 0, variantsUsed: 0, aiVariants: 0, corrections: [], knownSkips: 0, seconds: [],
 });
@@ -198,16 +195,6 @@ function foldRun(p: Progress, course: Course, item: Item, steps: Step[], accs: M
   });
 
   // wrong here, then right with the same answer on the next answered step
-  const answered = steps.filter((s) => answers.has(s.id));
-  answered.forEach((s, i) => {
-    const mine = answers.get(s.id)!;
-    const next = answered[i + 1];
-    const theirs = next && answers.get(next.id);
-    if (!mine.correct && theirs?.correct && norm(theirs.answer) === norm(mine.answer)) {
-      const m = accs.get(s.id)!.wrongThenRight;
-      m.set(next.id, (m.get(next.id) ?? 0) + 1);
-    }
-  });
   return !!touched;
 }
 
@@ -286,7 +273,6 @@ export function courseInsights(courseId: string) {
         stepId: step.id, number: i + 1, type: step.type, title: clip(stepLabel(step).replace(/^[-*\s]+/, '').replace(/\*\*|`/g, '').replace(/\s+/g, ' '), 100), score: 0,
         attempts: a.attempts, firstTryWrong: a.firstTry.wrong,
         wrongAnswers: [...a.wrong.values()].sort((x, y) => y.count - x.count),
-        wrongThenRight: [...a.wrongThenRight].map(([stepId, count]) => ({ stepId, count })),
         explainThreads: a.explain, askThreads: a.ask, reasonThreads: a.reason,
         questions: a.questions.sort((x, y) => y.at.localeCompare(x.at)).slice(0, 5).map((q) => q.text),
         open, corrections, knownSkips: a.knownSkips,

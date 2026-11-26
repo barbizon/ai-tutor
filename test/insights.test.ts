@@ -150,16 +150,10 @@ test('time on a step ignores gaps over 30 minutes', () => {
 
 // ---- suggestion rules: each fires on its evidence and not without it
 
-test('rule wording: wrong first, the same answer right on the next answered step', () => {
-  const a = run(), b = run();
-  answer(a, 's2', 'A', false, T(1)); answer(a, 's3', 'A', true, T(2));
-  answer(b, 's2', 'C', false, T(1)); answer(b, 's3', 'B', false, T(2));      // not the same answer, not right
-  const d = courseInsights('demo');
-  const w = stepOf(d, 'l1', 's2').suggestions.filter((s) => s.rule === 'wording');
-  assert.equal(w.length, 1);
-  assert.match(w[0].text, /merge it with step 3/);
-  assert.match(w[0].evidence[0], /1 learner answered wrong here and gave the same answer, right, on step 3/);
-  assert.deepEqual(rules(stepOf(d, 'l1', 's3')), []);
+test('a same answer, right on a later step, is not taken as a wording problem', () => {
+  const a = run();
+  answer(a, 's2', 'A', false, T(1)); answer(a, 's3', 'A', true, T(2));   // different questions can share an answer
+  assert.deepEqual(rules(stepOf(courseInsights('demo'), 'l1', 's2')), []);
 });
 
 test('rule distractor: needs two wrong answers and one option behind most of them', () => {
