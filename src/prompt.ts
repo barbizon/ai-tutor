@@ -8,7 +8,7 @@ import { readAttempts, readCheckpoint, readMessages, readNotes } from './enrollm
 import type { Progress } from './enrollment.ts';
 
 function outline(course: Course): string {
-  const lines = [`# Course outline: ${course.title}`];
+  const lines = [`# Course outline: ${course.title} (style: ${course.style})`];
   for (const m of course.modules) {
     lines.push(`Module ${m.id}: ${m.title}`);
     for (const i of course.items.filter((x) => x.moduleId === m.id)) {
@@ -43,7 +43,9 @@ export function buildSystemPrompt(course: Course, p: Progress): string {
     ].join('\n'),
   ];
   if (current) parts.push(`# Current lesson file (${current.id})\n${readCourseFile(course, current.file).trim()}`);
-  if (readMessages(p.courseId).length === 0) parts.push(`# Placement\n${readCourseFile(course, 'placement.md').trim()}`);
+  if (readMessages(p.courseId).length === 0 && fs.existsSync(path.join(course.dir, 'placement.md'))) {
+    parts.push(`# Placement\n${readCourseFile(course, 'placement.md').trim()}`);
+  }
   return parts.join('\n\n');
 }
 

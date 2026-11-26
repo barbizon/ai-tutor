@@ -1,4 +1,4 @@
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,9 +23,9 @@ const grade = (assessmentId: string, deduct: number) => recordGrade(ID, {
 
 // publishes a rubric for l1-1, learner answers, then grades with `deduct` points off
 async function gradedAssessment(kind: 'practice' | 'assessment', deduct: number) {
-  const pub = publishRubric(ID, { gateId: 'l1-1', kind, scenario: 's', items: rubric });
+  const pub = publishRubric(ID, { gateId: 'l1', kind, scenario: 's', items: rubric });
   assert.ok(pub.ok, pub.text);
-  const id = pub.text.match(/l1-1-a\d+/)![0];
+  const id = pub.text.match(/l1-a\d+/)![0];
   await sleep(); learner(); await sleep();
   const g = grade(id, deduct);
   assert.ok(g.ok, g.text);
@@ -38,10 +38,13 @@ beforeEach(() => {
 });
 
 test('rubric must sum to 100', () => {
-  assert.equal(publishRubric(ID, { gateId: 'l1-1', kind: 'practice', scenario: 's', items: [{ name: 'a', max: 50 }] }).ok, false);
+  assert.equal(publishRubric(ID, { gateId: 'l1', kind: 'practice', scenario: 's', items: [{ name: 'a', max: 50 }] }).ok, false);
 });
 
 test('exam rubric must equal the fixed split', () => {
+  process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+  after(() => { delete process.env.AI_TUTOR_COURSES; });
+  const ID = 'deep-demo';
   const bad = publishRubric(ID, { gateId: 'exam-m1', kind: 'assessment', scenario: 's', items: rubric });
   assert.equal(bad.ok, false);
   assert.equal(publishRubric(ID, { gateId: 'exam-m1', kind: 'assessment', scenario: 's', items: examRubric }).ok, true);
@@ -50,8 +53,8 @@ test('exam rubric must equal the fixed split', () => {
 test('grading before the learner answered is rejected', async () => {
   learner('old message');
   await sleep();
-  const pub = publishRubric(ID, { gateId: 'l1-1', kind: 'assessment', scenario: 's', items: rubric });
-  const g = grade(pub.text.match(/l1-1-a\d+/)![0], 0);
+  const pub = publishRubric(ID, { gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric });
+  const g = grade(pub.text.match(/l1-a\d+/)![0], 0);
   assert.equal(g.ok, false);
   assert.match(g.text, /wait for the learner/);
 });
@@ -63,9 +66,9 @@ test('grade after the learner answered passes; a second grade is rejected', asyn
 });
 
 test('grade text says PASSED', async () => {
-  publishRubric(ID, { gateId: 'l1-1', kind: 'assessment', scenario: 's', items: rubric });
+  publishRubric(ID, { gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric });
   await sleep(); learner(); await sleep();
-  const g = grade('l1-1-a1', 0);
+  const g = grade('l1-a1', 0);
   assert.match(g.text, /100\/100.*PASSED/);
 });
 
@@ -83,29 +86,29 @@ test('correctGrade changes the effective total and keeps the original', async ()
 });
 
 test('advance is blocked until the gate is passed with an assessment', async () => {
-  const blocked = advance(ID, { to: 'l1-2' });
+  const blocked = advance(ID, { to: 'l2' });
   assert.equal(blocked.ok, false);
-  assert.match(blocked.text, /gate l1-1 not passed at pass mark 80/);
+  assert.match(blocked.text, /gate l1 not passed at pass mark 80/);
   await gradedAssessment('practice', 0);                       // practice does not count
-  assert.equal(advance(ID, { to: 'l1-2' }).ok, false);
+  assert.equal(advance(ID, { to: 'l2' }).ok, false);
   await gradedAssessment('assessment', 10);                    // 90 >= 80
-  assert.equal(advance(ID, { to: 'l1-2' }).ok, true);
-  assert.equal(getProgress(ID)!.position, 'l1-2');
+  assert.equal(advance(ID, { to: 'l2' }).ok, true);
+  assert.equal(getProgress(ID)!.position, 'l2');
 });
 
 test('raising the pass mark reopens the gate', async () => {
   await gradedAssessment('assessment', 15);                    // 85
   const course = loadCourse(ID);
   const p = getProgress(ID)!;
-  assert.equal(gateStatus(course, p, readAttempts(ID))['l1-1'], 'passed');
+  assert.equal(gateStatus(course, p, readAttempts(ID))['l1'], 'passed');
   p.passMark = 95;
   saveProgress(p);
-  assert.equal(gateStatus(course, p, readAttempts(ID))['l1-1'], 'open');
-  assert.equal(advance(ID, { to: 'l1-2' }).ok, false);
+  assert.equal(gateStatus(course, p, readAttempts(ID))['l1'], 'open');
+  assert.equal(advance(ID, { to: 'l2' }).ok, false);
 });
 
 test('advance cannot skip ahead', () => {
-  assert.equal(advance(ID, { to: 'l2-1' }).ok, false);
+  assert.equal(advance(ID, { to: 'l3-none' }).ok, false);
 });
 
 test('readCourse rejects paths outside the course', () => {

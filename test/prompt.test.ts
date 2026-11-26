@@ -17,10 +17,21 @@ test('system prompt for a fresh enrollment', () => {
   const course = loadCourse(ID);
   const prompt = buildSystemPrompt(course, createEnrollment(course, 80, 'claude', 'sonnet'));
   assert.match(prompt, /Tutor rules/);
-  assert.match(prompt, /Float test/);          // l1-1 lesson text
-  assert.match(prompt, /Placement/);
+  assert.match(prompt, /Course outline: How to Boil Eggs \(style: practical\)/);
+  assert.match(prompt, /ice water/);               // l1 lesson text
+  assert.ok(!prompt.includes('# Placement'));      // eggs has no placement.md
   assert.ok(prompt.length < 20000);
-  assert.ok(!prompt.includes('Green-grey ring'));   // l2-1 lesson body
+  assert.ok(!prompt.includes('Green-grey ring'));   // l2 lesson body
+});
+
+test('deep course: style header says deep and placement is included when the file exists', () => {
+  process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+  try {
+    const course = loadCourse('deep-demo');
+    const prompt = buildSystemPrompt(course, createEnrollment(course, 80, 'claude', 'sonnet'));
+    assert.match(prompt, /\(style: deep\)/);
+    assert.match(prompt, /# Placement/);
+  } finally { delete process.env.AI_TUTOR_COURSES; }
 });
 
 test('turn message mentions a changed pass mark only when it changed', () => {

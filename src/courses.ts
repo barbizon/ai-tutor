@@ -6,8 +6,9 @@ import { coursesDir } from './paths.ts';
 export type RubricSplit = Record<string, number>;
 export type Item = { id: string; kind: 'lesson' | 'exam'; title: string; moduleId: string;
                      file: string; gated: boolean; rubricSplit?: RubricSplit };
+export type Style = 'practical' | 'deep';
 export type Course = { id: string; title: string; description: string; audience: string;
-                       defaultPassMark: number; dir: string;
+                       style: Style; defaultPassMark: number; dir: string;
                        modules: { id: string; title: string; file: string }[];
                        items: Item[] };
 
@@ -21,6 +22,7 @@ export function loadCourse(id: string): Course {
   if (!fs.existsSync(manifest)) throw new Error(`course not found: ${id}`);
   const raw = parse(fs.readFileSync(manifest, 'utf8'));
   if (!raw || raw.id !== id || !Array.isArray(raw.modules)) throw new Error(`invalid course.yaml in ${id}`);
+  if (raw.style !== undefined && raw.style !== 'practical' && raw.style !== 'deep') throw new Error(`invalid style in ${id}`);
   const modules: Course['modules'] = [];
   const items: Item[] = [];
   for (const m of raw.modules as RawModule[]) {
@@ -35,6 +37,7 @@ export function loadCourse(id: string): Course {
   }
   return {
     id, title: raw.title, description: raw.description ?? '', audience: raw.audience ?? '',
+    style: raw.style ?? 'deep',
     defaultPassMark: raw.defaultPassMark ?? 80, dir, modules, items,
   };
 }

@@ -1,0 +1,13 @@
+id: deep-demo
+title: Deep Demo
+modules:
+  - id: m1
+    title: Basics
+    file: module.md
+    lessons:
+      - { id: a1, title: Intro, file: a1.md }
+    exam:
+      id: exam-m1
+      title: Exam
+      file: exam.md
+      rubricSplit: { concepts: 20, practical: 45, risks: 20, defense: 15 }

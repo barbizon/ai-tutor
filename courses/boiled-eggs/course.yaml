@@ -1,22 +1,13 @@
 id: boiled-eggs
 title: How to Boil Eggs
-description: A tiny test course that teaches reliable boiled eggs, from egg freshness to fixing common problems.
+description: Boil eggs the way you like them, then fix what went wrong.
 audience: Anyone who can use a stove and wants predictable eggs.
+style: practical
 defaultPassMark: 80
 modules:
   - id: m1
-    title: Egg basics
-    file: modules/01-basics/module.md
+    title: Boiled eggs
+    file: modules/module.md
     lessons:
-      - { id: l1-1, title: Fresh vs older eggs, file: modules/01-basics/01-fresh-vs-older.md, gate: true }
-      - { id: l1-2, title: "Soft, medium and hard: timing and cooling", file: modules/01-basics/02-soft-medium-hard.md, gate: true }
-    exam:
-      id: exam-m1
-      title: Module 1 exam - plan a breakfast for four
-      file: modules/01-basics/exam.md
-      rubricSplit: { concepts: 20, practical: 45, risks: 20, defense: 15 }
-  - id: m2
-    title: Troubleshooting
-    file: modules/02-troubleshooting/module.md
-    lessons:
-      - { id: l2-1, title: Common egg problems, file: modules/02-troubleshooting/01-problems.md, gate: true }
+      - { id: l1, title: Boil your eggs, file: modules/01-boil.md, gate: true }
+      - { id: l2, title: Fix what went wrong, file: modules/02-fix.md }

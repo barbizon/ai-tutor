@@ -34,7 +34,7 @@ test('enroll validates the pass mark', async () => {
   assert.equal((await post('/api/courses/boiled-eggs/enroll', { passMark: 90, engine: 'claude', model: 'sonnet' })).status, 200);
   const d = await json('/api/courses/boiled-eggs');
   assert.equal(d.enrollment.passMark, 90);
-  assert.equal(d.enrollment.position, 'l1-1');
+  assert.equal(d.enrollment.position, 'l1');
 });
 
 test('settings can change the pass mark', async () => {
