@@ -10,7 +10,13 @@ import {
 } from './enrollment.ts';
 import type { AttemptRecord, Engine, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
-import { isBusy, runTurn, stopTurn } from './session.ts';
+import { abortRun, isBusy, runTurn, stopTurn } from './session.ts';
+import { draftFiles, draftRoot, getBuild, listBuilds, readBuildMessages, recoverBuilds, saveBuild, unitsFor, createBuild, buildDir } from './builds.ts';
+import type { Build } from './builds.ts';
+import { fixAll, interviewTurn, publishBuild, startFillSteps, startGeneration, stopBuild } from './builder.ts';
+import { readFile } from './builder-tools.ts';
+import { stepsFile } from './steps.ts';
+import { validateCourse } from './validate.ts';
 import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
@@ -92,6 +98,7 @@ function listJson() {
   return listCourses().map((c) => ({
     id: c.id, title: c.title, description: c.description, audience: c.audience, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
+    missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
     runs: runsOf(c.id).map((p) => runJson(c, p)),
   }));
 }
@@ -157,9 +164,9 @@ function itemJson(eid: string, itemId: string) {
 }
 
 // streams one turn as server-sent events; the learner leaving stops it instead of letting it finish unseen
-async function stream(res: http.ServerResponse, eid: string, work: Run): Promise<void> {
+async function stream(res: http.ServerResponse, eid: string, work: Run, leave: () => Promise<void> = () => stopTurn(eid)): Promise<void> {
   res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
-  res.on('close', () => { if (!res.writableFinished) void stopTurn(eid); });
+  res.on('close', () => { if (!res.writableFinished) void leave(); });
   const write = (e: unknown) => { if (!res.destroyed) res.write(`data: ${JSON.stringify(e)}\n\n`); };
   try {
     await work(write);
@@ -189,11 +196,92 @@ async function handlePlayer(req: http.IncomingMessage, res: http.ServerResponse,
   return stream(res, eid, started.run);
 }
 
+function buildOr404(bid: string): Build {
+  const b = getBuild(bid);
+  if (!b) throw new HttpError(404, 'build not found');
+  return b;
+}
+
+const progressOf = (b: Build) => ({ done: b.units.filter((u) => u.status === 'done').length, total: b.units.length });
+
+function buildDetailJson(b: Build) {
+  const files = draftFiles(b.id);
+  const checked = files.includes('course.yaml') && (b.phase === 'review' || b.phase === 'stopped');
+  return { build: b, messages: readBuildMessages(b.id), files, validation: checked ? validateCourse(b.courseId, draftRoot(b.id)) : null };
+}
+
+async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse, url: URL, parts: string[]): Promise<void> {
+  const [, , bid, action] = parts;
+  if (req.method === 'GET' && parts.length === 2) return send(res, 200, listBuilds().map((b) => ({ ...b, progress: progressOf(b) })));
+  if (req.method === 'POST' && parts.length === 2) {
+    const { title, description, model } = await readJson(req);
+    for (const v of [title, description, model]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'title, description and model are required');
+    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), model: model.trim() }));
+  }
+  if (req.method === 'POST' && bid === 'fill-steps' && parts.length === 3) {
+    const { courseId, model } = await readJson(req);
+    if (typeof model !== 'string' || !model.trim()) throw new HttpError(400, 'model is required');
+    const course = courseOr404(courseId);
+    if (!course.items.some((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i)))) throw new HttpError(400, 'every lesson already has steps');
+    return send(res, 200, startFillSteps(course.id, model.trim()));
+  }
+  if (!bid) throw new HttpError(404, 'not found');
+  const b = buildOr404(bid);
+  if (req.method === 'GET' && parts.length === 3) return send(res, 200, buildDetailJson(b));
+  if (req.method === 'GET' && action === 'file') {
+    const r = readFile(bid, { path: url.searchParams.get('path') ?? '' });
+    if (!r.ok) throw new HttpError(400, r.text);
+    return send(res, 200, { path: url.searchParams.get('path'), text: r.text });
+  }
+  if (req.method === 'DELETE' && parts.length === 3) {
+    await stopBuild(bid);
+    fs.rmSync(buildDir(bid), { recursive: true, force: true });
+    return send(res, 200, { ok: true });
+  }
+  if (req.method !== 'POST') throw new HttpError(404, 'not found');
+
+  if (action === 'stop') {
+    await stopBuild(bid);
+    return send(res, 200, getBuild(bid));
+  }
+  if (action === 'turn') {
+    const { message } = await readJson(req);
+    if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
+    if (b.phase !== 'interview' && b.phase !== 'outline') return send(res, 409, { error: 'phase' });
+    if (isBusy(bid)) return send(res, 409, { error: 'busy' });
+    return stream(res, bid, (write) => interviewTurn(bid, message, write), () => abortRun(bid));
+  }
+  if (action === 'fix') {
+    if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
+    if (isBusy(bid)) return send(res, 409, { error: 'busy' });
+    return stream(res, bid, (write) => fixAll(bid, write), () => abortRun(bid));
+  }
+  if (action === 'approve' || action === 'resume') {
+    if (isBusy(bid)) return send(res, 409, { error: 'busy' });
+    if (action === 'approve') {
+      if (b.phase !== 'outline' || !b.outline) return send(res, 409, { error: 'phase' });
+      b.units = unitsFor(b.outline);
+    } else if (b.phase !== 'stopped') return send(res, 409, { error: 'phase' });
+    b.phase = 'generating';
+    saveBuild(b);
+    startGeneration(bid);
+    return send(res, 200, getBuild(bid));
+  }
+  if (action === 'publish') {
+    if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
+    const r = publishBuild(bid);
+    if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
+    return send(res, 200, r);
+  }
+  throw new HttpError(404, 'not found');
+}
+
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
   const parts = url.pathname.split('/').filter(Boolean);          // ['api', 'courses'|'enrollments'|'dashboard', id?, action?]
   const [, kind, id, action] = parts;
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson());
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson());
+  if (kind === 'builds') return handleBuilds(req, res, url, parts);
 
   if (req.method === 'GET' && kind === 'courses' && action === 'insights' && parts.length === 4) {
     courseOr404(id);
@@ -272,5 +360,6 @@ export function createServer(): http.Server {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 4317);
   backfillAllMessages();
+  recoverBuilds();
   createServer().listen(port, '127.0.0.1', () => console.log(`AI Tutor on http://127.0.0.1:${port}`));
 }

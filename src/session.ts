@@ -17,13 +17,18 @@ export function isBusy(eid: string): boolean {
   return busy.has(eid);
 }
 
-// Kills the running turn (if any) and forgets the CLI session, so the next visit starts fresh from the digest.
-export async function stopTurn(eid: string): Promise<void> {
-  const r = running.get(eid);
+// Aborts the guarded run with this id (if any) and waits for it to end.
+export async function abortRun(id: string): Promise<void> {
+  const r = running.get(id);
   if (r) {
     r.abort.abort();
     await r.done;
   }
+}
+
+// Kills the running turn (if any) and forgets the CLI session, so the next visit starts fresh from the digest.
+export async function stopTurn(eid: string): Promise<void> {
+  await abortRun(eid);
   const p = getProgress(eid);
   if (p) saveProgress({ ...p, session: null });
 }

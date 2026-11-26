@@ -95,3 +95,20 @@ test('fake engine streams text, and fails on FAIL', async () => {
   assert.equal(r.ok, false);
   assert.ok(bad.some((e) => e.type === 'error'));
 });
+
+test('claude args for the course builder allow only web tools plus the builder MCP tools', () => {
+  const a = buildClaudeArgs(opts({
+    builtinTools: ['WebSearch', 'WebFetch'],
+    mcp: { name: 'builder', script: '/x/builder-mcp.ts', env: { BUILD_ID: 'b-1' }, tools: ['write_file', 'validate'] },
+  }), 'new-id');
+  assert.equal(a[a.indexOf('--tools') + 1], 'WebSearch,WebFetch');
+  assert.equal(a[a.indexOf('--allowedTools') + 1], 'WebSearch,WebFetch,mcp__builder__write_file,mcp__builder__validate');
+  const cfg = JSON.parse(a[a.indexOf('--mcp-config') + 1]);
+  assert.deepEqual(cfg.mcpServers.builder, { command: 'node', args: ['/x/builder-mcp.ts'], env: { BUILD_ID: 'b-1' } });
+  assert.ok(a.includes('--strict-mcp-config') && !a.includes('--bare') && !a.includes('--safe-mode'));
+});
+
+test('a builder tool call is reported without its mcp prefix', () => {
+  const line = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__builder__write_file' }] } });
+  assert.deepEqual(parseClaudeLine(line), [{ type: 'tool', name: 'write_file' }]);
+});

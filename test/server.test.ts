@@ -424,3 +424,7 @@ test('player: the gated step ends the lesson through the API and the run detail 
   assert.equal(d.gates.l1, 'passed');
   assert.equal((await playerOf(eid)).mode, 'chat');
 });
+
+test('the course list counts the lessons without a steps file', async () => {
+  assert.equal((await courseOf('steps-demo')).missingSteps, 1);
+});

@@ -5,22 +5,19 @@ import { runCli } from './spawn.ts';
 import type { EngineEvent, EngineRunner, TurnOptions } from './types.ts';
 
 export function buildClaudeArgs(o: TurnOptions, newSessionId: string): string[] {
-  const mcpConfig = {
-    mcpServers: {
-      tutor: {
-        command: 'node',
-        args: [`${ROOT}/src/mcp-server.ts`],
-        env: { ENROLLMENT_ID: o.enrollmentId, AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() },
-      },
-    },
+  const mcp = o.mcp ?? {
+    name: 'tutor', script: `${ROOT}/src/mcp-server.ts`, tools: TOOL_NAMES,
+    env: { ENROLLMENT_ID: o.enrollmentId, AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() },
   };
+  const mcpConfig = { mcpServers: { [mcp.name]: { command: 'node', args: [mcp.script], env: mcp.env } } };
+  const builtin = o.builtinTools ?? [];
   return [
     '-p', o.message,
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config',
     '--mcp-config', JSON.stringify(mcpConfig),
-    '--tools', '',
-    '--allowedTools', TOOL_NAMES.map((n) => 'mcp__tutor__' + n).join(','),
+    '--tools', builtin.join(','),
+    '--allowedTools', [...builtin, ...mcp.tools.map((n) => `mcp__${mcp.name}__${n}`)].join(','),
     '--system-prompt', o.systemPrompt,
     '--model', o.model,
     ...(o.sessionId ? ['--resume', o.sessionId] : ['--session-id', newSessionId]),
@@ -38,7 +35,7 @@ export function parseClaudeLine(line: string): EngineEvent[] {
   if (j.type === 'assistant') {
     return (j.message?.content ?? [])
       .filter((b: any) => b.type === 'tool_use')
-      .map((b: any) => ({ type: 'tool', name: String(b.name).replace('mcp__tutor__', '') }));
+      .map((b: any) => ({ type: 'tool', name: String(b.name).replace(/^mcp__\w+?__/, '') }));
   }
   if (j.type === 'result') {
     const u = j.usage ?? {};

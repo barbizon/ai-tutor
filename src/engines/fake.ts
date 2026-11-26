@@ -1,3 +1,8 @@
+import { stringify } from 'yaml';
+import { writeFile, proposeOutline } from '../builder-tools.ts';
+import type { Outline } from '../builds.ts';
+import { draftRoot, getBuild } from '../builds.ts';
+import { loadCourse } from '../courses.ts';
 import { readAttempts } from '../enrollment.ts';
 import { recordGrade } from '../tools.ts';
 import type { EngineRunner, TurnOptions } from './types.ts';
@@ -17,7 +22,85 @@ function fakeGrade(o: TurnOptions): void {
   recordGrade(o.enrollmentId, { assessmentId: id, items, critical: o.message.includes('CRITICAL'), feedback: 'fake feedback' });
 }
 
+// ---- course builder mode (system prompt starts with "# Course builder") ----
+
+const fakeOutline = (title: string): Outline => ({
+  id: 'x', title, description: 'A fake course.', audience: 'Everyone', style: 'practical', defaultPassMark: 80, icon: '📘', color: '#336699',
+  modules: [{ id: 'm1', title: 'Module one', goal: 'Learn the basics', lessons: [
+    { id: 'l1', title: 'Lesson one', goal: 'First thing', gate: true }, { id: 'l2', title: 'Lesson two', goal: 'Second thing', gate: false }],
+  exam: { id: 'x1', title: 'Exam one', rubricSplit: { a: 50, b: 50 } } }],
+});
+
+const goodSteps = stringify({ steps: [
+  { id: 's1', type: 'explain', title: 'Idea', body: 'Something to know.' },
+  { id: 's2', type: 'choice', question: 'Pick one', options: [{ key: 'A', text: 'Right' }, { key: 'B', text: 'Wrong' }], answer: 'A', why: 'Because.' },
+] });
+const badSteps = goodSteps.replace('answer: A', 'answer: Z');
+
+// writes the files of one unit; `bad` makes lesson l2 carry a steps file the validator rejects, `fixing` gives it a good one
+function fakeWriteUnit(bid: string, unit: string, how: 'bad' | 'fixing' | 'plain'): void {
+  const b = getBuild(bid)!;
+  if (unit === 'course') {
+    const o = b.outline!;
+    const file = (m: string, name: string) => `modules/${m}/${name}`;
+    writeFile(bid, { path: 'course.yaml', content: stringify({
+      id: b.courseId, title: o.title, description: o.description, audience: o.audience, style: o.style, defaultPassMark: o.defaultPassMark,
+      icon: o.icon, color: o.color,
+      modules: o.modules.map((m) => ({ id: m.id, title: m.title, file: file(m.id, 'module.md'),
+        lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, file: file(m.id, `${l.id}.md`), gate: l.gate })),
+        ...(m.exam ? { exam: { id: m.exam.id, title: m.exam.title, file: file(m.id, 'exam.md'), rubricSplit: m.exam.rubricSplit } } : {}) })),
+    }) });
+    writeFile(bid, { path: 'tutor.md', content: '# Tutor persona\n\nFriendly.\n' });
+    for (const m of o.modules) {
+      writeFile(bid, { path: file(m.id, 'module.md'), content: `# ${m.title}\n\n${m.goal}\n` });
+      if (m.exam) writeFile(bid, { path: file(m.id, 'exam.md'), content: `# ${m.exam.title}\n` });
+    }
+    return;
+  }
+  const item = loadCourse(b.courseId, draftRoot(bid)).items.find((i) => i.id === unit)!;
+  const steps = item.file.replace(/\.md$/, '') + '.steps.yaml';
+  if (b.outline) writeFile(bid, { path: item.file, content: `# ${item.title}\n\n## Key terms (teach before asking)\n- **Idea**: a thing. Example: this one.\n` });
+  if (unit === 'l1' || !b.outline || (unit === 'l2' && how === 'fixing')) writeFile(bid, { path: steps, content: goodSteps });
+  if (unit === 'l2' && how === 'bad') writeFile(bid, { path: steps, content: badSteps });
+}
+
+async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId: string | null }> {
+  const bid = o.enrollmentId;
+  const b = getBuild(bid)!;
+  const mode = o.systemPrompt.match(/^Mode: (\w+)/m)?.[1];
+  const say = (t: string) => o.onEvent({ type: 'text', delta: t });
+  o.onEvent({ type: 'session', id: 'fake-1' });
+  if (mode === 'interview') {
+    if (o.message.includes('OUTLINE')) {
+      proposeOutline(bid, { outline: fakeOutline(b.title) });
+      o.onEvent({ type: 'tool', name: 'propose_outline' });
+      say('Outline: one module, two lessons, one exam.\n\n[[choices: Looks good | Change something]]');
+    } else {
+      say('(fake builder) How long should it be?\n\n[[choices: Short | Long]]');
+    }
+  } else {
+    // SLOW pauses so a test can stop generation mid-run
+    if (b.description.includes('SLOW')) {
+      await new Promise((r) => { setTimeout(r, 300); o.signal.addEventListener('abort', r, { once: true }); });
+      if (o.signal.aborted) return { ok: false, sessionId: o.sessionId };
+    }
+    if (mode === 'fix') {
+      const ids = b.outline ? ['course', ...b.outline.modules.flatMap((m) => m.lessons.map((l) => l.id))]
+        : loadCourse(b.courseId, draftRoot(bid)).items.filter((i) => i.kind === 'lesson').map((i) => i.id);
+      for (const id of ids) fakeWriteUnit(bid, id, 'fixing');
+      say('(fake builder) fixed.');
+    } else {
+      const unit = o.systemPrompt.match(/^Unit: (\S+)/m)![1];
+      fakeWriteUnit(bid, unit, b.description.includes('BADUNIT') ? 'bad' : 'plain');
+      say(`(fake builder) wrote ${unit}.`);
+    }
+  }
+  o.onEvent({ type: 'usage', input: 10, cached: 0, output: 5 });
+  return { ok: true, sessionId: 'fake-1' };
+}
+
 export const runFake: EngineRunner = async (o) => {
+  if (o.systemPrompt.startsWith('# Course builder')) return runFakeBuilder(o);
   o.onEvent({ type: 'session', id: 'fake-1' });
   if (o.message.includes('FAIL')) {
     o.onEvent({ type: 'error', message: 'fake engine failure' });

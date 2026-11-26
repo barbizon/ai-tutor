@@ -1,7 +1,9 @@
 export type EngineEvent = { type: 'text'; delta: string } | { type: 'tool'; name: string }
   | { type: 'usage'; input: number; cached: number; output: number } | { type: 'session'; id: string } | { type: 'error'; message: string };
 
+// mcp and builtinTools replace the tutor's MCP server and the empty built-in tool list (the course builder uses them)
 export type TurnOptions = { enrollmentId: string; cwd: string; systemPrompt: string; message: string;
-  model: string; sessionId: string | null; signal: AbortSignal; onEvent: (e: EngineEvent) => void };
+  model: string; sessionId: string | null; signal: AbortSignal; onEvent: (e: EngineEvent) => void;
+  mcp?: { name: string; script: string; env: Record<string, string>; tools: string[] }; builtinTools?: string[] };
 
 export type EngineRunner = (o: TurnOptions) => Promise<{ ok: boolean; sessionId: string | null }>;
