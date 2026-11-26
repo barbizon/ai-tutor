@@ -53,6 +53,17 @@ function card(c, { badge, label, body, actions }) {
   return node;
 }
 
+// square ghost button with an inline SVG icon; the label shows as a tooltip and is read by screen readers
+const ICONS = {
+  restart: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
+  insights: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
+};
+function iconBtn(paths, label, onclick) {
+  const b = el('button', { class: 'icon-btn', title: label, ariaLabel: label, onclick });
+  b.innerHTML = `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+  return b;
+}
+
 const continueBtn = (eid) => el('button', { class: 'primary', onclick: () => { location.hash = `#/run/${eid}`; } }, 'Continue');
 const restoreBtn = (eid, reload) => el('button', { class: 'primary', onclick: async () => { await api(`/enrollments/${eid}/restore`, 'POST'); reload(); } }, 'Restore');
 
@@ -171,12 +182,12 @@ async function showAll(courses, reload) {
     let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
     if (live.length) {
       badge = el('span', { class: 'ribbon' }, '✓ On my list');
-      actions = [continueBtn(live.at(-1).id), el('button', { onclick: () => showSetup(c) }, 'Start over')];
+      actions = [continueBtn(live.at(-1).id), iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c))];
     } else if (binned.length) {
       badge = el('span', { class: 'ribbon bin' }, 'In recycle bin');
       actions = [restoreBtn(binned.at(-1).id, reload)];
     }
-    actions.push(el('button', { onclick: () => { location.hash = `#/insights/${c.id}`; } }, 'Insights'));
+    actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
     if (c.missingSteps > 0) actions.push(el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`));
     grid.append(card(c, {
       badge,
