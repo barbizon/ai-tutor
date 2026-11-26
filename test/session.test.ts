@@ -1,0 +1,67 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadCourse } from '../src/courses.ts';
+import { createEnrollment, getProgress, readMessages, saveProgress } from '../src/enrollment.ts';
+import { isBusy, runTurn } from '../src/session.ts';
+import type { EngineEvent } from '../src/engines/types.ts';
+
+const ID = 'boiled-eggs';
+const noop = () => {};
+
+beforeEach(() => {
+  process.env.AI_TUTOR_FAKE_ENGINE = '1';
+  process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
+  createEnrollment(loadCourse(ID), 80, 'claude', 'sonnet');
+});
+
+test('first turn creates a session and stores the tutor message', async () => {
+  await runTurn(ID, null, noop);
+  const p = getProgress(ID)!;
+  assert.equal(p.session!.id, 'fake-1');
+  assert.equal(p.session!.turns, 1);
+  assert.deepEqual(p.tokens, { input: 10, output: 5 });
+  const msgs = readMessages(ID);
+  assert.equal(msgs.length, 1);
+  assert.equal(msgs[0].role, 'tutor');
+});
+
+test('later turns resume the session and store the learner message', async () => {
+  await runTurn(ID, null, noop);
+  await runTurn(ID, 'hello', noop);
+  assert.equal(getProgress(ID)!.session!.turns, 2);
+  assert.deepEqual(readMessages(ID).map((m) => m.role), ['tutor', 'learner', 'tutor']);
+});
+
+test('after a long idle the next turn starts a fresh session', async () => {
+  await runTurn(ID, null, noop);
+  await runTurn(ID, 'again', noop);
+  const p = getProgress(ID)!;
+  p.lastActivityAt = new Date(Date.now() - 4 * 3600 * 1000).toISOString();
+  saveProgress(p);
+  await runTurn(ID, 'back', noop);
+  assert.equal(getProgress(ID)!.session!.turns, 1);
+});
+
+test('a changed pass mark is announced to the tutor on the next turn', async () => {
+  await runTurn(ID, null, noop);
+  const p = getProgress(ID)!;
+  p.passMark = 95;
+  saveProgress(p);
+  await runTurn(ID, 'hi', noop);
+  assert.match(readMessages(ID).at(-1)!.text, /\[Pass mark changed to 95\.\] hi/);
+  await runTurn(ID, 'hi', noop);
+  assert.doesNotMatch(readMessages(ID).at(-1)!.text, /Pass mark changed/);
+});
+
+test('busy during a turn; cleared after a failing turn, session untouched', async () => {
+  await runTurn(ID, null, noop);
+  let busyDuring = false;
+  await runTurn(ID, 'please FAIL', (e: EngineEvent) => { if (e.type === 'error') busyDuring = isBusy(ID); });
+  assert.equal(busyDuring, true);
+  assert.equal(isBusy(ID), false);
+  assert.equal(getProgress(ID)!.session!.turns, 1);
+  assert.equal(readMessages(ID).at(-1)!.role, 'system');
+});
