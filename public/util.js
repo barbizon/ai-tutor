@@ -131,3 +131,13 @@ function layout(sidebar, main) {
     el('div', { class: 'backdrop', onclick: close }),
     el('div', { class: 'main-col' }, main));
 }
+
+// The tutor may end a message with "[[choices: A | B | C]]". Returns the text without it (also while it is
+// only partly streamed: everything from "[[" on is hidden) and the parsed options (max 4, empty until complete).
+function splitChoices(raw) {
+  const at = raw.search(/\[\[|\[$/);
+  if (at === -1) return { text: raw, choices: [] };
+  const m = raw.slice(at).match(/^\[\[\s*choices\s*:([^\]]*)\]\]\s*$/i);
+  const choices = m ? m[1].split('|').map((c) => c.trim()).filter(Boolean).slice(0, 4) : [];
+  return { text: raw.slice(0, at).trimEnd(), choices };
+}

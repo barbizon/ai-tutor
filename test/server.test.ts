@@ -216,6 +216,9 @@ test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', asyn
   // fallback: last tutor message, markdown stripped
   appendMessage(eid, { role: 'tutor', text: '## Hello\n**Boil** the eggs for `6` minutes.', at: at() });
   assert.equal((await find()).stoppedAt, 'Hello Boil the eggs for 6 minutes.');
+  // the UI-only choices line is not part of the summary, but stays in the stored message
+  appendMessage(eid, { role: 'tutor', text: 'Next: peak load.\n\n[[choices: Continue | Example first]]', at: at() });
+  assert.equal((await find()).stoppedAt, 'Next: peak load.');
 
   // failed assessment, then a passing one
   appendAttempt(eid, { type: 'rubric', assessmentId: 'l1-a1', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });

@@ -86,7 +86,8 @@ function hideTip() { document.getElementById('tip')?.remove(); }
 function lineEl(cls, text) { return el('div', { class: `line ${cls}` }, text); }
 function tutorEl(text) {
   const d = el('div', { class: 'tutor' });
-  d.innerHTML = marked.parse(text);
+  d.raw = text;
+  d.innerHTML = marked.parse(splitChoices(text).text);
   return d;
 }
 function messageEl(m) {
@@ -119,6 +120,8 @@ function recordView(data, back) {
   return parts;
 }
 
+let choiceKeys = null;
+
 async function showConsole(id, startItem = null) {
   let detail = await api(`/enrollments/${id}`);
   activeConsole = id;
@@ -135,6 +138,26 @@ async function showConsole(id, startItem = null) {
   const side = el('div', { class: 'side' });
   const top = el('header', { class: 'topbar' });
   const bottom = () => { scroll.scrollTop = scroll.scrollHeight; };
+
+  // pill buttons under the latest tutor message; any send removes them
+  function renderChoices() {
+    scroll.querySelector('.choices')?.remove();
+    const last = scroll.lastElementChild;
+    if (!last || !last.classList.contains('tutor')) return;
+    const { choices } = splitChoices(last.raw ?? '');
+    if (!choices.length) return;
+    scroll.append(el('div', { class: 'choices' }, ...choices.map((c, n) =>
+      el('button', { class: 'choice', disabled: streaming, title: `Alt+${n + 1}`, onclick: () => pick(c) }, c))));
+    bottom();
+  }
+  function pick(text) { if (!streaming) sendTurn(text); }
+  if (choiceKeys) document.removeEventListener('keydown', choiceKeys);
+  choiceKeys = (ev) => {
+    const n = ev.altKey && /^Digit[1-4]$/.test(ev.code) ? Number(ev.code.slice(5)) - 1 : -1;
+    const btn = n >= 0 && scroll.isConnected && scroll.querySelectorAll('.choice')[n];
+    if (btn && !btn.disabled) { ev.preventDefault(); btn.click(); }
+  };
+  document.addEventListener('keydown', choiceKeys);
 
   function addLine(cls, text) {
     const d = lineEl(cls, text);
@@ -320,6 +343,7 @@ async function showConsole(id, startItem = null) {
       for (const m of detail.messages) scroll.append(messageEl(m));
       bottom();
     }
+    if (!streaming) renderChoices();
     renderSide();
   }
 
@@ -348,6 +372,7 @@ async function showConsole(id, startItem = null) {
 
   async function sendTurn(message) {
     streaming = true; input.disabled = true; syncEditor();
+    scroll.querySelector('.choices')?.remove();
     if (message !== null) addLine('learner', '> ' + message);
     let tutorBox = null, raw = '';
     lastTurn = 0;
@@ -366,7 +391,8 @@ async function showConsole(id, startItem = null) {
           if (e.type === 'text') {
             raw += e.delta;
             if (!tutorBox) tutorBox = addTutor('');
-            tutorBox.innerHTML = marked.parse(raw); bottom();
+            tutorBox.raw = raw;
+            tutorBox.innerHTML = marked.parse(splitChoices(raw).text); bottom();
           } else if (e.type === 'tool') {
             tutorBox = null; raw = '';       // text after a tool call starts a new block
             addLine('tool', `· ${TOOL_LABELS[e.name] || e.name}`);
@@ -402,6 +428,7 @@ async function showConsole(id, startItem = null) {
   root.classList.add('in-console');
   autosize();
   renderSide();
+  renderChoices();
   bottom();
   if (startItem !== null) await showView(startItem);
   else if (!detail.messages.length) sendTurn(null);

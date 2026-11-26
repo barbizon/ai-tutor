@@ -6,7 +6,7 @@ export const runFake: EngineRunner = async (o) => {
     o.onEvent({ type: 'error', message: 'fake engine failure' });
     return { ok: false, sessionId: o.sessionId };
   }
-  const reply = `(fake tutor) you said: ${o.message.slice(-60)}`;
+  const reply = `(fake tutor) you said: ${o.message.slice(-60)}\n\n[[choices: Continue | Show me an example first | I have a question]]`;
   const third = Math.ceil(reply.length / 3);
   for (let i = 0; i < 3; i++) {
     // SLOW pauses after the first chunk so a test can stop the turn mid-stream

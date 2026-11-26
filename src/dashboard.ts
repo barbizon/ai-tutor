@@ -13,6 +13,9 @@ const stripMarkdown = (s: string) => s
   .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, '')
   .replace(/[*_~]+/g, '').replace(/\s+/g, ' ').trim();
 
+// the tutor's trailing "[[choices: ...]]" line is UI-only
+const stripChoices = (s: string) => s.replace(/\s*\[\[[\s\S]*$/, '');
+
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s);
 
 // the "## Next" section of the latest checkpoint
@@ -25,7 +28,7 @@ function stoppedAt(eid: string): string {
   const next = checkpointNext(eid);
   if (next) return next;
   const last = readMessages(eid).filter((m) => m.role === 'tutor').at(-1);
-  return last ? clip(stripMarkdown(last.text), 160) : '';
+  return last ? clip(stripMarkdown(stripChoices(last.text)), 160) : '';
 }
 
 function gradeRows(course: Course, p: Progress, attempts: AttemptRecord[]) {
