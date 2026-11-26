@@ -42,7 +42,7 @@ async function showBuilder(bid) {
 /* ---------- list of builds ---------- */
 async function showBuilderList(courses) {
   const builds = await api('/builds');
-  const create = el('button', { class: 'primary', onclick: () => { location.hash = '#/builder/new'; } }, '+ Create new course');
+  const createBtn = () => el('button', { class: 'primary', onclick: () => { location.hash = '#/builder/new'; } }, '+ Create new course');
   const list = el('div', { class: 'bld-list' });
   for (const b of builds) {
     const row = el('article', { class: 'bld-row' },
@@ -61,11 +61,10 @@ async function showBuilderList(courses) {
     list.append(row);
   }
   const body = builds.length ? list
-    : empty('🛠️', 'No courses in the builder yet', 'Describe a course and the AI will interview you, propose an outline and write it.', create.cloneNode(true));
-  if (!builds.length) body.querySelector('button').onclick = create.onclick;
+    : empty('🛠️', 'No courses in the builder yet', 'Describe a course and the AI will interview you, propose an outline and write it.', createBtn());
   app.replaceChildren(shell('builder', courses, [
     el('div', { class: 'bld-list-head' },
-      header('Course builder', 'Courses you are creating with the AI, and missing steps being added to existing ones.'), builds.length ? create : ''),
+      header('Course builder', 'Courses you are creating with the AI, and missing steps being added to existing ones.'), builds.length ? createBtn() : ''),
     body]));
 }
 
