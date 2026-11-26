@@ -124,6 +124,10 @@ let choiceKeys = null;
 
 async function showConsole(id, startItem = null) {
   let detail = await api(`/enrollments/${id}`);
+  // lessons with a steps file are played by the player (public/player-view.js); the others keep the AI-led chat
+  let ps = await api(`/enrollments/${id}/player`);
+  if (ps.mode !== 'steps') ps = null;
+  let pane = null;
   activeConsole = id;
   let streaming = false;
   let lastTurn = 0;
@@ -199,8 +203,29 @@ async function showConsole(id, startItem = null) {
 
     side.replaceChildren(
       sidebarHead(el('a', { class: 'back', href: '#/my', title: 'My courses' }, el('span', {}, '←'), el('span', { class: 'back-label' }, ' My courses'))),
-      el('h3', {}, 'Course map'), map, rail);
+      el('h3', {}, 'Course map'), map, rail, ...laterList());
     renderTop();
+  }
+
+  // questions the tutor parked ("Later"): a list in the sidebar, an icon with a count in the thin rail
+  function laterList() {
+    if (!ps) return [];
+    const title = (itemId) => course_item(itemId)?.title.replace(': ', ' · ') ?? '';
+    const list = el('ul', { class: 'later' }, ...(ps.later.length
+      ? ps.later.map((q) => el('li', {}, el('div', {}, q.text), el('div', { class: 'muted later-from' }, title(q.itemId))))
+      : [el('li', { class: 'muted' }, 'Nothing parked yet')]));
+    const railIcon = el('div', { class: 'rail-later', title: ps.later.length ? `Later: ${ps.later.map((q) => q.text).join(' | ')}` : 'Later: nothing parked' },
+      '🕘', ps.later.length ? el('span', { class: 'badge' }, String(ps.later.length)) : null);
+    return [el('h3', { class: 'later-h' }, 'Later'), list, railIcon];
+  }
+  const course_item = (itemId) => detail.course.items.find((i) => i.id === itemId);
+
+  // header for steps mode: where the learner is in the lesson, and the gate
+  function playerStepper() {
+    const gate = ps.gate === 'passed' ? 'Gate passed' : ps.gate === 'open' ? `Gate open · need ${detail.enrollment.passMark}` : '';
+    return el('div', { class: 'stepper' },
+      el('strong', { class: 'step-count' }, `Step ${ps.index + 1} of ${ps.steps.length}`),
+      gate && el('span', { class: `stage-note gate ${ps.gate}` }, gate));
   }
 
   function renderTop() {
@@ -216,7 +241,7 @@ async function showConsole(id, startItem = null) {
       el('span', { class: 'top-stat' }, `${pct}% · ${stepText(detail)}`),
       el('div', { class: 'top-sub' },
         el('span', { class: 'here' }, el('span', { class: 'pin', title: 'You are here' }, '📍'), el('strong', { title: hereText(detail) }, hereText(detail))),
-        stageStepper(detail),
+        ps ? playerStepper() : stageStepper(detail),
         topTools()));
     top.style.setProperty('--course', course.color);
   }
@@ -287,7 +312,7 @@ async function showConsole(id, startItem = null) {
   }
 
   // notepad-like popup sharing its text with the bottom input
-  function openEditor() {
+  function openEditor(opts = {}) {
     setEditorOpen(true);
     const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: 'Write your answer here. Enter adds a line.' });
     area.value = input.value;
@@ -295,7 +320,9 @@ async function showConsole(id, startItem = null) {
     const sendBtn = el('button', { class: 'primary', onclick: send }, 'Send', el('span', { class: 'hint' }, 'Ctrl+Enter'));
     const item = detail.course.items.find((i) => i.id === detail.enrollment.position);
     const lastTutor = [...scroll.querySelectorAll('.tutor')].pop();
-    const question = lastTutor && lastTutor.textContent.trim()
+    const question = opts.question
+      ? el('div', { class: 'editor-question tall' }, el('div', { class: 'editor-question-label' }, opts.label || 'Tutor asked'), el('div', { class: 'tutor' }, opts.question))
+      : lastTutor && lastTutor.textContent.trim()
       ? el('div', { class: 'editor-question' }, el('div', { class: 'editor-question-label' }, 'Tutor asked'), el('div', { class: 'tutor', innerHTML: lastTutor.innerHTML }))
       : null;
     const overlay = el('div', { class: 'editor-overlay' },
@@ -304,7 +331,7 @@ async function showConsole(id, startItem = null) {
         question,
         area,
         el('div', { class: 'editor-foot' }, count,
-          el('button', { onclick: () => close(true) }, 'Back to chat'), sendBtn)));
+          el('button', { onclick: () => close(true) }, ps ? 'Back to the lesson' : 'Back to chat'), sendBtn)));
     function refreshCount() {
       const words = area.value.split(/\s+/).filter(Boolean).length;
       const lines = area.value ? area.value.split('\n').length : 0;
@@ -315,7 +342,7 @@ async function showConsole(id, startItem = null) {
       const text = takeText();
       if (text === null) return;
       close(true);
-      sendTurn(text);
+      (opts.onSend ?? sendTurn)(text);
     }
     // byUser=false when leaving the console: the editor reopens on return
     function close(byUser) {
@@ -346,6 +373,7 @@ async function showConsole(id, startItem = null) {
     const before = detail.enrollment.position;
     detail = await api(`/enrollments/${id}`);
     // the learner moved to another lesson: the chat now shows that lesson only
+    if (ps) return renderSide();
     if (detail.enrollment.position !== before) {
       scroll.replaceChildren();
       for (const m of detail.messages) scroll.append(messageEl(m));
@@ -365,7 +393,7 @@ async function showConsole(id, startItem = null) {
     if (itemId === null) {
       record.hidden = true; chat.hidden = false;
       renderSide();
-      if (!scroll.childElementCount && !streaming) sendTurn(null);
+      if (!ps && !scroll.childElementCount && !streaming) sendTurn(null);
       return;
     }
     let data;
@@ -429,16 +457,28 @@ async function showConsole(id, startItem = null) {
   input.addEventListener('input', () => { autosize(); saveDraft(); });
   input.value = loadDraft();
 
-  for (const m of detail.messages) scroll.append(messageEl(m));
-  chat.append(scroll, el('div', { class: 'inputbar' }, input, expandBtn));
+  if (ps) {
+    pane = playerPane({
+      id, scroll, getDetail: () => detail, openEditor,
+      setBusy: (b) => { streaming = b; syncEditor(); },
+      onState: (s) => { ps = s; },
+      refreshDetail: async () => { detail = await api(`/enrollments/${id}`); renderSide(); },
+      reload: () => showConsole(id),
+    }, ps);
+    chat.append(scroll);
+  } else {
+    for (const m of detail.messages) scroll.append(messageEl(m));
+    chat.append(scroll, el('div', { class: 'inputbar' }, input, expandBtn));
+  }
   app.replaceChildren(layout(side,
     el('div', { class: 'console' }, top, el('div', { class: 'main' }, chat, record))));
   root.classList.add('in-console');
   autosize();
   renderSide();
-  renderChoices();
+  if (!ps) renderChoices();
   bottom();
   if (startItem !== null) await showView(startItem);
+  else if (ps) { if (editorWasOpen()) pane.openAnswerEditor(); }
   else if (!detail.messages.length) sendTurn(null);
   else if (editorWasOpen()) openEditor();
 }
