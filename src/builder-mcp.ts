@@ -15,7 +15,7 @@ function reply(r: ToolResult) {
 
 const outline = z.object({
   id: z.string(), title: z.string(), description: z.string(), audience: z.string(),
-  style: z.enum(['deep', 'practical']), defaultPassMark: z.number(), icon: z.string(), color: z.string(),
+  style: z.enum(['deep', 'practical']), defaultPassMark: z.number(), icon: z.string().describe('one emoji, e.g. ☕'), color: z.string().describe('CSS hex colour, e.g. #4b3fa8'),
   modules: z.array(z.object({
     id: z.string(), title: z.string(), goal: z.string(),
     lessons: z.array(z.object({ id: z.string(), title: z.string(), goal: z.string(), gate: z.boolean() })),
