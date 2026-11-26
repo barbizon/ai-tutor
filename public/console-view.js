@@ -1,4 +1,6 @@
 /* ---------- console ---------- */
+// keep the tutor's single line breaks (e.g. A/B/C/D options on separate lines)
+marked.use({ breaks: true });
 const TOOL_LABELS = {
   publish_rubric: 'rubric published', record_grade: 'grade recorded', correct_grade: 'grade corrected',
   advance: 'position checked', save_checkpoint: 'checkpoint saved', note_learner: 'note saved', read_course: 'course file read',
