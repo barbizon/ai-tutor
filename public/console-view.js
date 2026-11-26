@@ -186,6 +186,13 @@ async function showConsole(id) {
       if (input.value) localStorage.setItem(draftKey, input.value); else localStorage.removeItem(draftKey);
     } catch { /* no storage: the draft just won't persist */ }
   }
+  const editorKey = `ai-tutor.editor.${id}`;
+  function setEditorOpen(open) {
+    try { if (open) localStorage.setItem(editorKey, '1'); else localStorage.removeItem(editorKey); } catch { /* no storage */ }
+  }
+  function editorWasOpen() {
+    try { return localStorage.getItem(editorKey) === '1'; } catch { return false; }
+  }
   function loadDraft() {
     try { return localStorage.getItem(draftKey) || ''; } catch { return ''; }
   }
@@ -202,6 +209,7 @@ async function showConsole(id) {
 
   // notepad-like popup sharing its text with the bottom input
   function openEditor() {
+    setEditorOpen(true);
     const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: 'Write your answer here. Enter adds a line.' });
     area.value = input.value;
     const count = el('span', { class: 'editor-count' });
@@ -217,7 +225,7 @@ async function showConsole(id) {
         question,
         area,
         el('div', { class: 'editor-foot' }, count,
-          el('button', { onclick: close }, 'Back to chat'), sendBtn)));
+          el('button', { onclick: () => close(true) }, 'Back to chat'), sendBtn)));
     function refreshCount() {
       const words = area.value.split(/\s+/).filter(Boolean).length;
       const lines = area.value ? area.value.split('\n').length : 0;
@@ -227,24 +235,27 @@ async function showConsole(id) {
       input.value = area.value;
       const text = takeText();
       if (text === null) return;
-      close();
+      close(true);
       sendTurn(text);
     }
-    function close() {
+    // byUser=false when leaving the console: the editor reopens on return
+    function close(byUser) {
+      if (byUser) setEditorOpen(false);
       syncEditor = () => {};
-      removeEventListener('hashchange', close);
+      removeEventListener('hashchange', leave);
       overlay.remove();
       if (!streaming) input.focus();
     }
     syncEditor = () => { sendBtn.disabled = streaming; };
     area.addEventListener('input', () => { input.value = area.value; autosize(); saveDraft(); refreshCount(); });
     area.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+      if (ev.key === 'Escape') { ev.preventDefault(); close(true); }
       else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); send(); }
       else if (ev.key === 'Tab' && !ev.shiftKey) { ev.preventDefault(); document.execCommand('insertText', false, '  '); }
     });
-    overlay.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
-    addEventListener('hashchange', close);
+    overlay.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(true); });
+    function leave() { close(false); }
+    addEventListener('hashchange', leave);
     syncEditor();
     refreshCount();
     document.body.append(overlay);
@@ -313,6 +324,8 @@ async function showConsole(id) {
   root.classList.add('in-console');
   autosize();
   renderSide();
+  bottom();
   if (!detail.messages.length) sendTurn(null);
+  else if (editorWasOpen()) openEditor();
 }
 
