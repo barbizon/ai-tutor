@@ -256,11 +256,10 @@ test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', asyn
   assert.equal(await find(), undefined);
 });
 
-test('current lesson messages only; item endpoint returns recap, key terms, grades and messages; earlier group', async () => {
+test('current lesson messages only; item endpoint returns recap, key terms, grades and messages', async () => {
   const eid = (await enroll('boiled-eggs', { ...settings, passMark: 80 })).id;
   const at = () => new Date().toISOString();
   const dir = path.join(process.env.AI_TUTOR_DATA!, 'enrollments', eid);
-  fs.writeFileSync(path.join(dir, 'messages.jsonl'), JSON.stringify({ role: 'tutor', text: 'legacy words', at: at() }) + '\n');
   appendMessage(eid, { role: 'learner', text: 'about eggs', at: at() });               // tagged l1
   const rubric = [{ name: 'doneness', max: 60 }, { name: 'peel', max: 40 }];
   appendAttempt(eid, { type: 'rubric', assessmentId: 'l1-a1', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
@@ -273,7 +272,6 @@ test('current lesson messages only; item endpoint returns recap, key terms, grad
   // after leaving l1, only l2 messages show in the console
   let d = await json(`/api/enrollments/${eid}`);
   assert.deepEqual(d.messages.map((m: any) => m.text), ['about eggs']);
-  assert.equal(d.hasEarlier, true);
   const p = JSON.parse(fs.readFileSync(path.join(dir, 'progress.json'), 'utf8'));
   fs.writeFileSync(path.join(dir, 'progress.json'), JSON.stringify({ ...p, position: 'l2' }));
   d = await json(`/api/enrollments/${eid}`);
@@ -292,9 +290,6 @@ test('current lesson messages only; item endpoint returns recap, key terms, grad
   const l2 = await json(`/api/enrollments/${eid}/items/l2`);
   assert.deepEqual([l2.recap, l2.keyTerms, l2.grades, l2.messages], [null, [], [], []]);
 
-  const earlier = await json(`/api/enrollments/${eid}/items/earlier`);
-  assert.deepEqual(earlier.messages.map((m: any) => m.text), ['legacy words']);
-  assert.deepEqual([earlier.recap, earlier.grades], [null, []]);
   assert.equal((await fetch(`${base}/api/enrollments/${eid}/items/nope`)).status, 404);
 });
 

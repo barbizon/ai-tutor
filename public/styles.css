@@ -297,7 +297,6 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .map li > a:hover { text-decoration: underline; }
 .map li.current:not(.viewing) { background: none; }
 .map li.viewing { background: var(--accent-soft); }
-.map li.earlier { margin-bottom: 4px; font-size: 12px; }
 @media (max-width: 760px) { .record { padding: 16px; } }
 
 /* course insights */

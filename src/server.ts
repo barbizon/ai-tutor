@@ -6,7 +6,7 @@ import { ROOT } from './paths.ts';
 import { listCourses, loadCourse, readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import {
-  createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, runNumber, runsOf, saveProgress,
+  backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, runNumber, runsOf, saveProgress,
 } from './enrollment.ts';
 import type { AttemptRecord, Engine, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
@@ -67,6 +67,7 @@ function courseOr404(id: string) {
 function enrollmentOr404(eid: string): Progress {
   const p = getProgress(eid);
   if (!p) throw new HttpError(404, 'enrollment not found');
+  backfillMessages(eid);
   return p;
 }
 
@@ -114,7 +115,6 @@ function detailJson(eid: string) {
     })),
     stage: stageOf(course, p, attempts),
     messages: messages.filter((m) => m.itemId === p.position),
-    hasEarlier: messages.some((m) => !m.itemId),
   };
 }
 
@@ -129,15 +129,11 @@ function keyTerms(course: Course, item: Course['items'][number]): string[] {
   return [...body.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]);
 }
 
-// what happened in one lesson, or in the messages from before lessons were tagged ('earlier')
+// what happened in one lesson
 function itemJson(eid: string, itemId: string) {
   const p = enrollmentOr404(eid);
   const course = courseOr404(p.courseId);
   const messages = readMessages(eid);
-  if (itemId === 'earlier') {
-    return { item: { id: 'earlier', title: 'Earlier conversation', kind: null }, recap: null, keyTerms: [], grades: [],
-      messages: messages.filter((m) => !m.itemId) };
-  }
   const item = course.items.find((i) => i.id === itemId);
   if (!item) throw new HttpError(404, 'item not found');
   const attempts = readAttempts(eid);
@@ -247,5 +243,6 @@ export function createServer(): http.Server {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 4317);
+  backfillAllMessages();
   createServer().listen(port, '127.0.0.1', () => console.log(`AI Tutor on http://127.0.0.1:${port}`));
 }

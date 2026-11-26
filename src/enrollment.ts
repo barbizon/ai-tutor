@@ -19,7 +19,7 @@ export type AttemptRecord =
   | { type: 'rubric'; assessmentId: string; gateId: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[]; at: string }
   | { type: 'grade' | 'correction'; assessmentId: string; result: Result; feedback: string; reason?: string; at: string };
 
-// itemId: the enrollment position when the message was written; messages from before this existed have none ("earlier")
+// itemId: the enrollment position when the message was written; backfillMessages tags older untagged ones
 export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string; itemId?: string };
 export const CAUSES = ['unclear-material', 'missing-prerequisite', 'misconception', 'slip', 'tutor-error'] as const;
 export type Cause = typeof CAUSES[number];
@@ -101,6 +101,22 @@ export function appendMessage(eid: string, m: Message): void {
 
 export function readMessages(eid: string): Message[] {
   return readJsonl<Message>(path.join(enrollmentDir(eid), 'messages.jsonl'));
+}
+
+// Tags messages saved before lesson tagging existed, from the recaps timeline: a recap marks leaving its item at `at`, so
+// messages up to the first recap belong to its item, those up to the next recap to the next item, and later ones to the
+// current position. Rewrites messages.jsonl only when something was untagged.
+export function backfillMessages(eid: string): void {
+  const p = getProgress(eid);
+  const messages = readMessages(eid);
+  if (!p || messages.every((m) => m.itemId)) return;
+  const recaps = readJsonl<Recap>(path.join(enrollmentDir(eid), 'recaps.jsonl'));
+  const tagged = messages.map((m) => m.itemId ? m : { ...m, itemId: recaps.find((r) => m.at <= r.at)?.itemId ?? p.position });
+  fs.writeFileSync(file(eid, 'messages.jsonl'), tagged.map((m) => JSON.stringify(m) + '\n').join(''));
+}
+
+export function backfillAllMessages(): void {
+  for (const p of listEnrollments()) backfillMessages(p.id);
 }
 
 export function appendCorrection(eid: string, c: Correction): void {

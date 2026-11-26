@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
-import { createEnrollment, getProgress, runNumber, runsOf, saveProgress } from '../src/enrollment.ts';
+import { backfillMessages, createEnrollment, getProgress, readMessages, runNumber, runsOf, saveProgress } from '../src/enrollment.ts';
 
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
@@ -48,4 +48,40 @@ test('the legacy directory without an explicit id loads as id ai-native-architec
   saveProgress({ ...p, passMark: 90 });                              // saved back into the same directory
   assert.equal(getProgress('ai-native-architect')!.passMark, 90);
   assert.deepEqual(fs.readdirSync(path.join(data, 'enrollments')), ['ai-native-architect']);
+});
+
+function legacyRun(recaps: { itemId: string; at: string }[]) {
+  const p = createEnrollment(loadCourse('boiled-eggs'), 80, 'claude', 'sonnet');   // position l1
+  saveProgress({ ...p, position: 'l2' });
+  const dir = path.join(data, 'enrollments', p.id);
+  const msg = (text: string, at: string) => ({ role: 'learner', text, at });
+  const lines = [msg('a', '2026-01-01T01:00:00Z'), msg('b', '2026-01-01T03:00:00Z'), msg('c', '2026-01-01T05:00:00Z')];
+  fs.writeFileSync(path.join(dir, 'messages.jsonl'), lines.map((l) => JSON.stringify(l) + '\n').join(''));
+  if (recaps.length) fs.writeFileSync(path.join(dir, 'recaps.jsonl'), recaps.map((r) => JSON.stringify({ ...r, text: 't' }) + '\n').join(''));
+  return { id: p.id, file: path.join(dir, 'messages.jsonl') };
+}
+
+test('backfill without recaps puts every untagged message in the current position', () => {
+  const r = legacyRun([]);
+  backfillMessages(r.id);
+  assert.deepEqual(readMessages(r.id).map((m) => m.itemId), ['l2', 'l2', 'l2']);
+});
+
+test('backfill with two recaps splits messages by time', () => {
+  const r = legacyRun([{ itemId: 'x1', at: '2026-01-01T02:00:00Z' }, { itemId: 'x2', at: '2026-01-01T04:00:00Z' }]);
+  backfillMessages(r.id);
+  assert.deepEqual(readMessages(r.id).map((m) => m.itemId), ['x1', 'x2', 'l2']);
+});
+
+test('backfill leaves tagged messages unchanged and rewrites the file only when something changed', () => {
+  const r = legacyRun([]);
+  fs.writeFileSync(r.file, JSON.stringify({ role: 'tutor', text: 'a', at: '2026-01-01T01:00:00Z', itemId: 'l1' }) + '\n');
+  fs.utimesSync(r.file, 1, 1);
+  backfillMessages(r.id);
+  assert.equal(fs.statSync(r.file).mtimeMs, 1000);
+  assert.equal(readMessages(r.id)[0].itemId, 'l1');
+  fs.appendFileSync(r.file, JSON.stringify({ role: 'tutor', text: 'b', at: '2026-01-01T02:00:00Z' }) + '\n');
+  backfillMessages(r.id);
+  assert.deepEqual(readMessages(r.id).map((m) => m.itemId), ['l1', 'l2']);
+  assert.ok(fs.statSync(r.file).mtimeMs > 1000);
 });

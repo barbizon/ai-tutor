@@ -91,7 +91,7 @@ function messageEl(m) {
   return m.role === 'tutor' ? tutorEl(m.text) : lineEl(m.role, m.role === 'learner' ? '> ' + m.text : m.text);
 }
 
-// the read-only record of a passed lesson (or of the untagged "earlier" messages)
+// the read-only record of a passed lesson
 function recordView(data, back) {
   const section = (title, ...kids) => el('section', { class: 'rec-section' }, el('h3', {}, title), ...kids);
   const parts = [el('div', { class: 'rec-head' },
@@ -147,10 +147,6 @@ async function showConsole(id, startItem = null) {
     const { course } = detail;
     const state = itemStates(detail);
     const map = el('ul', { class: 'map' });
-    if (detail.hasEarlier) {
-      map.append(el('li', { class: `earlier${viewItem === 'earlier' ? ' viewing' : ''}` },
-        el('a', { href: `#/run/${id}/item/earlier` }, el('span', { class: 'mark' }, '◦'), 'Earlier conversation')));
-    }
     for (const i of course.items) {
       const st = state[i.id];
       const mark = st === 'passed' ? '✓' : st === 'current' ? '●' : '○';
