@@ -207,9 +207,14 @@ async function showConsole(id) {
     const count = el('span', { class: 'editor-count' });
     const sendBtn = el('button', { class: 'primary', onclick: send }, 'Send', el('span', { class: 'hint' }, 'Ctrl+Enter'));
     const item = detail.course.items.find((i) => i.id === detail.enrollment.position);
+    const lastTutor = [...scroll.querySelectorAll('.tutor')].pop();
+    const question = lastTutor && lastTutor.textContent.trim()
+      ? el('div', { class: 'editor-question' }, el('div', { class: 'editor-question-label' }, 'Tutor asked'), el('div', { class: 'tutor', innerHTML: lastTutor.innerHTML }))
+      : null;
     const overlay = el('div', { class: 'editor-overlay' },
       el('div', { class: 'editor', role: 'dialog', ariaLabel: 'Your answer' },
         el('div', { class: 'editor-head' }, el('h2', {}, 'Your answer'), item && el('span', { class: 'muted' }, item.title.replace(': ', ' · '))),
+        question,
         area,
         el('div', { class: 'editor-foot' }, count,
           el('button', { onclick: close }, 'Back to chat'), sendBtn)));
