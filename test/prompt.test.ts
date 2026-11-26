@@ -7,6 +7,9 @@ import { loadCourse } from '../src/courses.ts';
 import { createEnrollment } from '../src/enrollment.ts';
 import { buildSystemPrompt, buildTurnMessage } from '../src/prompt.ts';
 
+// tests use fixture courses, never the real ones
+process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+
 const ID = 'boiled-eggs';
 
 beforeEach(() => {
@@ -25,13 +28,10 @@ test('system prompt for a fresh enrollment', () => {
 });
 
 test('deep course: style header says deep and placement is included when the file exists', () => {
-  process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
-  try {
-    const course = loadCourse('deep-demo');
-    const prompt = buildSystemPrompt(course, createEnrollment(course, 80, 'claude', 'sonnet'));
-    assert.match(prompt, /\(style: deep\)/);
-    assert.match(prompt, /# Placement/);
-  } finally { delete process.env.AI_TUTOR_COURSES; }
+  const course = loadCourse('deep-demo');
+  const prompt = buildSystemPrompt(course, createEnrollment(course, 80, 'claude', 'sonnet'));
+  assert.match(prompt, /\(style: deep\)/);
+  assert.match(prompt, /# Placement/);
 });
 
 test('turn message mentions a changed pass mark only when it changed', () => {

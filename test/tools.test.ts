@@ -1,4 +1,4 @@
-import { test, beforeEach, after } from 'node:test';
+import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,6 +10,9 @@ import {
 import {
   advance, correctGrade, gateStatus, publishRubric, readCourse, recordGrade,
 } from '../src/tools.ts';
+
+// tests use fixture courses, never the real ones
+process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
 
 const ID = 'boiled-eggs';
 const rubric = [{ name: 'a', max: 60 }, { name: 'b', max: 40 }];
@@ -42,8 +45,6 @@ test('rubric must sum to 100', () => {
 });
 
 test('exam rubric must equal the fixed split', () => {
-  process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
-  after(() => { delete process.env.AI_TUTOR_COURSES; });
   const ID = 'deep-demo';
   const bad = publishRubric(ID, { gateId: 'exam-m1', kind: 'assessment', scenario: 's', items: rubric });
   assert.equal(bad.ok, false);

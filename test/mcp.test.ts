@@ -8,6 +8,9 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { ROOT, coursesDir } from '../src/paths.ts';
 import { TOOL_NAMES } from '../src/tools.ts';
 
+// tests use fixture courses, never the real ones
+process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+
 test('MCP server exposes exactly the tutor tools', async () => {
   const transport = new StdioClientTransport({
     command: 'node',

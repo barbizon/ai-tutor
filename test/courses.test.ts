@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { listCourses, loadCourse, readCourseFile } from '../src/courses.ts';
 
+// tests use fixture courses, never the real ones
+process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+
 test('listCourses finds boiled-eggs', () => {
   assert.ok(listCourses().some((c) => c.id === 'boiled-eggs'));
 });
@@ -19,14 +22,11 @@ test('l1 is gated, l2 is not, and the course is practical', () => {
 });
 
 test('style defaults to deep and exams are gated with a split summing to 100', () => {
-  process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
-  try {
-    const c = loadCourse('deep-demo');
-    assert.equal(c.style, 'deep');
-    const exam = c.items.find((i) => i.id === 'exam-m1')!;
-    assert.equal(exam.gated, true);
-    assert.equal(Object.values(exam.rubricSplit!).reduce((a, b) => a + b, 0), 100);
-  } finally { delete process.env.AI_TUTOR_COURSES; }
+  const c = loadCourse('deep-demo');
+  assert.equal(c.style, 'deep');
+  const exam = c.items.find((i) => i.id === 'exam-m1')!;
+  assert.equal(exam.gated, true);
+  assert.equal(Object.values(exam.rubricSplit!).reduce((a, b) => a + b, 0), 100);
 });
 
 test('readCourseFile rejects paths outside the course', () => {

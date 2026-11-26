@@ -1,9 +1,13 @@
+import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildClaudeArgs, parseClaudeLine, runClaude } from '../src/engines/claude.ts';
 import { buildCodexArgs, parseCodexLine } from '../src/engines/codex.ts';
 import { runFake } from '../src/engines/fake.ts';
 import type { EngineEvent, TurnOptions } from '../src/engines/types.ts';
+
+// tests use fixture courses, never the real ones
+process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
 
 const opts = (over: Partial<TurnOptions> = {}): TurnOptions => ({
   courseId: 'boiled-eggs', cwd: '/tmp', systemPrompt: 'SYS', message: 'hello', model: 'sonnet',

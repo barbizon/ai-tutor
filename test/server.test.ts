@@ -6,6 +6,9 @@ import path from 'node:path';
 import type http from 'node:http';
 import { createServer } from '../src/server.ts';
 
+// tests use fixture courses, never the real ones
+process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+
 let server: http.Server;
 let base: string;
 

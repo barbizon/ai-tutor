@@ -8,6 +8,9 @@ import { createEnrollment, getProgress, readMessages, saveProgress } from '../sr
 import { isBusy, runTurn } from '../src/session.ts';
 import type { EngineEvent } from '../src/engines/types.ts';
 
+// tests use fixture courses, never the real ones
+process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+
 const ID = 'boiled-eggs';
 const noop = () => {};
 
