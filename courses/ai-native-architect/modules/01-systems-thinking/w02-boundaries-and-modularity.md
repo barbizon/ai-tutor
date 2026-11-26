@@ -5,6 +5,16 @@
 - Draw module boundaries with clear data ownership, and pick sync or async communication per interaction.
 - Design a multi-step workflow with external side effects that stays correct through crashes, duplicates and unknown outcomes.
 
+## Key terms (teach before asking)
+- **Modular monolith vs microservices**: a monolith is one deployable program, modular when split into strict internal modules; microservices are many separately deployed programs talking over the network. Example: bookshop: catalog, cart and billing as three modules in one app, versus three apps with their own servers.
+- **Coupling vs cohesion**: coupling is how much one part depends on another's insides (bad when high); cohesion is how well one part's contents belong together (good when high). Example: library: a "fines" module that reads the "loans" tables directly is tightly coupled; one that asks loans for "overdue days" is not.
+- **Data ownership**: every piece of data is written by exactly one module, which exposes behavior (calls), never its tables. Example: library: only Loans writes the loans table; Reports must ask Loans or keep its own copy fed by Loans' events.
+- **Transactional outbox**: write the business change and an "event to send" row in one local transaction (an all-or-nothing database change), then a relay publishes the row later. An event is a fact that already happened, such as "BookBorrowed". Example: library: borrowing a book saves the loan and a BookBorrowed outbox row together; a relay sends it to the email module.
+- **Saga and compensation**: a saga is a multi-step workflow made of local steps; if a later step fails permanently, a compensation (a new step) undoes an earlier one, e.g. a refund. Example: trip booking: flight booked, hotel fails permanently, so the flight is cancelled by a compensating step.
+- **Lease**: a time-limited claim on a job: if the owner stalls past expiry, another worker may take over. Example: print queue: a worker holds job 7 for 60 s; no heartbeat, so the lease expires and another worker takes it.
+- **Idempotency key**: a unique ID sent with a request so the receiver recognises a repeat and returns the first result instead of acting again. Example: library kiosk: borrow request with key K1 sent twice (network retry) creates one loan.
+- **Freshness target**: how old data may be when someone reads it, stated as a number. Example: library: "the overdue report may lag loans by up to 30 seconds."
+
 ## Learn
 - Architecture styles: layered, modular monolith, microservices; coupling, cohesion, dependency direction, encapsulation.
   - Rule of thumb: a small team with modest load does well with a modular monolith. Do not extract a service just because of a bottleneck; check indexes, caching, background jobs, replicas, team and deployment needs first.
@@ -39,10 +49,10 @@
 A subscription purchase: Billing charges, Subscriptions activates, Notifications emails. Walk the happy path, then crash after the charge, then permanent activation failure with a refund that times out. At each step ask what is persisted, what is known, and the next safe action.
 
 ## Practice
-1. Three developers, six months, 5,000 customers: pick a style and defend it.
-2. Draw two alternative decompositions of a subscription product and compare their operational tradeoffs.
-3. Classify four interactions as sync or async with freshness numbers, then compute a backlog after a two-minute worker outage.
-4. Design the purchase-to-activation workflow with a refund path: states, claim, lease, duplicate-charge protection, crash recovery.
+- **Deliverable**: a short design packet answering four prompts (below), 1-2 pages total.
+- **Format and size**: (1) Style choice: 3-5 sentences naming the style, tied to team, load and ops cost. (2) Two alternative decompositions of a subscription product: a list of modules and the data each owns, plus 3-4 lines comparing operational tradeoffs. (3) Four interactions each tagged sync or async with a freshness number, plus one backlog calculation after a two-minute worker outage (show arrival rate, processing rate, arithmetic). (4) A purchase-to-activation workflow with a refund path: a table of states and a numbered step list covering claim, lease, duplicate-charge protection and crash recovery.
+- **Format example (different topic)**: "Interaction: cart total shown at checkout | sync | needs answer now, < 300 ms" or "State: ORDER_PAID_PENDING_SHIPMENT -> next safe action: retry shipping with the same operation ID".
+- **Judged on**: each choice is justified by team, load and failure behavior; timeouts are treated as unknown; every state has a next safe action.
 
 ## Evidence
 Submit a short artifact (decomposition plus workflow state model), defend at least two tradeoffs, and explain one failure mode.

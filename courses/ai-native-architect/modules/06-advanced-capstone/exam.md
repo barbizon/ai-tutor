@@ -19,6 +19,7 @@ Scenario: design a multi-tenant SaaS product with user authentication, tenant is
 - Threat model, tenant isolation, secrets and access control plan.
 - Observability, incident response, rollout, rollback and disaster recovery plans.
 - At least three ADRs, a risk register and a phased delivery roadmap.
+- Scope: the packet items and questions draw only on w01-w24; w21-w24 terms are fair game. Define any other term before asking about it.
 
 ## Pass rule
 At least the current pass mark overall, with no critical security, correctness or data-loss misconception and no unresolved critical risk. If not passed, remediate and retest with a different scenario.
