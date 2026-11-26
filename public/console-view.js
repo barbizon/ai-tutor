@@ -36,7 +36,7 @@ function stageNote({ stage, enrollment }) {
   if (stage.name === 'exercise') return `${stage.kind === 'assessment' ? 'Assessment' : 'Practice'} · waiting for your answer`;
   if (stage.name === 'graded') {
     if (stage.kind === 'practice') return `Practice scored ${stage.score}/100`;
-    return `Score ${stage.score}/100 · need ${enrollment.passMark} · retest`;
+    return `${stage.score}/100 · need ${enrollment.passMark}`;
   }
   if (stage.name === 'passed') return 'Passed · ready to move on';
   return '';
@@ -133,7 +133,7 @@ async function showConsole(id) {
       segmentedBar(detail),
       el('span', { class: 'top-stat' }, `${pct}% · ${stepText(detail)}`),
       el('div', { class: 'top-sub' },
-        el('span', { class: 'here' }, el('span', { class: 'pin' }, '📍 You are here'), el('strong', {}, hereText(detail))),
+        el('span', { class: 'here' }, el('span', { class: 'pin', title: 'You are here' }, '📍'), el('strong', { title: hereText(detail) }, hereText(detail))),
         stageStepper(detail),
         topTools()));
     top.style.setProperty('--course', course.color);
@@ -155,8 +155,11 @@ async function showConsole(id) {
   function openScores(anchor) {
     const list = el('ul', { class: 'scores' });
     for (const s of detail.scores.slice(-5)) {
+      const title = detail.course.items.find((i) => i.id === s.gateId)?.title ?? s.gateId;
       list.append(el('li', {}, el('span', { class: s.passed ? 'ok' : 'bad' }, s.passed ? '✓' : '✗'),
-        el('span', { class: 'score-name' }, `${s.assessmentId} · ${s.kind}`), el('strong', {}, `${s.total}/100`)));
+        el('span', { class: 'score-name' }, `${title.replace(': ', ' · ')} — attempt ${s.attempt}`,
+          s.kind === 'practice' && el('span', { class: 'kind-tag' }, 'practice')),
+        el('strong', {}, `${s.total}/100`)));
     }
     if (!detail.scores.length) list.append(el('li', { class: 'muted' }, 'No scores yet'));
     const pop = el('div', { class: 'pop', id: 'scores-pop' }, el('h3', {}, 'Last scores'), list);

@@ -78,6 +78,11 @@ function listJson() {
   });
 }
 
+// assessment ids are built as `<gateId>-a<N>` (see publishRubric)
+function attemptNumber(assessmentId: string): number {
+  return Number(assessmentId.slice(assessmentId.lastIndexOf('-a') + 2));
+}
+
 function detailJson(id: string) {
   const course = courseOr404(id);
   const p = getProgress(id);
@@ -90,7 +95,7 @@ function detailJson(id: string) {
     enrollment: p,
     gates: p ? gateStatus(course, p, attempts) : {},
     scores: p ? effectiveScores(attempts).map((s) => ({
-      assessmentId: s.assessmentId, gateId: s.gateId, kind: s.kind, total: s.result.total,
+      assessmentId: s.assessmentId, gateId: s.gateId, attempt: attemptNumber(s.assessmentId), kind: s.kind, total: s.result.total,
       critical: s.result.critical, passed: isPass(s.result, p.passMark),
     })) : [],
     stage: p ? stageOf(course, p, attempts) : null,

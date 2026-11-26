@@ -144,6 +144,7 @@ test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', asyn
   assert.equal(c.grades[0].status, 'retest');
   assert.equal(c.grades[0].latest.total, 72);
   assert.equal(c.grades[0].latest.passed, false);
+  assert.deepEqual((await json(`/api/courses/${id}`)).scores.map((x: any) => [x.gateId, x.attempt]), [['l1', 1]]);
 
   appendAttempt(id, { type: 'rubric', assessmentId: 'l1-a2', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
   appendAttempt(id, { type: 'grade', assessmentId: 'l1-a2', feedback: '', at: at(), result: { total: 90, critical: false,
