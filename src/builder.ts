@@ -6,9 +6,9 @@ import type { Course } from './courses.ts';
 import type { Message } from './enrollment.ts';
 import { BUILDER_TOOL_NAMES } from './builder-tools.ts';
 import {
-  appendBuildMessage, buildDir, createBuild, draftRoot, getBuild, saveBuild,
+  appendBuildMessage, buildDir, createBuild, draftRoot, getBuild, readDraftTexts, saveBuild, saveLastFix,
 } from './builds.ts';
-import type { Build, Unit } from './builds.ts';
+import type { Build, BuildComment, Unit } from './builds.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
 import { abortRun, runGuarded } from './session.ts';
@@ -115,7 +115,7 @@ export function buildSystemPrompt(b: Build, mode: Mode, unitId?: string): string
   if (mode === 'interview') return [...head, INTERVIEW].join('\n\n');
   if (mode === 'fix') {
     return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`,
-      '## Your task now: fix\nThe message lists the validator errors. Read the files they name, fix them, then call `validate`.'].join('\n\n');
+      '## Your task now: fix\nThe message lists the validator errors and the owner\'s comments per file. Change only what the errors and the comments ask. Keep every step, lesson and module id. Then call \`validate\`.'].join('\n\n');
   }
   return [...head, unitPrompt(b, unitId!)].join('\n\n');
 }
@@ -189,6 +189,18 @@ function setUnit(bid: string, unitId: string, patch: Partial<Unit>): void {
 
 const fixMessage = (errors: string[]) => `Fix these errors:\n${errors.map((e) => `- ${e}`).join('\n')}`;
 
+function fixWithCommentsMessage(errors: string[], comments: BuildComment[]): string {
+  const parts: string[] = [];
+  if (errors.length) parts.push(fixMessage(errors));
+  if (comments.length) {
+    const byFile = new Map<string, string[]>();
+    for (const c of comments) byFile.set(c.path, [...(byFile.get(c.path) ?? []), c.text]);
+    parts.push(`The owner's comments, per file:\n${[...byFile].map(([p, texts]) => `### ${p}\n${texts.map((t) => `- ${t.replace(/\n/g, '\n  ')}`).join('\n')}`).join('\n\n')}`);
+  }
+  parts.push(`Rules: change only what the errors and the comments ask. Keep every step, lesson and module id. Then call \`validate\`.`);
+  return parts.join('\n\n');
+}
+
 async function runUnit(bid: string, unitId: string): Promise<void> {
   setUnit(bid, unitId, { status: 'running', errors: undefined });
   let message = `Write unit ${unitId} now.`;
@@ -244,10 +256,15 @@ export function fixAll(bid: string, onEvent: (e: EngineEvent) => void): Promise<
   return runGuarded(bid, async (signal) => {
     const b = getBuild(bid)!;
     const errors = validateCourse(b.courseId, draftRoot(bid)).errors;
-    if (!errors.length) return;
-    await callEngine(b, 'fix', undefined, fixMessage(errors), null, signal, onEvent);
+    const sent = b.comments ?? [];
+    if (!errors.length && !sent.length) return;
+    const before = readDraftTexts(bid);
+    await callEngine(b, 'fix', undefined, fixWithCommentsMessage(errors, sent), null, signal, onEvent);
     if (signal.aborted) return;
+    saveLastFix(bid, before);
     const cur = getBuild(bid)!;
+    cur.resolvedComments = [...(cur.resolvedComments ?? []), ...(cur.comments ?? []).slice(0, sent.length)];
+    cur.comments = (cur.comments ?? []).slice(sent.length);
     for (const u of cur.units) {
       const left = unitErrors(cur, u.id);
       u.status = left.length ? 'failed' : 'done';

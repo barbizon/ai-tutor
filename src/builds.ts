@@ -11,10 +11,12 @@ export type Outline = { id: string; title: string; description: string; audience
   modules: { id: string; title: string; goal: string;
              lessons: { id: string; title: string; goal: string; gate: boolean }[];
              exam?: { id: string; title: string; rubricSplit: Record<string, number> } }[] };
+export type BuildComment = { path: string; text: string; at: string };
 export type BuildKind = 'new' | 'fill-steps' | 'revise';
 export type Build = { id: string; kind: BuildKind; title: string; description: string; category: string; model: string;
   courseId: string; itemId?: string;        // itemId: the lesson a `revise` build rewrites
   phase: BuildPhase; outline: Outline | null; units: Unit[]; session: string | null;
+  comments?: BuildComment[]; resolvedComments?: BuildComment[];     // the owner's notes per draft file; resolved once a fix call took them
   createdAt: string; updatedAt: string; usage: { input: number; cached: number; output: number } };
 
 export function buildsDir(): string {
@@ -63,6 +65,25 @@ export function listBuilds(): Build[] {
     .map((d) => getBuild(d.name))
     .filter((b): b is Build => b !== null)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+}
+
+// what the last Fix with AI call changed: the draft files that differ from before it
+export type FixChange = { path: string; before: string | null; after: string };
+const lastFixFile = (bid: string) => path.join(buildDir(bid), 'last-fix.json');
+
+export function readDraftTexts(bid: string): Map<string, string> {
+  const b = getBuild(bid);
+  return new Map(draftFiles(bid).map((f) => [f, fs.readFileSync(path.join(draftRoot(bid), b!.courseId, f), 'utf8')]));
+}
+
+export function saveLastFix(bid: string, before: Map<string, string>): void {
+  const changes: FixChange[] = [...readDraftTexts(bid)].flatMap(([f, after]) =>
+    before.get(f) === after ? [] : [{ path: f, before: before.get(f) ?? null, after }]);
+  fs.writeFileSync(lastFixFile(bid), JSON.stringify(changes));
+}
+
+export function readLastFix(bid: string): FixChange[] {
+  return fs.existsSync(lastFixFile(bid)) ? JSON.parse(fs.readFileSync(lastFixFile(bid), 'utf8')) : [];
 }
 
 export function appendBuildMessage(bid: string, m: Message): void {

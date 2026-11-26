@@ -98,6 +98,11 @@ async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId:
       const ids = b.outline ? ['course', ...b.outline.modules.flatMap((m) => m.lessons.map((l) => l.id))]
         : loadCourse(b.courseId, draftRoot(bid)).items.filter((i) => i.kind === 'lesson').map((i) => i.id);
       for (const id of ids) fakeWriteUnit(bid, id, 'fixing');
+      for (const c of b.comments ?? []) {               // leave a visible trace of every comment in its file
+        const note = c.text.replace(/\s+/g, ' ');
+        if (c.path.endsWith('.md')) writeFile(bid, { path: c.path, content: readFile(bid, { path: c.path }).text.trimEnd() + `\n<!-- fixed: ${note} -->\n` });
+        else if (c.path.endsWith('.yaml')) writeFile(bid, { path: c.path, content: readFile(bid, { path: c.path }).text.trimEnd() + `\n# fixed: ${note}\n` });
+      }
       say('(fake builder) fixed.');
     } else {
       const unit = o.systemPrompt.match(/^Unit: (\S+)/m)![1];

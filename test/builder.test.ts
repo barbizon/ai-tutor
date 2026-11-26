@@ -274,3 +274,44 @@ test('stop (the leave beacon) ends a running interview turn; generation is only 
   assert.equal((await detail(id)).build.phase, 'generating');
   await waitFor(id, ['review']);
 });
+
+test('comments: add, list, remove, validation', async () => {
+  const id = await outlined('Commenting');
+  await post(`/api/builds/${id}/approve`);
+  await waitFor(id, ['review']);
+  const c = (body: unknown) => post(`/api/builds/${id}/comments`, body);
+  assert.equal((await c({ path: 'nope.md', text: 'x' })).status, 400);
+  assert.equal((await c({ path: 'course.yaml', text: '   ' })).status, 400);
+  assert.equal((await c({ path: 'course.yaml', text: 'x'.repeat(2001) })).status, 400);
+  assert.equal((await c({ path: 'course.yaml', text: ' Shorter title\nplease ' })).status, 200);
+  const b = await (await c({ path: 'tutor.md', text: 'More friendly' })).json() as any;
+  assert.deepEqual(b.comments.map((x: any) => [x.path, x.text]), [['course.yaml', 'Shorter title\nplease'], ['tutor.md', 'More friendly']]);
+  assert.ok(b.comments[0].at);
+  assert.equal((await fetch(`${base}/api/builds/${id}/comments/5`, { method: 'DELETE' })).status, 404);
+  assert.equal((await fetch(`${base}/api/builds/${id}/comments/0`, { method: 'DELETE' })).status, 200);
+  assert.deepEqual((await detail(id)).build.comments.map((x: any) => x.path), ['tutor.md']);
+  // not in the review phase
+  const early = await newBuild('Too early');
+  assert.equal((await post(`/api/builds/${early.id}/comments`, { path: 'course.yaml', text: 'x' })).status, 409);
+  assert.equal((await fetch(`${base}/api/builds/${early.id}/comments/0`, { method: 'DELETE' })).status, 409);
+});
+
+test('Fix with AI with only comments runs, resolves them and returns the diff of the fix', async () => {
+  const id = await outlined('Comment Fix');
+  await post(`/api/builds/${id}/approve`);
+  const d = await waitFor(id, ['review']);
+  assert.deepEqual(d.lastFix, []);
+  const lesson = d.files.find((f: string) => f.endsWith('.md') && f !== 'tutor.md' && f !== 'README.md') ?? d.files.find((f: string) => f.endsWith('.md'));
+  assert.ok(lesson);
+  await post(`/api/builds/${id}/comments`, { path: lesson, text: 'Add a second example' });
+  await post(`/api/builds/${id}/comments`, { path: 'course.yaml', text: 'Shorter title' });
+  const ev = await events(await post(`/api/builds/${id}/fix`));
+  assert.equal(ev.at(-1).type, 'done');
+  const after = await detail(id);
+  assert.deepEqual(after.build.comments, []);
+  assert.deepEqual(after.build.resolvedComments.map((x: any) => x.text), ['Add a second example', 'Shorter title']);
+  const md = after.lastFix.find((x: any) => x.path === lesson);
+  assert.ok(md.after.includes('<!-- fixed: Add a second example -->'));
+  assert.ok(!md.before.includes('fixed:'));
+  assert.ok(after.lastFix.find((x: any) => x.path === 'course.yaml').after.includes('# fixed: Shorter title'));
+});

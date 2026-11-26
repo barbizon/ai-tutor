@@ -162,6 +162,7 @@ async function showBuild(courses, bid) {
   let streaming = false, poll = null, left = false;
   let viewPath = null;
   let fixText = '';
+  let showFix = false;          // review: the diff of the last Fix with AI call instead of the file viewer
 
   const top = el('header', { class: 'topbar bld-top' });
   const body = el('div', { class: 'bld-body' });
@@ -188,7 +189,9 @@ async function showBuild(courses, bid) {
     if (b.phase === 'generating') buttons.push(el('button', { onclick: () => act('stop') }, 'Stop'));
     if (b.phase === 'stopped') buttons.push(el('button', { class: 'primary', onclick: () => act('resume') }, 'Resume'));
     if (b.phase === 'review') {
-      buttons.push(el('button', { disabled: streaming || !v?.errors.length, title: v?.errors.length ? 'One AI call with every error' : 'Nothing to fix', onclick: fixWithAi }, 'Fix with AI'));
+      const ne = v?.errors.length ?? 0, nc = (b.comments ?? []).length;
+      const todo = [ne && `${ne} error${ne === 1 ? '' : 's'}`, nc && `${nc} comment${nc === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
+      buttons.push(el('button', { disabled: streaming || !todo, title: todo ? `Fix ${todo}` : 'No errors and no comments', onclick: fixWithAi }, 'Fix with AI'));
       buttons.push(el('button', { class: 'primary', disabled: streaming || !!v?.errors.length, title: v?.errors.length ? 'Publish needs 0 errors' : '', onclick: publish }, 'Publish'));
     }
     if (b.phase === 'published') buttons.push(el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Open All courses'));
@@ -347,6 +350,9 @@ async function showBuild(courses, bid) {
   }
 
   /* ---------- review ---------- */
+  const openComments = (path) => (b0().comments ?? []).map((c, index) => ({ ...c, index })).filter((c) => !path || c.path === path);
+  const openNote = () => { const n = openComments().length; return n ? `${n} open comment${n === 1 ? '' : 's'} will not be applied.` : ''; };
+
   function renderReview() {
     const v = data.validation ?? { errors: [], warnings: [] };
     const b = b0();
@@ -355,7 +361,8 @@ async function showBuild(courses, bid) {
       el('div', { class: 'val-head' },
         el('span', { class: 'chip ' + (v.errors.length ? 'bad' : 'good') }, v.errors.length ? `${v.errors.length} error${v.errors.length === 1 ? '' : 's'}` : 'No errors'),
         el('span', { class: 'chip' }, `${v.warnings.length} warning${v.warnings.length === 1 ? '' : 's'}`),
-        el('span', { class: 'muted' }, v.errors.length ? 'Publish is off until every error is fixed.' : 'The draft is ready to publish.')),
+        el('span', { class: 'muted' }, v.errors.length ? 'Publish is off until every error is fixed.' : 'The draft is ready to publish.'),
+        el('span', { class: 'muted', id: 'open-note' }, openNote())),
       v.errors.length ? el('ul', { class: 'val-list errors' }, ...v.errors.map((e) => el('li', {}, e))) : '',
       v.warnings.length ? el('ul', { class: 'val-list warnings' }, ...v.warnings.map((e) => el('li', {}, e))) : '',
       failed.length ? el('div', { class: 'muted' }, `Units that failed generation: ${failed.map((u) => lessonTitles()[u.id] ?? u.id).join(', ')}`) : '');
@@ -377,16 +384,62 @@ async function showBuild(courses, bid) {
         if (!seen.has(dir)) { seen.add(dir); tree.append(el('div', { class: 'ft-dir', style: `padding-left:${12 + i * 14}px` }, parts[i] + '/')); }
       }
       const btn = el('button', { class: 'ft-file' + (f === viewPath ? ' active' : ''), style: `padding-left:${12 + (parts.length - 1) * 14}px`, title: f,
-        onclick: () => openFile(f) }, parts.at(-1));
+        onclick: () => { if (showFix) { showFix = false; viewPath = f; renderReview(); } else openFile(f); } }, parts.at(-1));
       btn.dataset.path = f;
+      btn.append(el('span', { class: 'ft-badge', hidden: !openComments(f).length }, String(openComments(f).length)));
       tree.append(btn);
     }
     const viewer = el('article', { class: 'file-view' }, el('div', { class: 'muted file-empty' }, 'Pick a file to read it.'));
     viewer.id = 'file-view';
-    body.replaceChildren(el('div', { class: 'bld-review' }, summary, fixBox,
-      el('div', { class: 'bld-files' }, tree, viewer)));
+    const comments = el('section', { class: 'file-comments' });
+    comments.id = 'file-comments';
+    const changes = data.lastFix ?? [];
+    const toggle = changes.length ? el('div', { class: 'fix-diff-bar' },
+      el('button', { onclick: () => { showFix = !showFix; renderReview(); } }, showFix ? 'Hide changes from the last fix' : 'Show changes from the last fix'),
+      el('span', { class: 'muted' }, `The last fix changed ${changes.length} file${changes.length === 1 ? '' : 's'}.`)) : '';
+    const main = showFix && changes.length ? el('div', { class: 'diff-list' }, ...changes.map(diffFile)) : el('div', { class: 'file-col' }, viewer, comments);
+    body.replaceChildren(el('div', { class: 'bld-review' }, summary, fixBox, toggle,
+      el('div', { class: 'bld-files' }, tree, main)));
+    if (showFix && changes.length) return;
     if (viewPath && data.files.includes(viewPath)) openFile(viewPath);
     else if (data.files.length) openFile(data.files.includes('course.yaml') ? 'course.yaml' : data.files[0]);
+  }
+
+  // the "Comments for the AI" box of the open file, and everything that shows a comment count
+  function refreshComments() {
+    renderTop();
+    for (const btn of document.querySelectorAll('.ft-file')) {
+      const n = openComments(btn.dataset.path).length;
+      const badge = btn.querySelector('.ft-badge');
+      badge.textContent = String(n); badge.hidden = !n;
+    }
+    const note = document.getElementById('open-note');
+    if (note) note.textContent = openNote();
+    const box = document.getElementById('file-comments');
+    if (!box || !viewPath) return;
+    const path = viewPath;
+    const input = el('textarea', { rows: 3, placeholder: 'What should the AI change in this file? Enter = new line, Ctrl/Cmd+Enter adds.', maxLength: 2000 });
+    const add = async () => {
+      const text = input.value.trim();
+      if (!text) return;
+      try { data.build = await api(`/builds/${bid}/comments`, 'POST', { path, text }); refreshComments(); }
+      catch (x) { alert2(x.message); }
+    };
+    input.onkeydown = (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); add(); } };
+    const mine = openComments(path);
+    const done = (b0().resolvedComments ?? []).filter((c) => c.path === path);
+    box.replaceChildren(
+      el('h4', {}, 'Comments for the AI'),
+      input,
+      el('div', { class: 'cm-actions' }, el('button', { class: 'primary', onclick: add }, 'Add comment'),
+        el('span', { class: 'muted' }, 'Fix with AI applies them to this file.')),
+      mine.length ? el('ul', { class: 'cm-list' }, ...mine.map((c) => el('li', {},
+        el('span', { class: 'cm-text' }, c.text),
+        el('button', { class: 'cm-x', title: 'Remove comment', ariaLabel: 'Remove comment', onclick: async () => {
+          try { data.build = await api(`/builds/${bid}/comments/${c.index}`, 'DELETE'); refreshComments(); } catch (x) { alert2(x.message); }
+        } }, '×')))) : '',
+      done.length ? el('details', { class: 'cm-done' }, el('summary', {}, `Done (${done.length})`),
+        el('ul', { class: 'cm-list' }, ...done.map((c) => el('li', { class: 'done' }, el('span', { class: 'cm-text' }, c.text))))) : '');
   }
 
   async function openFile(path) {
@@ -401,6 +454,7 @@ async function showBuild(courses, bid) {
       const content = path.endsWith('.md') ? el('div', { class: 'tutor file-md', innerHTML: marked.parse(r.text) }) : el('pre', { class: 'file-pre' }, r.text);
       view.replaceChildren(head, content);
       view.scrollTop = 0;
+      refreshComments();
     } catch (x) { view.replaceChildren(el('div', { class: 'error' }, x.message)); }
   }
 
@@ -408,7 +462,7 @@ async function showBuild(courses, bid) {
     if (streaming) return;
     streaming = true; fixText = ''; renderTop();
     const log = document.getElementById('fix-log');
-    if (log) { log.hidden = false; log.textContent = 'Asking the AI to fix every error…'; }
+    if (log) { log.hidden = false; log.textContent = 'Asking the AI to fix the errors and comments…'; }
     try {
       const res = await fetch(`/api/builds/${bid}/fix`, { method: 'POST' });
       if (!res.ok) { fixText = (await res.json()).error; return; }
@@ -422,7 +476,7 @@ async function showBuild(courses, bid) {
     } catch (x) { fixText = x.message; }
     finally {
       streaming = false;
-      if (!left) { data = await api(`/builds/${bid}`); renderAll(); }
+      if (!left) { data = await api(`/builds/${bid}`); showFix = data.lastFix.length > 0; renderAll(); }
     }
   }
 

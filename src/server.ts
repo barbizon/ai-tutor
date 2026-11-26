@@ -11,7 +11,7 @@ import {
 import type { AttemptRecord, Engine, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { abortRun, isBusy, runTurn, stopTurn } from './session.ts';
-import { draftFiles, draftRoot, getBuild, listBuilds, readBuildMessages, recoverBuilds, saveBuild, unitsFor, createBuild, buildDir } from './builds.ts';
+import { draftFiles, draftRoot, getBuild, listBuilds, readBuildMessages, readLastFix, recoverBuilds, saveBuild, unitsFor, createBuild, buildDir } from './builds.ts';
 import type { Build } from './builds.ts';
 import { fixAll, interviewTurn, publishBuild, startFillSteps, startRevise, startGeneration, stopBuild } from './builder.ts';
 import { readFile } from './builder-tools.ts';
@@ -220,6 +220,7 @@ function buildDetailJson(b: Build) {
   const files = draftFiles(b.id);
   const checked = files.includes('course.yaml') && (b.phase === 'review' || b.phase === 'stopped');
   return { build: b, messages: readBuildMessages(b.id), files, validation: checked ? validateCourse(b.courseId, draftRoot(b.id)) : null,
+    lastFix: readLastFix(b.id),
     changes: b.kind === 'revise' && (b.phase === 'review' || b.phase === 'stopped') ? changedFiles(b) : [] };
 }
 
@@ -254,6 +255,14 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (!r.ok) throw new HttpError(400, r.text);
     return send(res, 200, { path: url.searchParams.get('path'), text: r.text });
   }
+  if (req.method === 'DELETE' && action === 'comments' && parts.length === 5) {
+    if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
+    const i = Number(parts[4]);
+    if (!Number.isInteger(i) || i < 0 || i >= (b.comments ?? []).length) throw new HttpError(404, 'comment not found');
+    b.comments!.splice(i, 1);
+    saveBuild(b);
+    return send(res, 200, b);
+  }
   if (req.method === 'DELETE' && parts.length === 3) {
     await stopBuild(bid);
     fs.rmSync(buildDir(bid), { recursive: true, force: true });
@@ -271,6 +280,15 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (b.phase !== 'interview' && b.phase !== 'outline') return send(res, 409, { error: 'phase' });
     if (isBusy(bid)) return send(res, 409, { error: 'busy' });
     return stream(res, bid, (write) => interviewTurn(bid, message, write), () => abortRun(bid));
+  }
+  if (action === 'comments') {
+    const { path: file, text } = await readJson(req);
+    if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
+    if (typeof file !== 'string' || !draftFiles(bid).includes(file)) throw new HttpError(400, 'path must be a draft file');
+    if (typeof text !== 'string' || !text.trim() || text.trim().length > 2000) throw new HttpError(400, 'text is required, at most 2000 characters');
+    b.comments = [...(b.comments ?? []), { path: file, text: text.trim(), at: new Date().toISOString() }];
+    saveBuild(b);
+    return send(res, 200, b);
   }
   if (action === 'fix') {
     if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
