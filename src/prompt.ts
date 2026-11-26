@@ -4,18 +4,49 @@ import { ROOT } from './paths.ts';
 import { readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
-import { readAttempts, readCheckpoint, readMessages, readNotes } from './enrollment.ts';
-import type { Progress } from './enrollment.ts';
+import { lastNotes, readAttempts, readCheckpoint, readMessages } from './enrollment.ts';
+import type { AttemptRecord, Progress } from './enrollment.ts';
 
-function outline(course: Course): string {
+const MAX_NOTES = 15;
+
+// full item list only for the module the learner is in; the others get one line
+function outline(course: Course, p: Progress): string {
+  const pos = course.items.findIndex((i) => i.id === p.position);
+  const done = pos < 0 ? course.items.length : pos;      // items before the position are passed
+  const currentModule = course.items[pos]?.moduleId;
   const lines = [`# Course outline: ${course.title} (style: ${course.style})`];
   for (const m of course.modules) {
-    lines.push(`Module ${m.id}: ${m.title}`);
-    for (const i of course.items.filter((x) => x.moduleId === m.id)) {
-      lines.push(`- ${i.id} (${i.kind}${i.gated ? ', gated' : ''}): ${i.title}`);
+    const items = course.items.filter((x) => x.moduleId === m.id);
+    if (m.id !== currentModule) {
+      const passed = items.filter((i) => course.items.indexOf(i) < done).length;
+      lines.push(`Module ${m.id}: ${m.title} (${items.length} items, ${passed} passed)`);
+      continue;
     }
+    lines.push(`Module ${m.id}: ${m.title}`);
+    for (const i of items) lines.push(`- ${i.id} (${i.kind}${i.gated ? ', gated' : ''}): ${i.title}`);
   }
   return lines.join('\n');
+}
+
+// What the tutor needs to carry on an exercise in progress after a fresh start: the ungraded rubric, the last grade.
+function exerciseState(p: Progress, attempts: AttemptRecord[]): string[] {
+  const rubrics = attempts.filter((a): a is Extract<AttemptRecord, { type: 'rubric' }> => a.type === 'rubric' && a.gateId === p.position);
+  const scored = effectiveScores(attempts).filter((s) => s.gateId === p.position);
+  const out: string[] = [];
+  const pending = rubrics.at(-1);
+  if (pending && !scored.some((s) => s.assessmentId === pending.assessmentId)) {
+    out.push(`Pending exercise ${pending.assessmentId} (${pending.kind}), ungraded. Scenario: ${pending.scenario}`,
+      `Published rubric: ${pending.items.map((i) => `${i.name} ${i.max}`).join('; ')}`);
+  }
+  const last = scored.at(-1);
+  if (last) {
+    out.push(`Last grade ${last.assessmentId} (${last.kind}): ${last.result.total}/100${last.result.critical ? ', critical misconception' : ''}`);
+    for (const i of last.result.items) {
+      const why = i.deductions.map((d) => `-${d.points} ${d.reason}`).join('; ');
+      out.push(`- ${i.name} ${i.earned}/${i.max}${why ? ': ' + why : ''}`);
+    }
+  }
+  return out;
 }
 
 export function buildSystemPrompt(course: Course, p: Progress): string {
@@ -24,13 +55,14 @@ export function buildSystemPrompt(course: Course, p: Progress): string {
   const scores = effectiveScores(attempts).slice(-3)
     .map((s) => `- ${s.assessmentId} (${s.kind}): ${s.result.total}/100${s.result.critical ? ' critical misconception' : ''}`);
   const current = course.items.find((i) => i.id === p.position);
-  const notes = readNotes(p.id).trim();
+  const notes = lastNotes(p.id, MAX_NOTES);
+  const exercise = exerciseState(p, attempts);
   const checkpoint = readCheckpoint(p.id).trim();
 
   const parts = [
     fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8').trim(),
     readCourseFile(course, 'tutor.md').trim(),
-    outline(course),
+    outline(course, p),
     [
       '# Current state',
       `Today: ${new Date().toISOString().slice(0, 10)}`,
@@ -38,7 +70,8 @@ export function buildSystemPrompt(course: Course, p: Progress): string {
       `Pass mark: ${p.passMark} (current; no critical misconception allowed)`,
       `Gates: ${Object.entries(gates).map(([k, v]) => `${k} ${v}`).join(', ')}`,
       `Last scores:\n${scores.join('\n') || '- none yet'}`,
-      `Learner notes:\n${notes || '- none yet'}`,
+      ...(exercise.length ? [`Current item, exercise state:\n${exercise.join('\n')}`] : []),
+      `Learner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
       `Last checkpoint:\n${checkpoint || 'none'}`,
     ].join('\n'),
   ];

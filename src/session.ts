@@ -6,7 +6,8 @@ import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
 import { buildSystemPrompt, buildTurnMessage } from './prompt.ts';
 
-export const FRESH_AFTER_TURNS = 30;
+// a resumed session carries its whole history; past this many input tokens a fresh one built from the digest is cheaper
+export const FRESH_AFTER_CONTEXT_TOKENS = 25000;
 export const FRESH_AFTER_IDLE_MS = 3 * 60 * 60 * 1000;
 
 const busy = new Set<string>();
@@ -45,7 +46,8 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
 
     const idle = Date.now() - Date.parse(start.lastActivityAt) > FRESH_AFTER_IDLE_MS;
     const s = start.session;
-    const fresh = !s || s.engine !== start.engine || s.turns >= FRESH_AFTER_TURNS || idle;
+    const fresh = !s || s.engine !== start.engine || s.context > FRESH_AFTER_CONTEXT_TOKENS
+      || s.position !== start.position || idle;   // the session's system prompt holds the lesson it started at
     const forPrompt = fresh ? { ...start, session: null } : start;
 
     const systemPrompt = buildSystemPrompt(course, start);
@@ -55,7 +57,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
     const events: EngineEvent[] = [];
     let text = '';
     let error: string | null = null;
-    let usage = { input: 0, output: 0 };
+    let usage = { input: 0, cached: 0, output: 0 };
     const result = await getRunner(start.engine)({
       enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt, message, model: start.model,
       sessionId: fresh ? null : s!.id, signal,
@@ -63,7 +65,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
         events.push(e);
         if (e.type === 'text') text += e.delta;
         if (e.type === 'error') error = e.message;
-        if (e.type === 'usage') usage = { input: e.input, output: e.output };
+        if (e.type === 'usage') usage = { input: e.input, cached: e.cached, output: e.output };
         onEvent(e);
       },
     });
@@ -85,8 +87,13 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
     const p = getProgress(eid)!;
     p.lastActivityAt = now;
     if (result.ok && result.sessionId) {
-      p.session = { engine: start.engine, id: result.sessionId, turns: fresh ? 1 : s!.turns + 1, passMarkSeen: start.passMark };
-      p.tokens = { input: p.tokens.input + usage.input, output: p.tokens.output + usage.output };
+      p.session = {
+        engine: start.engine, id: result.sessionId, turns: fresh ? 1 : s!.turns + 1, passMarkSeen: start.passMark,
+        position: fresh ? start.position : s!.position, context: usage.input + usage.cached,
+      };
+      p.tokens = {
+        input: p.tokens.input + usage.input, cached: (p.tokens.cached ?? 0) + usage.cached, output: p.tokens.output + usage.output,
+      };
     }
     saveProgress(p);
   } finally {

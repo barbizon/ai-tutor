@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import { createEnrollment, getProgress, readMessages, saveProgress } from '../src/enrollment.ts';
-import { isBusy, runTurn, stopTurn } from '../src/session.ts';
+import { FRESH_AFTER_CONTEXT_TOKENS, isBusy, runTurn, stopTurn } from '../src/session.ts';
 import type { EngineEvent } from '../src/engines/types.ts';
 
 // tests use fixture courses, never the real ones
@@ -25,7 +25,9 @@ test('first turn creates a session and stores the tutor message', async () => {
   const p = getProgress(ID)!;
   assert.equal(p.session!.id, 'fake-1');
   assert.equal(p.session!.turns, 1);
-  assert.deepEqual(p.tokens, { input: 10, output: 5 });
+  assert.deepEqual(p.tokens, { input: 10, cached: 0, output: 5 });
+  assert.equal(p.session!.position, 'l1');
+  assert.equal(p.session!.context, 10);
   const msgs = readMessages(ID);
   assert.equal(msgs.length, 1);
   assert.equal(msgs[0].role, 'tutor');
@@ -96,5 +98,38 @@ test('the next turn after a stop is fresh, without a resume id', async () => {
   await runTurn(ID, null, noop);
   await stopTurn(ID);
   await runTurn(ID, 'again', noop);
+  assert.equal(getProgress(ID)!.session!.turns, 1);
+});
+
+test('old progress without cached tokens keeps counting', async () => {
+  const p = createEnrollment(loadCourse('boiled-eggs'), 80, 'claude', 'sonnet');
+  saveProgress({ ...p, tokens: { input: 7, output: 3 } });
+  await runTurn(p.id, null, noop);
+  assert.deepEqual(getProgress(p.id)!.tokens, { input: 17, cached: 0, output: 8 });
+});
+
+test('a new position starts a fresh session', async () => {
+  await runTurn(ID, null, noop);
+  await runTurn(ID, 'again', noop);
+  assert.equal(getProgress(ID)!.session!.turns, 2);
+  const p = getProgress(ID)!;
+  saveProgress({ ...p, position: 'l2' });
+  await runTurn(ID, 'next', noop);
+  const after = getProgress(ID)!.session!;
+  assert.equal(after.turns, 1);
+  assert.equal(after.position, 'l2');
+  await runTurn(ID, 'more', noop);
+  assert.equal(getProgress(ID)!.session!.turns, 2);
+});
+
+test('a session whose context passed the cap starts fresh', async () => {
+  await runTurn(ID, null, noop);
+  const p = getProgress(ID)!;
+  saveProgress({ ...p, session: { ...p.session!, context: FRESH_AFTER_CONTEXT_TOKENS } });
+  await runTurn(ID, 'at the cap', noop);
+  assert.equal(getProgress(ID)!.session!.turns, 2);          // not over the cap: resumed
+  const q = getProgress(ID)!;
+  saveProgress({ ...q, session: { ...q.session!, context: FRESH_AFTER_CONTEXT_TOKENS + 1 } });
+  await runTurn(ID, 'over the cap', noop);
   assert.equal(getProgress(ID)!.session!.turns, 1);
 });

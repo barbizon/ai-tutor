@@ -1,0 +1,15 @@
+id: two-modules
+title: Two Modules
+modules:
+  - id: m1
+    title: First
+    file: module.md
+    lessons:
+      - { id: x1, title: Lesson X1, file: x1.md, gate: true }
+      - { id: x2, title: Lesson X2, file: x1.md }
+  - id: m2
+    title: Second
+    file: module.md
+    lessons:
+      - { id: y1, title: Lesson Y1, file: y1.md }
+      - { id: y2, title: Lesson Y2, file: y1.md, gate: true }

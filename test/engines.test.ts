@@ -38,7 +38,7 @@ test('parseClaudeLine maps stream events', () => {
   const init = JSON.stringify({ type: 'system', subtype: 'init', session_id: 'abc' });
   assert.deepEqual(parseClaudeLine(text), [{ type: 'text', delta: 'Hi' }]);
   assert.deepEqual(parseClaudeLine(tool), [{ type: 'tool', name: 'record_grade' }]);
-  assert.deepEqual(parseClaudeLine(result), [{ type: 'usage', input: 1103, output: 7 }]);
+  assert.deepEqual(parseClaudeLine(result), [{ type: 'usage', input: 103, cached: 1000, output: 7 }]);
   assert.deepEqual(parseClaudeLine(init), [{ type: 'session', id: 'abc' }]);
   assert.deepEqual(parseClaudeLine('not json'), []);
 });
@@ -72,11 +72,16 @@ test('codex args: system prompt goes in front of a fresh message, resume passes 
   assert.deepEqual(resumed.slice(-2), ['T1', 'hello']);
 });
 
+test('parseCodexLine splits cached input from new input', () => {
+  const line = '{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":1000,"output_tokens":4}}';
+  assert.deepEqual(parseCodexLine(line), [{ type: 'usage', input: 200, cached: 1000, output: 4 }]);
+});
+
 test('parseCodexLine maps events', () => {
   assert.deepEqual(parseCodexLine('{"type":"thread.started","thread_id":"t1"}'), [{ type: 'session', id: 't1' }]);
   assert.deepEqual(parseCodexLine('{"type":"item.completed","item":{"type":"agent_message","text":"Hello"}}'), [{ type: 'text', delta: 'Hello' }]);
   assert.deepEqual(parseCodexLine('{"type":"item.completed","item":{"type":"mcp_tool_call","server":"tutor","tool":"advance"}}'), [{ type: 'tool', name: 'advance' }]);
-  assert.deepEqual(parseCodexLine('{"type":"turn.completed","usage":{"input_tokens":9,"output_tokens":2}}'), [{ type: 'usage', input: 9, output: 2 }]);
+  assert.deepEqual(parseCodexLine('{"type":"turn.completed","usage":{"input_tokens":9,"output_tokens":2}}'), [{ type: 'usage', input: 9, cached: 0, output: 2 }]);
   assert.deepEqual(parseCodexLine('{"type":"turn.failed","error":{"message":"model rejected"}}'), [{ type: 'error', message: 'model rejected' }]);
 });
 

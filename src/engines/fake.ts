@@ -16,6 +16,6 @@ export const runFake: EngineRunner = async (o) => {
     }
     o.onEvent({ type: 'text', delta: reply.slice(i * third, (i + 1) * third) });
   }
-  o.onEvent({ type: 'usage', input: 10, output: 5 });
+  o.onEvent({ type: 'usage', input: 10, cached: 0, output: 5 });
   return { ok: true, sessionId: 'fake-1' };
 };

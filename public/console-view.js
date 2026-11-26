@@ -86,7 +86,7 @@ async function showConsole(id) {
   activeConsole = id;
   let streaming = false;
   let lastTurn = 0;
-  let sessionTotal = 0;
+  let sessionNew = 0, sessionCached = 0;
 
   const scroll = el('div', { class: 'scroll' });
   const input = el('textarea', { placeholder: 'Type your answer. Enter sends, Shift+Enter adds a line.' });
@@ -143,8 +143,8 @@ async function showConsole(id) {
     const { course, enrollment: en, scores } = detail;
     const settings = el('button', { class: 'tool-chip', title: 'Pass mark, engine and model',
       onclick: () => showSetup({ ...course, enrollment: en }, refresh) }, `Pass ${en.passMark} ✎`);
-    const tokens = el('span', { class: 'tool-chip static', title: 'Tokens used in this session' },
-      `${compact(sessionTotal)} tokens · last ${compact(lastTurn)}`);
+    const tokens = el('span', { class: 'tool-chip static', title: 'New = uncached input, cached = input read from the prompt cache; last = new input + output of the last turn' },
+      `${compact(sessionNew)} new · ${compact(sessionCached)} cached · last +${compact(lastTurn)}`);
     const sc = el('button', { class: 'tool-chip', title: 'Last scores', 'aria-haspopup': 'true',
       onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openScores(sc); } },
       `Scores ${scores.length}`);
@@ -203,7 +203,7 @@ async function showConsole(id) {
             tutorBox = null; raw = '';       // text after a tool call starts a new block
             addLine('tool', `· ${TOOL_LABELS[e.name] || e.name}`);
           } else if (e.type === 'usage') {
-            lastTurn = e.input + e.output; sessionTotal += lastTurn;
+            lastTurn = e.input + e.output; sessionNew += e.input; sessionCached += e.cached;
           } else if (e.type === 'error') {
             addLine('system', e.message);
           }

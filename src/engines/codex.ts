@@ -25,7 +25,10 @@ export function parseCodexLine(line: string): EngineEvent[] {
   if (j.type === 'thread.started') return [{ type: 'session', id: j.thread_id }];
   if (j.type === 'item.completed' && j.item?.type === 'agent_message') return [{ type: 'text', delta: j.item.text }];
   if (j.type === 'item.completed' && j.item?.type === 'mcp_tool_call') return [{ type: 'tool', name: String(j.item.tool) }];
-  if (j.type === 'turn.completed') return [{ type: 'usage', input: j.usage?.input_tokens ?? 0, output: j.usage?.output_tokens ?? 0 }];
+  if (j.type === 'turn.completed') {
+    const cached = j.usage?.cached_input_tokens ?? 0;
+    return [{ type: 'usage', input: (j.usage?.input_tokens ?? 0) - cached, cached, output: j.usage?.output_tokens ?? 0 }];
+  }
   if (j.type === 'turn.failed') return [{ type: 'error', message: String(j.error?.message ?? 'codex turn failed') }];
   if (j.type === 'error') return [{ type: 'error', message: String(j.message ?? 'codex error') }];
   return [];

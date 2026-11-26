@@ -44,7 +44,8 @@ export function parseClaudeLine(line: string): EngineEvent[] {
     const u = j.usage ?? {};
     const out: EngineEvent[] = [{
       type: 'usage',
-      input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0),
+      input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+      cached: u.cache_read_input_tokens ?? 0,
       output: u.output_tokens ?? 0,
     }];
     if (j.is_error) out.push({ type: 'error', message: String(j.result ?? 'claude reported an error') });

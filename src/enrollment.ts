@@ -10,8 +10,10 @@ export type Progress = { id: string;               // enrollment id = directory 
   position: string;                 // item id, or 'completed'
   startedAt: string; lastActivityAt: string;
   binnedAt?: string;                // set while the course sits in the recycle bin
-  session: { engine: Engine; id: string; turns: number; passMarkSeen: number } | null;
-  tokens: { input: number; output: number } };
+  // position and context describe the CLI session: where it started (its system prompt holds that lesson) and how many
+  // input tokens (new + cached) its last turn used
+  session: { engine: Engine; id: string; turns: number; passMarkSeen: number; position: string; context: number } | null;
+  tokens: { input: number; cached?: number; output: number } };   // input = new (uncached); cached missing in old data
 
 export type AttemptRecord =
   | { type: 'rubric'; assessmentId: string; gateId: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[]; at: string }
@@ -97,6 +99,11 @@ export function readMessages(eid: string): Message[] {
 export function readNotes(eid: string): string {
   const p = path.join(enrollmentDir(eid), 'learner-notes.md');
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
+}
+
+// each note is one "- ..." entry, possibly spanning several lines
+export function lastNotes(eid: string, n: number): string {
+  return readNotes(eid).trim().split(/\n(?=- )/).filter(Boolean).slice(-n).join('\n');
 }
 
 export function appendNote(eid: string, text: string): void {
