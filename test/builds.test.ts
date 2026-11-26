@@ -15,7 +15,7 @@ beforeEach(() => {
   process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
 });
 
-const make = (title = 'Course A') => createBuild({ kind: 'new', title, description: 'about it', model: 'sonnet' });
+const make = (title = 'Course A') => createBuild({ kind: 'new', title, description: 'about it', category: 'Cat', model: 'sonnet' });
 
 test('createBuild stores an interview-phase build that getBuild and listBuilds return', () => {
   const b = make('AI Native!');
@@ -60,7 +60,7 @@ test('draftFiles lists the draft course files relative and sorted', () => {
 
 test('unitsFor is the course unit then every lesson in order', () => {
   const lesson = (id: string) => ({ id, title: id, goal: 'g', gate: true });
-  const units = unitsFor({ id: 'c', title: 't', description: '', audience: '', style: 'practical', defaultPassMark: 80, icon: '', color: '',
+  const units = unitsFor({ id: 'c', title: 't', description: '', audience: '', category: '', style: 'practical', defaultPassMark: 80, icon: '', color: '',
     modules: [{ id: 'm1', title: 'M', goal: 'g', lessons: [lesson('a'), lesson('b')] }, { id: 'm2', title: 'M', goal: 'g', lessons: [lesson('c')] }] });
   assert.deepEqual(units, [{ id: 'course', status: 'todo' }, { id: 'a', status: 'todo' }, { id: 'b', status: 'todo' }, { id: 'c', status: 'todo' }]);
 });

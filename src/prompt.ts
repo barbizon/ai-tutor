@@ -16,6 +16,7 @@ function outline(course: Course, p: Progress): string {
   const done = pos < 0 ? course.items.length : pos;      // items before the position are passed
   const currentModule = course.items[pos]?.moduleId;
   const lines = [`# Course outline: ${course.title} (style: ${course.style})`];
+  if (course.category) lines.push(`Category: ${course.category}`);
   for (const m of course.modules) {
     const items = course.items.filter((x) => x.moduleId === m.id);
     if (m.id !== currentModule) {
@@ -145,7 +146,7 @@ export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, s
   return [
     ruleSections(['Tone', 'Offer choices', 'Grading', 'Corrections', 'Threads']),
     readCourseFile(course, 'tutor.md').trim(),
-    [`# This thread`, `Mode: ${thread.mode}`, `Lesson: ${item.id} ${item.title}`,
+    [`# This thread`, `Mode: ${thread.mode}`, ...(course.category ? [`Category: ${course.category}`] : []), `Lesson: ${item.id} ${item.title}`,
       ...(thread.assessmentId ? [`Assessment id: ${thread.assessmentId}`] : []),
       `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
     `# The step\n${stepBlock(step, variant)}`,

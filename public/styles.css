@@ -535,3 +535,10 @@ label textarea { resize: vertical; line-height: 1.5; }
 .crumb:hover { text-decoration: underline; }
 .bld-list-head .page-head { flex: 1 1 280px; min-width: 0; }
 .bld-list-head { margin-bottom: 8px; }
+
+.chip.cat { background: #e3e6eb; color: var(--text); }
+.card[hidden] { display: none; }
+.cat-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 20px; }
+.cat-chip { padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 500; line-height: 28px; cursor: pointer; }
+.cat-chip:hover { border-color: var(--accent); color: var(--accent-strong); }
+.cat-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }

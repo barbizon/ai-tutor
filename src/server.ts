@@ -97,7 +97,7 @@ function runJson(c: Course, p: Progress) {
 
 function listJson() {
   return listCourses().map((c) => ({
-    id: c.id, title: c.title, description: c.description, audience: c.audience, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
+    id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
     runs: runsOf(c.id).map((p) => runJson(c, p)),
@@ -215,9 +215,10 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   const [, , bid, action] = parts;
   if (req.method === 'GET' && parts.length === 2) return send(res, 200, listBuilds().map((b) => ({ ...b, progress: progressOf(b) })));
   if (req.method === 'POST' && parts.length === 2) {
-    const { title, description, model } = await readJson(req);
-    for (const v of [title, description, model]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'title, description and model are required');
-    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), model: model.trim() }));
+    const { title, description, category, model } = await readJson(req);
+    for (const v of [title, description, category, model]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'title, description, category and model are required');
+    if (category.trim().length > 60) throw new HttpError(400, 'category must be at most 60 characters');
+    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), model: model.trim() }));
   }
   if (req.method === 'POST' && bid === 'fill-steps' && parts.length === 3) {
     const { courseId, model } = await readJson(req);

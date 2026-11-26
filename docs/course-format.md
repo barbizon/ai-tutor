@@ -38,6 +38,7 @@ the paths written in course.yaml matter. Use `NN-` prefixes and lesson-id-based 
 | `id` | yes | Equal to the folder name. |
 | `title` | yes | Shown on cards and in the console. |
 | `description` | no | One or two sentences for the catalog card. |
+| `category` | no | The field the course belongs to, for example `Software architecture` or `Cooking`. Shown as a chip in the UI and given to the tutor and the course builder (they use it to frame web searches and pick examples). Default empty. |
 | `audience` | no | Who it is for and the time it takes. |
 | `style` | no | `deep` (default) or `practical`. Selects the teaching loop in the tutor rules and the lesson sections the validator checks. |
 | `defaultPassMark` | no | 1-100, default 80. The learner can change it per run. |

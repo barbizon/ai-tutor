@@ -32,6 +32,7 @@ test('a thread prompt holds the thread rules, the step with its tutor notes and 
   assert.match(prompt, /## Grading/);
   assert.doesNotMatch(prompt, /## Teaching loop/);
   assert.doesNotMatch(prompt, /Course outline/);
+  assert.match(prompt, /^Category: Testing$/m);
   assert.match(prompt, /^Assessment id: l1-a1$/m);
   assert.match(prompt, /Scenario for this attempt: A call centre scenario/);
   assert.match(prompt, /Critical: confusing a rate with a total\./);

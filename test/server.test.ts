@@ -428,3 +428,8 @@ test('player: the gated step ends the lesson through the API and the run detail 
 test('the course list counts the lessons without a steps file', async () => {
   assert.equal((await courseOf('steps-demo')).missingSteps, 1);
 });
+
+test('/api/courses includes the category, empty when the course has none', async () => {
+  assert.equal((await courseOf('boiled-eggs')).category, 'Cooking');
+  assert.equal((await courseOf('deep-demo')).category, '');
+});

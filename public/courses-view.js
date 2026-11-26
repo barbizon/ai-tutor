@@ -125,8 +125,30 @@ async function showMy(courses, reload) {
       el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse all courses'))];
 }
 
+const CATEGORY_KEY = 'ai-tutor.category-filter';
+
 async function showAll(courses, reload) {
   const grid = el('div', { class: 'grid' });
+  const categories = [...new Set(courses.map((c) => c.category).filter(Boolean))].sort();
+  let selected = '';
+  try { selected = localStorage.getItem(CATEGORY_KEY) ?? ''; } catch { /* no storage */ }
+  if (!categories.includes(selected)) selected = '';
+  const filters = el('div', { class: 'cat-filter' });
+  const draw = () => {
+    for (const card of grid.children) card.hidden = selected !== '' && card.dataset.category !== selected;
+    for (const b of filters.children) b.classList.toggle('active', (b.dataset.value ?? '') === selected);
+  };
+  if (categories.length >= 2) {
+    for (const name of ['', ...categories]) {
+      const b = el('button', { class: 'cat-chip', onclick: () => {
+        selected = name;
+        try { localStorage.setItem(CATEGORY_KEY, name); } catch { /* no storage */ }
+        draw();
+      } }, name || 'All');
+      b.dataset.value = name;
+      filters.append(b);
+    }
+  }
   for (const c of courses) {
     const live = liveRuns(c), binned = binRuns(c);
     let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
@@ -142,12 +164,15 @@ async function showAll(courses, reload) {
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description),
-        el('div', { class: 'chips' }, chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))],
+        el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))],
       actions,
     }));
+    grid.lastChild.dataset.category = c.category;
   }
+  draw();
   return [header('All courses', 'Everything you can learn here.'),
-    courses.length ? grid : empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
+    categories.length >= 2 ? filters : '',
+    courses.length ? grid :  empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
 }
 
 async function showBin(courses, reload) {

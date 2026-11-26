@@ -14,13 +14,13 @@ let bid: string;
 let courseId: string;
 beforeEach(() => {
   process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
-  const b = createBuild({ kind: 'new', title: 'Tool Test', description: 'd', model: 'sonnet' });
+  const b = createBuild({ kind: 'new', title: 'Tool Test', description: 'd', category: 'Cat', model: 'sonnet' });
   bid = b.id;
   courseId = b.courseId;
 });
 
 const outline = (over: Partial<Outline['modules'][number]> = {}): Outline => ({
-  id: 'ignored', title: 'T', description: 'd', audience: 'a', style: 'practical', defaultPassMark: 80, icon: '📘', color: '#123456',
+  id: 'ignored', title: 'T', description: 'd', audience: 'a', category: '', style: 'practical', defaultPassMark: 80, icon: '📘', color: '#123456',
   modules: [{ id: 'm1', title: 'M', goal: 'g', lessons: [{ id: 'l1', title: 'L1', goal: 'g', gate: true }],
     exam: { id: 'x1', title: 'X', rubricSplit: { a: 50, b: 50 } }, ...over }],
 });
@@ -65,6 +65,9 @@ test('proposeOutline stores a valid outline under the build course id and sets p
   const b = getBuild(bid)!;
   assert.equal(b.phase, 'outline');
   assert.equal(b.outline!.id, courseId);
+  assert.equal(b.outline!.category, 'Cat');
+  tools.proposeOutline(bid, { outline: { ...outline(), category: 'Own' } });
+  assert.equal(getBuild(bid)!.outline!.category, 'Own');
 });
 
 test('validateDraft on a copy of steps-demo has 0 errors; breaking a file shows the error', () => {

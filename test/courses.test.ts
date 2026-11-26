@@ -10,6 +10,11 @@ test('listCourses finds boiled-eggs', () => {
   assert.ok(listCourses().some((c) => c.id === 'boiled-eggs'));
 });
 
+test('category is loaded from course.yaml and defaults to empty', () => {
+  assert.equal(loadCourse('boiled-eggs').category, 'Cooking');
+  assert.equal(loadCourse('deep-demo').category, '');
+});
+
 test('items are flattened in course order', () => {
   const c = loadCourse('boiled-eggs');
   assert.deepEqual(c.items.map((i) => i.id), ['l1', 'l2']);

@@ -1,5 +1,6 @@
 id: steps-demo
 title: Steps Demo
+category: Testing
 style: deep
 modules:
   - id: m1

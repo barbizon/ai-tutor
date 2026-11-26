@@ -13,6 +13,9 @@ A validator checks your files; a course with validator errors cannot be publishe
   WebSearch or WebFetch and keep the findings with `write_notes`. Never invent a source, a number or a quote.
 - Lesson ids, module ids and exam ids come from the approved outline. Use them exactly and never rename or add one.
 
+- The build's `Category` names the field the course belongs to. When facts are missing, use it to frame research queries
+  (search within that field, prefer its authoritative sources), and to pick examples and vocabulary.
+
 ## Quality bar
 - A lesson teaches one thing the learner can do afterwards. Its Key terms are the only terms a graded task may use, and
   every term is defined before it is used (in this or an earlier lesson).

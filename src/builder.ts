@@ -80,7 +80,7 @@ function unitPrompt(b: Build, unitId: string): string {
   const outline = `## Approved outline\n${JSON.stringify(b.outline, null, 2)}`;
   if (unitId === 'course') {
     return [format, outline, research, `## Your task now: unit "course"
-Write course.yaml (from the outline exactly: ids, titles, style, pass mark, icon, color, every module, lesson and exam with its file path and rubricSplit),
+Write course.yaml (from the outline exactly: ids, titles, category, style, pass mark, icon, color, every module, lesson and exam with its file path and rubricSplit),
 tutor.md, placement.md (only for style deep), the module.md of every module and the exam.md of every exam. Do not write lesson files.
 Then call \`validate\`; errors about lesson files not yet written are expected, fix all others.`].filter(Boolean).join('\n\n');
   }
@@ -94,7 +94,7 @@ Then call \`validate\`; errors about lesson files not yet written are expected, 
 
 export function buildSystemPrompt(b: Build, mode: Mode, unitId?: string): string {
   const head = [text('platform/builder-rules.md'),
-    `## This build\nMode: ${mode}\n${unitId ? `Unit: ${unitId}\n` : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nDescription: ${b.description}`];
+    `## This build\nMode: ${mode}\n${unitId ? `Unit: ${unitId}\n` : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nDescription: ${b.description}`];
   if (mode === 'interview') return [...head, INTERVIEW].join('\n\n');
   if (mode === 'fix') {
     return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`,
@@ -262,7 +262,7 @@ export function publishBuild(bid: string): { courseId: string } | { errors: stri
 // a build whose draft is a copy of the course and whose units are the lessons without a steps file
 export function startFillSteps(courseId: string, model: string): Build {
   const course = loadCourse(courseId);
-  const b = createBuild({ kind: 'fill-steps', title: course.title, description: `Add the missing steps files to ${course.title}`, model, courseId });
+  const b = createBuild({ kind: 'fill-steps', title: course.title, description: `Add the missing steps files to ${course.title}`, category: course.category, model, courseId });
   fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
   b.units = course.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i))).map((i): Unit => ({ id: i.id, status: 'todo' }));
   b.phase = 'generating';

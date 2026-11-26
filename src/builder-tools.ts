@@ -57,7 +57,7 @@ export function validateDraft(bid: string): ToolResult {
 export function proposeOutline(bid: string, a: { outline: Outline }): ToolResult {
   const b = getBuild(bid);
   if (!b) return no(`no build ${bid}`);
-  const o = { ...a.outline, id: b.courseId };
+  const o = { ...a.outline, id: b.courseId, category: a.outline.category?.trim() || b.category };
   const ids = o.modules.flatMap((m) => [m.id, ...m.lessons.map((l) => l.id), ...(m.exam ? [m.exam.id] : [])]);
   const dup = ids.find((id, i) => ids.indexOf(id) !== i);
   if (dup) return no(`duplicate id "${dup}": module, lesson and exam ids must be unique`);

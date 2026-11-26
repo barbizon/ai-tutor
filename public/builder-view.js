@@ -47,7 +47,7 @@ async function showBuilderList(courses) {
   for (const b of builds) {
     const row = el('article', { class: 'bld-row' },
       el('div', { class: 'bld-row-main' },
-        el('h3', {}, b.title, el('span', { class: 'chip kind' }, b.kind === 'new' ? 'New course' : 'Add steps')),
+        el('h3', {}, b.title, el('span', { class: 'chip kind' }, b.kind === 'new' ? 'New course' : 'Add steps'), b.category && chip(b.category, 'cat')),
         el('div', { class: 'muted bld-row-sub' }, `Updated ${timeAgo(b.updatedAt)} · ${b.model}`),
         b.progress.total ? unitsBar(b.progress) : ''),
       phaseChip(b.phase),
@@ -71,16 +71,21 @@ async function showBuilderList(courses) {
 /* ---------- new course: its own full-width screen ---------- */
 async function showNewCourse(courses) {
   const title = el('input', { type: 'text', placeholder: 'e.g. Intro to Kubernetes' });
+  const category = el('input', { type: 'text', placeholder: 'e.g. Software architecture', maxLength: 60 });
+  category.setAttribute('list', 'category-options');
+  const options = el('datalist', { id: 'category-options' },
+    ...[...new Set(courses.map((c) => c.category).filter(Boolean))].sort().map((name) => el('option', { value: name })));
   const desc = el('textarea', { rows: 10, placeholder: 'Who is it for, what should they be able to do afterwards, how deep, anything the course must cover or skip.' });
   const model = modelSelect();
   const err = el('div', { class: 'error' });
   const start = el('button', { class: 'primary', onclick: async () => {
     err.textContent = '';
-    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, model: model.value }); location.hash = `#/builder/${b.id}`; }
+    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value, model: model.value }); location.hash = `#/builder/${b.id}`; }
     catch (x) { err.textContent = x.message; }
   } }, 'Start interview');
   const form = el('section', { class: 'bld-form bld-form-wide' },
     el('label', {}, 'Title', title),
+    el('label', {}, 'Category', category, options),
     el('label', {}, 'Description', desc),
     el('label', { class: 'bld-model' }, 'Model', model),
     el('ol', { class: 'bld-steps muted' },
@@ -234,7 +239,7 @@ async function showBuild(courses, bid) {
     outlineAside.replaceChildren(
       el('div', { class: 'ol-head' },
         el('h3', {}, 'Outline'),
-        el('div', { class: 'chips' }, chip(o.style === 'deep' ? 'Deep' : 'Practical'), chip(`Pass mark ${o.defaultPassMark}`),
+        el('div', { class: 'chips' }, o.category && chip(o.category, 'cat'), chip(o.style === 'deep' ? 'Deep' : 'Practical'), chip(`Pass mark ${o.defaultPassMark}`),
           chip(`${o.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons`))),
       el('div', { class: 'ol-scroll' }, o.description && el('p', { class: 'ol-desc' }, o.description), ...mods),
       el('div', { class: 'ol-foot' },

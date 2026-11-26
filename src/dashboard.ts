@@ -86,7 +86,7 @@ export function dashboardJson() {
     const item = c.items.find((i) => i.id === p.position);
     const { rows, notStartedCount } = gradeRows(c, p, attempts);
     courses.push({
-      id: p.id, courseId: c.id, runNumber: runs.findIndex((r) => r.id === p.id) + 1, runCount: runs.length, title: c.title, icon: c.icon, color: c.color, startedAt: p.startedAt, passMark: p.passMark, engine: p.engine, model: p.model,
+      id: p.id, courseId: c.id, runNumber: runs.findIndex((r) => r.id === p.id) + 1, runCount: runs.length, title: c.title, category: c.category, icon: c.icon, color: c.color, startedAt: p.startedAt, passMark: p.passMark, engine: p.engine, model: p.model,
       passed, gated, percent: gated ? Math.round((passed / gated) * 100) : 0, lastActivityAt: p.lastActivityAt,
       position: { id: p.position, title: item?.title ?? null, moduleTitle: c.modules.find((m) => m.id === item?.moduleId)?.title ?? null },
       stage: stageOf(c, p, attempts),

@@ -33,6 +33,13 @@ test('deep course: style header says deep and placement is included when the fil
   assert.match(prompt, /# Placement/);
 });
 
+test('category goes next to the course title, only when set', () => {
+  const eggs = loadCourse('boiled-eggs');
+  assert.match(buildSystemPrompt(eggs, createEnrollment(eggs, 80, 'claude', 'sonnet')), /^# Course outline: How to Boil Eggs .*\nCategory: Cooking$/m);
+  const deep = loadCourse('deep-demo');
+  assert.ok(!buildSystemPrompt(deep, createEnrollment(deep, 80, 'claude', 'sonnet')).includes('Category:'));
+});
+
 test('turn message mentions a changed pass mark only when it changed', () => {
   const course = loadCourse('boiled-eggs');
   const p = createEnrollment(course, 80, 'claude', 'sonnet');

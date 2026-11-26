@@ -15,6 +15,7 @@ process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
 const { createServer } = await import('../src/server.ts');
 const { buildSystemPrompt } = await import('../src/builder.ts');
 const { getBuild } = await import('../src/builds.ts');
+const { loadCourse } = await import('../src/courses.ts');
 
 let server: http.Server;
 let base: string;
@@ -41,7 +42,7 @@ async function waitFor(bid: string, phases: string[]) {
 }
 
 const newBuild = async (title: string, description = 'About things') =>
-  (await (await post('/api/builds', { title, description, model: 'sonnet' })).json()) as any;
+  (await (await post('/api/builds', { title, description, category: 'Gardening', model: 'sonnet' })).json()) as any;
 
 // a build taken to the outline phase
 async function outlined(title: string, description?: string) {
@@ -52,10 +53,16 @@ async function outlined(title: string, description?: string) {
 
 test('creating a build validates the input and starts in the interview phase', async () => {
   assert.equal((await post('/api/builds', { title: '', description: 'x', model: 'sonnet' })).status, 400);
-  assert.equal((await post('/api/builds', { title: 'x', description: ' ', model: 'sonnet' })).status, 400);
+  assert.equal((await post('/api/builds', { title: 'x', description: ' ', category: 'c', model: 'sonnet' })).status, 400);
+  assert.equal((await post('/api/builds', { title: 'x', description: 'x', model: 'sonnet' })).status, 400);
+  assert.equal((await post('/api/builds', { title: 'x', description: 'x', category: '  ', model: 'sonnet' })).status, 400);
+  assert.equal((await post('/api/builds', { title: 'x', description: 'x', category: 'c'.repeat(61), model: 'sonnet' })).status, 400);
   const b = await newBuild('Gardening 101');
   assert.equal(b.phase, 'interview');
   assert.equal(b.courseId, 'gardening-101');
+  assert.equal(b.category, 'Gardening');
+  const trimmed = await (await post('/api/builds', { title: 'T', description: 'd', category: '  Cooking ', model: 'sonnet' })).json() as any;
+  assert.equal(trimmed.category, 'Cooking');
   assert.equal((await json('/api/builds')).find((x: any) => x.id === b.id).progress.total, 0);
   assert.equal((await fetch(base + '/api/builds/nope')).status, 404);
 });
@@ -163,6 +170,7 @@ test('fill-steps copies the course, makes units of the lessons without steps, an
   const b = await res.json() as any;
   assert.equal(b.kind, 'fill-steps');
   assert.equal(b.phase, 'generating');
+  assert.equal(b.category, 'Testing');
   assert.deepEqual(b.units, [{ id: 'l2', status: 'todo' }]);
   const d = await waitFor(b.id, ['review']);
   assert.deepEqual(d.build.units, [{ id: 'l2', status: 'done' }]);
@@ -209,4 +217,7 @@ test('the unit prompts carry the format contract, the outline and the earlier le
   assert.match(l2, /Earlier lessons[\s\S]*l1: Lesson one\. Key terms: Idea/);
   assert.match(buildSystemPrompt(b, 'interview'), /propose_outline/);
   assert.match(buildSystemPrompt(b, 'fix'), /Mode: fix/);
+  for (const prompt of [buildSystemPrompt(b, 'interview'), course, l2, buildSystemPrompt(b, 'fix')]) assert.match(prompt, /^Category: Gardening$/m);
+  assert.equal(b.outline!.category, 'Gardening');
+  assert.equal(loadCourse(b.courseId, path.join(process.env.AI_TUTOR_DATA!, 'builds', id, 'draft')).category, 'Gardening');
 });
