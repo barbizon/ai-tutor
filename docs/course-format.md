@@ -8,6 +8,9 @@ rules (`platform/tutor-rules.md`) actually use. Check a course with:
 npm run validate-course -- <course-id>
 ```
 
+The course builder (**Course builder** in the app, see the README) writes courses to exactly this contract and runs the
+same validator on its draft before it lets you publish.
+
 Errors must be fixed; warnings are advice (see "Validator" at the end).
 
 ## Folder layout

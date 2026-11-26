@@ -44,6 +44,19 @@ The console decides per lesson from `GET /api/enrollments/:eid/player` (`mode: '
 answers 409 `steps-mode`. Questions the tutor parks as off-topic appear in the sidebar under "Later". The steps format and
 how each step is shown are in [docs/course-format.md](docs/course-format.md); the UI lives in `public/player-view.js`.
 
+## Course builder
+
+**Course builder** in the sidebar (`#/builder`) creates a course with the AI. Give a title, a description and a model
+(Claude only). The AI interviews you in a chat, proposes an outline (shown as a card next to the chat), and **Approve and
+generate** writes every file as a draft under `data/builds/<id>/draft/`. Generation runs on the server: you can leave the
+page and come back, **Stop** and **Resume** work any time. In review the validator result, the file tree and a read-only
+viewer are shown; **Fix with AI** sends every error to one fresh AI call, and **Publish** (only with 0 errors) moves the
+draft into `courses/`. On **All courses**, a course with lessons that have no steps file shows **Add missing steps (N)**:
+the same flow writes only the missing steps files into a copy, and publishing replaces the course (the old folder is kept
+in `data/builds/<id>/previous/`). The UI is `public/builder-view.js`; the engine and routes are `src/builder.ts`,
+`src/builds.ts` and `/api/builds` in `src/server.ts`. The builder writes to the contract in
+[docs/course-format.md](docs/course-format.md).
+
 ## Add a course
 
 ```
