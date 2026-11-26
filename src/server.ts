@@ -31,6 +31,7 @@ const STATIC: Record<string, [string, string]> = {
   '/courses-view.js': ['courses-view.js', 'text/javascript; charset=utf-8'],
   '/insights-view.js': ['insights-view.js', 'text/javascript; charset=utf-8'],
   '/console-view.js': ['console-view.js', 'text/javascript; charset=utf-8'],
+  '/builder-view.js': ['builder-view.js', 'text/javascript; charset=utf-8'],
   '/player-view.js': ['player-view.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };

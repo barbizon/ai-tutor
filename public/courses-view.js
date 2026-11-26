@@ -3,18 +3,23 @@ const liveRuns = (c) => c.runs.filter((r) => !r.binnedAt);
 const binRuns = (c) => c.runs.filter((r) => r.binnedAt);   // runs come oldest first
 const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
-function shell(active, courses, content) {
+// the navigation shared by every catalog-style screen (and the builder's full-height page)
+function navSidebar(active, courses) {
   const insightsId = courses[0]?.id ?? '';
   const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
-  return layout(
-    el('nav', {},
-      sidebarHead(el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor')),
-      el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
-        el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
-          el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')))),
-    el('main', { class: 'content' }, ...content));
+  return el('nav', {},
+    sidebarHead(el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor')),
+    el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
+      el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
+        el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')),
+      el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
+        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'))));
+}
+
+function shell(active, courses, content) {
+  return layout(navSidebar(active, courses), el('main', { class: 'content' }, ...content));
 }
 
 function header(title, subtitle) {
@@ -133,6 +138,7 @@ async function showAll(courses, reload) {
       actions = [restoreBtn(binned.at(-1).id, reload)];
     }
     actions.push(el('button', { onclick: () => { location.hash = `#/insights/${c.id}`; } }, 'Insights'));
+    if (c.missingSteps > 0) actions.push(el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`));
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description),

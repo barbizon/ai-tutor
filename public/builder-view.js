@@ -1,0 +1,406 @@
+/* ---------- course builder: #/builder (list + new course) and #/builder/<bid> ---------- */
+const BUILD_MODELS = ['sonnet', 'opus', 'haiku'];
+const PHASE_LABEL = { interview: 'Interview', outline: 'Outline ready', generating: 'Generating', stopped: 'Stopped', review: 'Ready to review', published: 'Published' };
+const BUILDER_TOOLS = { propose_outline: 'outline proposed', write_file: 'file written', read_file: 'file read', list_files: 'files listed', write_notes: 'notes saved', validate: 'draft checked' };
+
+const phaseChip = (phase) => el('span', { class: `chip phase ${phase}` }, PHASE_LABEL[phase] ?? phase);
+const modelSelect = () => el('select', {}, ...BUILD_MODELS.map((m) => el('option', { value: m }, m)));
+
+// reads a server-sent-event response, one parsed event at a time
+async function readEvents(res, onEvent) {
+  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const chunks = buf.split('\n\n'); buf = chunks.pop();
+    for (const c of chunks) onEvent(JSON.parse(c.replace(/^data: /, '')));
+  }
+}
+
+/* the "Add missing steps" action on All courses */
+function fillStepsDialog(c) {
+  const model = modelSelect();
+  const err = el('div', { class: 'error' });
+  const close = openModal(el('div', { class: 'setup' },
+    el('h2', {}, `${c.icon} ${c.title}`),
+    el('p', { class: 'muted' }, `${c.missingSteps} lesson${c.missingSteps === 1 ? ' has' : 's have'} no steps yet. The builder writes them into a draft; nothing changes until you publish it.`),
+    el('label', {}, 'Model', model), err,
+    el('div', { class: 'modal-actions' }, el('button', { class: 'primary', onclick: async () => {
+      try { const b = await api('/builds/fill-steps', 'POST', { courseId: c.id, model: model.value }); close(); location.hash = `#/builder/${b.id}`; }
+      catch (x) { err.textContent = x.message; }
+    } }, 'Add steps'))));
+}
+
+async function showBuilder(bid) {
+  const courses = await api('/courses');
+  if (!bid) return showBuilderList(courses);
+  return showBuild(courses, bid);
+}
+
+/* ---------- list + new course ---------- */
+async function showBuilderList(courses) {
+  const builds = await api('/builds');
+  const title = el('input', { type: 'text', placeholder: 'e.g. Intro to Kubernetes' });
+  const desc = el('textarea', { rows: 5, placeholder: 'Who is it for, what should they be able to do, anything the course must cover.' });
+  const model = modelSelect();
+  const err = el('div', { class: 'error' });
+  const start = el('button', { class: 'primary', onclick: async () => {
+    err.textContent = '';
+    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, model: model.value }); location.hash = `#/builder/${b.id}`; }
+    catch (x) { err.textContent = x.message; }
+  } }, 'Start interview');
+  const form = el('section', { class: 'bld-form' },
+    el('h2', {}, 'New course'),
+    el('p', { class: 'muted' }, 'The AI interviews you, proposes an outline, then writes the whole course as a draft you review before publishing.'),
+    el('label', {}, 'Title', title), el('label', {}, 'Description', desc), el('label', {}, 'Model', model), err,
+    el('div', { class: 'modal-actions' }, start));
+
+  const list = el('div', { class: 'bld-list' });
+  for (const b of builds) {
+    const row = el('article', { class: 'bld-row' },
+      el('div', { class: 'bld-row-main' },
+        el('h3', {}, b.title, el('span', { class: 'chip kind' }, b.kind === 'new' ? 'New course' : 'Add steps')),
+        el('div', { class: 'muted bld-row-sub' }, `Updated ${timeAgo(b.updatedAt)} · ${b.model}`),
+        b.progress.total ? unitsBar(b.progress) : ''),
+      phaseChip(b.phase),
+      el('div', { class: 'bld-row-actions' },
+        el('button', { class: 'primary', onclick: () => { location.hash = `#/builder/${b.id}`; } }, 'Open'),
+        el('button', { class: 'danger-text', onclick: async () => {
+          const ok = await confirmModal({ title: 'Delete this build?', action: 'Delete', danger: true,
+            text: `"${b.title}" and its draft will be removed. A course that was already published is not touched.` });
+          if (ok) { await api(`/builds/${b.id}`, 'DELETE'); showBuilder(null); }
+        } }, 'Delete')));
+    list.append(row);
+  }
+  const right = builds.length ? list
+    : empty('🛠️', 'No builds yet', 'Describe a course on the left and the builder will take it from there.');
+  app.replaceChildren(shell('builder', courses, [
+    header('Course builder', 'Create a course with the AI, or add missing steps to an existing one.'),
+    el('div', { class: 'bld-home' }, form, right)]));
+  title.focus();
+}
+
+// "3 of 12 units" bar
+function unitsBar({ done, total }) {
+  const pct = total ? Math.round((done / total) * 100) : 0;
+  const fill = el('div', { class: 'bar-fill' });
+  fill.style.width = pct + '%';
+  return el('div', { class: 'bld-progress' }, el('div', { class: 'bar' }, fill), el('span', { class: 'muted' }, `${done} / ${total}`));
+}
+
+const unitDone = (b) => ({ done: b.units.filter((u) => u.status === 'done').length, total: b.units.length });
+const tokens = (n) => compact(n);
+
+/* ---------- one build ---------- */
+async function showBuild(courses, bid) {
+  let data = await api(`/builds/${bid}`);
+  const b0 = () => data.build;
+  let streaming = false, poll = null, left = false;
+  let viewPath = null;
+  let fixText = '';
+
+  const top = el('header', { class: 'topbar bld-top' });
+  const body = el('div', { class: 'bld-body' });
+
+  const lessonTitles = () => {
+    const out = { course: 'Course files' };
+    for (const m of b0().outline?.modules ?? []) for (const l of m.lessons) out[l.id] = l.title;
+    return out;
+  };
+
+  /* header: title, phase, stats and every control of the current phase */
+  function renderTop() {
+    const b = b0(), v = data.validation;
+    const tools = [];
+    const u = b.usage;
+    if (u.input + u.output + u.cached) tools.push(el('span', { class: 'tool-chip static', title: 'Tokens used by this build: new input, cached input, output' },
+      `${tokens(u.input)} new · ${tokens(u.cached)} cached · ${tokens(u.output)} out`));
+    if (b.units.length && b.phase !== 'review' && b.phase !== 'published') {
+      const p = unitDone(b);
+      tools.push(el('span', { class: 'tool-chip static' }, `${p.done} / ${p.total} units`));
+    }
+    const buttons = [];
+    if (b.phase === 'generating') buttons.push(el('button', { onclick: () => act('stop') }, 'Stop'));
+    if (b.phase === 'stopped') buttons.push(el('button', { class: 'primary', onclick: () => act('resume') }, 'Resume'));
+    if (b.phase === 'review') {
+      buttons.push(el('button', { disabled: streaming || !v?.errors.length, title: v?.errors.length ? 'One AI call with every error' : 'Nothing to fix', onclick: fixWithAi }, 'Fix with AI'));
+      buttons.push(el('button', { class: 'primary', disabled: streaming || !!v?.errors.length, title: v?.errors.length ? 'Publish needs 0 errors' : '', onclick: publish }, 'Publish'));
+    }
+    if (b.phase === 'published') buttons.push(el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Open All courses'));
+    buttons.push(el('button', { class: 'danger-text', onclick: remove }, 'Delete'));
+    top.replaceChildren(
+      el('a', { class: 'back-link', href: '#/builder', title: 'All builds' }, '←'),
+      el('span', { class: 'top-icon bld-icon' }, b.outline?.icon ?? '🛠️'),
+      el('strong', { class: 'top-title bld-title' }, b.outline?.title ?? b.title),
+      phaseChip(b.phase),
+      el('div', { class: 'top-tools' }, ...tools, ...buttons));
+  }
+
+  async function reload() {
+    data = await api(`/builds/${bid}`);
+    renderAll();
+  }
+
+  async function act(name) {
+    try { await api(`/builds/${bid}/${name}`, 'POST'); await reload(); }
+    catch (x) { alert2(x.message); }
+  }
+  function alert2(text) { body.prepend(el('div', { class: 'error bld-err' }, text)); }
+
+  async function remove() {
+    const ok = await confirmModal({ title: 'Delete this build?', action: 'Delete', danger: true,
+      text: 'The draft and the conversation are removed. A course that was already published is not touched.' });
+    if (!ok) return;
+    left = true;
+    await api(`/builds/${bid}`, 'DELETE');
+    location.hash = '#/builder';
+  }
+
+  async function publish() {
+    try { const r = await api(`/builds/${bid}/publish`, 'POST'); await reload(); return r; }
+    catch (x) { alert2(x.message); await reload(); }
+  }
+
+  /* ---------- interview / outline ---------- */
+  let scroll, input, outlineAside;
+  function renderChat() {
+    scroll = el('div', { class: 'scroll bld-scroll' });
+    input = el('textarea', { rows: 1, placeholder: 'Your answer. Enter sends, Shift+Enter = new line.' });
+    for (const m of data.messages) scroll.append(messageEl(m));
+    const bar = el('div', { class: 'inputbar' }, input);
+    const autosize = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 2 + 'px'; };
+    input.addEventListener('input', autosize);
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' || ev.shiftKey || streaming) return;
+      ev.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = ''; autosize();
+      sendTurn(text);
+    });
+    pickInto = (text) => {
+      const fill = text.match(/^(.*?)\s*(…|\.\.\.)$/);
+      if (!fill) return sendTurn(text);
+      input.value = fill[1] + ' — because '; autosize(); input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    };
+    outlineAside = el('aside', { class: 'bld-outline' });
+    body.replaceChildren(el('div', { class: 'bld-chat' }, el('div', { class: 'chatpane' }, scroll, bar), outlineAside));
+    renderOutline();
+    renderChoices();
+    scroll.scrollTop = scroll.scrollHeight;
+    if (!data.messages.length && !streaming) sendTurn(null);
+  }
+  let pickInto = () => {};
+
+  function renderChoices() {
+    scroll.querySelector('.choices')?.remove();
+    const last = scroll.lastElementChild;
+    if (!last || !last.classList.contains('tutor')) return;
+    const { choices } = splitChoices(last.raw ?? '');
+    if (!choices.length) return;
+    scroll.append(el('div', { class: 'choices' }, ...choices.map((c) =>
+      el('button', { class: 'choice', disabled: streaming, onclick: () => pickInto(c) }, c))));
+    scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  function renderOutline() {
+    const o = b0().outline;
+    outlineAside.hidden = !o;
+    if (!o) return;
+    const mods = o.modules.map((m) => el('section', { class: 'ol-module' },
+      el('h4', {}, m.title), m.goal && el('p', { class: 'muted ol-goal' }, m.goal),
+      el('ul', {}, ...m.lessons.map((l) => el('li', {}, el('strong', {}, l.title, l.gate && el('span', { class: 'chip gate' }, 'gate')),
+        l.goal && el('span', { class: 'muted' }, l.goal))),
+        m.exam && el('li', { class: 'ol-exam' }, el('strong', {}, m.exam.title, el('span', { class: 'chip' }, 'exam')),
+          el('span', { class: 'muted' }, Object.entries(m.exam.rubricSplit).map(([k, n]) => `${k} ${n}`).join(' · '))))));
+    outlineAside.replaceChildren(
+      el('div', { class: 'ol-head' },
+        el('h3', {}, 'Outline'),
+        el('div', { class: 'chips' }, chip(o.style === 'deep' ? 'Deep' : 'Practical'), chip(`Pass mark ${o.defaultPassMark}`),
+          chip(`${o.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons`))),
+      el('div', { class: 'ol-scroll' }, o.description && el('p', { class: 'ol-desc' }, o.description), ...mods),
+      el('div', { class: 'ol-foot' },
+        el('button', { class: 'primary', disabled: streaming || b0().phase !== 'outline', onclick: () => act('approve') }, 'Approve and generate'),
+        el('span', { class: 'muted' }, 'or type what to change')));
+  }
+
+  async function sendTurn(message) {
+    if (streaming) return;
+    streaming = true; input.disabled = true; renderOutline(); renderTop();
+    scroll.querySelector('.choices')?.remove();
+    if (message !== null) scroll.append(lineEl('learner', '> ' + message));
+    let box = null, raw = '';
+    try {
+      const res = await fetch(`/api/builds/${bid}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
+      if (res.status === 409) { scroll.append(lineEl('system', 'The AI is still answering. Wait a moment.')); return; }
+      if (!res.ok) { scroll.append(lineEl('system', (await res.json()).error)); return; }
+      await readEvents(res, (e) => {
+        if (e.type === 'text') {
+          raw += e.delta;
+          if (!box) { box = tutorEl(''); scroll.append(box); }
+          box.raw = raw; box.innerHTML = marked.parse(splitChoices(raw).text);
+        } else if (e.type === 'tool') {
+          box = null; raw = '';
+          scroll.append(lineEl('tool', `· ${BUILDER_TOOLS[e.name.replace(/^mcp__builder__/, '')] ?? e.name}`));
+        } else if (e.type === 'error') scroll.append(lineEl('system', e.message));
+        scroll.scrollTop = scroll.scrollHeight;
+      });
+    } catch (x) {
+      scroll.append(lineEl('system', x.message));
+    } finally {
+      streaming = false;
+      if (!left) {
+        input.disabled = false; input.focus();
+        data = await api(`/builds/${bid}`);
+        renderTop(); renderOutline(); renderChoices();
+      }
+    }
+  }
+
+  /* ---------- generating / stopped ---------- */
+  function renderUnits() {
+    const b = b0(), titles = lessonTitles();
+    const p = unitDone(b);
+    const failed = b.units.filter((u) => u.status === 'failed').length;
+    const rows = b.units.map((u) => {
+      const icon = { todo: '◦', running: '', done: '✓', failed: '✕' }[u.status];
+      return el('li', { class: `unit ${u.status}` },
+        el('span', { class: 'unit-icon' }, u.status === 'running' ? el('span', { class: 'spin' }) : icon),
+        el('div', { class: 'unit-main' }, el('strong', {}, titles[u.id] ?? u.id),
+          ...(u.errors ?? []).map((e) => el('div', { class: 'unit-err' }, e))),
+        el('span', { class: 'unit-state' }, { todo: 'Waiting', running: 'Writing…', done: 'Done', failed: 'Failed' }[u.status]));
+    });
+    const note = b.phase === 'stopped' ? 'Stopped. Resume continues with the units that are not done.'
+      : 'You can leave this page: the build keeps running on the server.';
+    body.replaceChildren(el('div', { class: 'bld-units' },
+      el('section', { class: 'bld-card' },
+        el('div', { class: 'progress-top' }, el('span', {}, `${p.done} of ${p.total} units written${failed ? ` · ${failed} failed` : ''}`),
+          el('strong', {}, (p.total ? Math.round((p.done / p.total) * 100) : 0) + '%')),
+        unitsBar(p), el('p', { class: 'muted bld-note' }, note)),
+      el('ul', { class: 'unit-list' }, ...rows)));
+  }
+
+  /* ---------- review ---------- */
+  function renderReview() {
+    const v = data.validation ?? { errors: [], warnings: [] };
+    const b = b0();
+    const failed = b.units.filter((u) => u.status === 'failed');
+    const summary = el('section', { class: 'bld-card bld-validation' },
+      el('div', { class: 'val-head' },
+        el('span', { class: 'chip ' + (v.errors.length ? 'bad' : 'good') }, v.errors.length ? `${v.errors.length} error${v.errors.length === 1 ? '' : 's'}` : 'No errors'),
+        el('span', { class: 'chip' }, `${v.warnings.length} warning${v.warnings.length === 1 ? '' : 's'}`),
+        el('span', { class: 'muted' }, v.errors.length ? 'Publish is off until every error is fixed.' : 'The draft is ready to publish.')),
+      v.errors.length ? el('ul', { class: 'val-list errors' }, ...v.errors.map((e) => el('li', {}, e))) : '',
+      v.warnings.length ? el('ul', { class: 'val-list warnings' }, ...v.warnings.map((e) => el('li', {}, e))) : '',
+      failed.length ? el('div', { class: 'muted' }, `Units that failed generation: ${failed.map((u) => lessonTitles()[u.id] ?? u.id).join(', ')}`) : '');
+    const fixBox = el('pre', { class: 'fix-log', hidden: !fixText }, fixText);
+    fixBox.id = 'fix-log';
+
+    const tree = el('nav', { class: 'file-tree', ariaLabel: 'Draft files' });
+    const seen = new Set();
+    for (const f of data.files) {
+      const parts = f.split('/');
+      for (let i = 0; i < parts.length - 1; i++) {
+        const dir = parts.slice(0, i + 1).join('/');
+        if (!seen.has(dir)) { seen.add(dir); tree.append(el('div', { class: 'ft-dir', style: `padding-left:${12 + i * 14}px` }, parts[i] + '/')); }
+      }
+      const btn = el('button', { class: 'ft-file' + (f === viewPath ? ' active' : ''), style: `padding-left:${12 + (parts.length - 1) * 14}px`, title: f,
+        onclick: () => openFile(f) }, parts.at(-1));
+      btn.dataset.path = f;
+      tree.append(btn);
+    }
+    const viewer = el('article', { class: 'file-view' }, el('div', { class: 'muted file-empty' }, 'Pick a file to read it.'));
+    viewer.id = 'file-view';
+    body.replaceChildren(el('div', { class: 'bld-review' }, summary, fixBox,
+      el('div', { class: 'bld-files' }, tree, viewer)));
+    if (viewPath && data.files.includes(viewPath)) openFile(viewPath);
+    else if (data.files.length) openFile(data.files.includes('course.yaml') ? 'course.yaml' : data.files[0]);
+  }
+
+  async function openFile(path) {
+    viewPath = path;
+    for (const f of document.querySelectorAll('.ft-file')) f.classList.toggle('active', f.dataset.path === path);
+    const view = document.getElementById('file-view');
+    if (!view) return;
+    try {
+      const r = await api(`/builds/${bid}/file?path=${encodeURIComponent(path)}`);
+      if (viewPath !== path) return;
+      const head = el('div', { class: 'file-head' }, el('strong', {}, path), el('span', { class: 'chip' }, 'read-only'));
+      const content = path.endsWith('.md') ? el('div', { class: 'tutor file-md', innerHTML: marked.parse(r.text) }) : el('pre', { class: 'file-pre' }, r.text);
+      view.replaceChildren(head, content);
+      view.scrollTop = 0;
+    } catch (x) { view.replaceChildren(el('div', { class: 'error' }, x.message)); }
+  }
+
+  async function fixWithAi() {
+    if (streaming) return;
+    streaming = true; fixText = ''; renderTop();
+    const log = document.getElementById('fix-log');
+    if (log) { log.hidden = false; log.textContent = 'Asking the AI to fix every error…'; }
+    try {
+      const res = await fetch(`/api/builds/${bid}/fix`, { method: 'POST' });
+      if (!res.ok) { fixText = (await res.json()).error; return; }
+      await readEvents(res, (e) => {
+        if (e.type === 'text') { fixText += e.delta; }
+        else if (e.type === 'tool') fixText += `\n· ${BUILDER_TOOLS[e.name.replace(/^mcp__builder__/, '')] ?? e.name}\n`;
+        else if (e.type === 'error') fixText += `\n${e.message}`;
+        const l = document.getElementById('fix-log');
+        if (l) { l.hidden = false; l.textContent = fixText.trim(); l.scrollTop = l.scrollHeight; }
+      });
+    } catch (x) { fixText = x.message; }
+    finally {
+      streaming = false;
+      if (!left) { data = await api(`/builds/${bid}`); renderAll(); }
+    }
+  }
+
+  /* ---------- published ---------- */
+  function renderPublished() {
+    body.replaceChildren(el('div', { class: 'bld-done' },
+      empty('🎉', 'Published', `"${b0().outline?.title ?? b0().title}" is now in All courses.`,
+        el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Open All courses'))));
+  }
+
+  function renderAll() {
+    clearInterval(poll); poll = null;
+    renderTop();
+    const phase = b0().phase;
+    if (phase === 'interview' || phase === 'outline') {
+      // keep the chat (and a running turn) when only the outline changed
+      if (!document.querySelector('.bld-chat')) renderChat(); else { renderOutline(); renderChoices(); }
+    } else if (phase === 'generating' || phase === 'stopped') {
+      renderUnits();
+      if (phase === 'generating') poll = setInterval(tick, 3000);
+    } else if (phase === 'review') renderReview();
+    else renderPublished();
+  }
+
+  async function tick() {
+    try {
+      const next = await api(`/builds/${bid}`);
+      if (left) return;
+      const was = b0().phase;
+      data = next;
+      if (data.build.phase !== was) renderAll(); else { renderTop(); renderUnits(); }
+    } catch { /* one missed poll is fine, the next one retries */ }
+  }
+
+  // leaving stops only an interview turn: generation lives on the server
+  const stopTurn = () => {
+    const p = b0().phase;
+    if (streaming && (p === 'interview' || p === 'outline')) return api(`/builds/${bid}/stop`, 'POST').catch(() => {});
+  };
+  const onHide = () => { const p = b0().phase; if (streaming && (p === 'interview' || p === 'outline')) navigator.sendBeacon(`/api/builds/${bid}/stop`); };
+  addEventListener('pagehide', onHide);
+  activeBuilder = async () => {
+    left = true; clearInterval(poll); removeEventListener('pagehide', onHide);
+    await stopTurn();
+  };
+
+  const nav = navSidebar('builder', courses);
+  app.replaceChildren(layout(nav, el('div', { class: 'console bld-page' }, top, body)));
+  root.classList.add('in-console');
+  renderAll();
+}
