@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import {
-  appendMessage, createEnrollment, enrollmentDir, getProgress, readAttempts, saveProgress,
+  appendMessage, createEnrollment, enrollmentDir, getProgress, readAttempts, readMessages, readRecaps, saveProgress,
 } from '../src/enrollment.ts';
 import {
   advance, correctGrade, gateStatus, publishRubric, readCourse, recordGrade, stageOf,
@@ -17,6 +17,7 @@ process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'cours
 let ID: string;
 const rubric = [{ name: 'a', max: 60 }, { name: 'b', max: 40 }];
 const examRubric = [{ name: 'concepts', max: 20 }, { name: 'practical', max: 45 }, { name: 'risks', max: 20 }, { name: 'defense', max: 15 }];
+const recap = 'Showed: timing. Weak: ice bath.';
 const sleep = () => new Promise((r) => setTimeout(r, 5));
 const learner = (text = 'my answer') => appendMessage(ID, { role: 'learner', text, at: new Date().toISOString() });
 const grade = (assessmentId: string, deduct: number) => recordGrade(ID, {
@@ -87,13 +88,13 @@ test('correctGrade changes the effective total and keeps the original', async ()
 });
 
 test('advance is blocked until the gate is passed with an assessment', async () => {
-  const blocked = advance(ID, { to: 'l2' });
+  const blocked = advance(ID, { to: 'l2', recap });
   assert.equal(blocked.ok, false);
   assert.match(blocked.text, /gate l1 not passed at pass mark 80/);
   await gradedAssessment('practice', 0);                       // practice does not count
-  assert.equal(advance(ID, { to: 'l2' }).ok, false);
+  assert.equal(advance(ID, { to: 'l2', recap }).ok, false);
   await gradedAssessment('assessment', 10);                    // 90 >= 80
-  assert.equal(advance(ID, { to: 'l2' }).ok, true);
+  assert.equal(advance(ID, { to: 'l2', recap }).ok, true);
   assert.equal(getProgress(ID)!.position, 'l2');
 });
 
@@ -105,11 +106,11 @@ test('raising the pass mark reopens the gate', async () => {
   p.passMark = 95;
   saveProgress(p);
   assert.equal(gateStatus(course, p, readAttempts(ID))['l1'], 'open');
-  assert.equal(advance(ID, { to: 'l2' }).ok, false);
+  assert.equal(advance(ID, { to: 'l2', recap }).ok, false);
 });
 
 test('advance cannot skip ahead', () => {
-  assert.equal(advance(ID, { to: 'l3-none' }).ok, false);
+  assert.equal(advance(ID, { to: 'l3-none', recap }).ok, false);
 });
 
 test('readCourse rejects paths outside the course', () => {
@@ -148,4 +149,23 @@ test('stage: a lower pass mark applies at once', async () => {
   await gradedAssessment('assessment', 30);
   saveProgress({ ...getProgress(ID)!, passMark: 70 });
   assert.equal(stage()!.name, 'passed');
+});
+
+test('messages are tagged with the position and a successful advance stores the recap', async () => {
+  learner('first');
+  await gradedAssessment('assessment', 10);
+  const rejected = advance(ID, { to: 'l3-none', recap });
+  assert.equal(rejected.ok, false);
+  assert.equal(readRecaps(ID).length, 0);                      // a rejected advance stores nothing
+  assert.equal(advance(ID, { to: 'l2', recap: '  ' }).ok, false);   // a blank recap is refused
+  assert.equal(advance(ID, { to: 'l2', recap }).ok, true);
+  learner('second');
+  assert.deepEqual(readMessages(ID).map((m) => [m.text, m.itemId]), [['first', 'l1'], ['my answer', 'l1'], ['second', 'l2']]);
+  const [r] = readRecaps(ID);
+  assert.deepEqual([r.itemId, r.text], ['l1', recap]);
+});
+
+test('advance blocked by the gate stores no recap', () => {
+  assert.equal(advance(ID, { to: 'l2', recap }).ok, false);
+  assert.equal(readRecaps(ID).length, 0);
 });

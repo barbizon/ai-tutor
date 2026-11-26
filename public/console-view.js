@@ -81,7 +81,43 @@ function showTip(target, text) {
 }
 function hideTip() { document.getElementById('tip')?.remove(); }
 
-async function showConsole(id) {
+function lineEl(cls, text) { return el('div', { class: `line ${cls}` }, text); }
+function tutorEl(text) {
+  const d = el('div', { class: 'tutor' });
+  d.innerHTML = marked.parse(text);
+  return d;
+}
+function messageEl(m) {
+  return m.role === 'tutor' ? tutorEl(m.text) : lineEl(m.role, m.role === 'learner' ? '> ' + m.text : m.text);
+}
+
+// the read-only record of a passed lesson (or of the untagged "earlier" messages)
+function recordView(data, back) {
+  const section = (title, ...kids) => el('section', { class: 'rec-section' }, el('h3', {}, title), ...kids);
+  const parts = [el('div', { class: 'rec-head' },
+    el('h2', {}, data.item.title.replace(': ', ' · ')),
+    data.item.kind === 'exam' && chip('exam'),
+    el('button', { onclick: back }, 'Back to current lesson'))];
+  if (data.recap) parts.push(el('div', { class: 'rec-recap' }, el('strong', {}, 'Recap'), el('p', {}, data.recap)));
+  if (data.keyTerms.length) parts.push(section('Key terms', el('div', { class: 'chips' }, ...data.keyTerms.map((t) => chip(t)))));
+  if (data.grades.length) {
+    parts.push(section('Grades', ...data.grades.map((g) => el('div', { class: 'rec-grade' },
+      el('div', { class: 'rec-grade-head' },
+        el('strong', {}, `Attempt ${g.attempt}`), el('span', { class: 'kind-tag' }, g.kind),
+        el('span', { class: g.passed ? 'ok' : 'bad' }, `${g.total}/100 · ${g.passed ? 'passed' : 'not passed'}`),
+        g.critical && el('span', { class: 'bad' }, 'critical misconception')),
+      el('table', { class: 'rec-table' }, ...g.items.map((i) => el('tr', {},
+        el('td', {}, i.name),
+        el('td', { class: 'num' }, `${i.earned}/${i.max}`),
+        el('td', {}, ...(i.deductions.length ? i.deductions.map((d) => el('div', {}, `−${d.points} ${d.reason}`)) : [el('span', { class: 'muted' }, '—')]))))),
+      g.correctionReason && el('div', { class: 'muted' }, `Corrected: ${g.correctionReason}`)))));
+  }
+  parts.push(section('Conversation', el('div', { class: 'rec-chat' },
+    ...(data.messages.length ? data.messages.map(messageEl) : [el('div', { class: 'muted' }, 'No messages.')]))));
+  return parts;
+}
+
+async function showConsole(id, startItem = null) {
   let detail = await api(`/enrollments/${id}`);
   activeConsole = id;
   let streaming = false;
@@ -99,12 +135,11 @@ async function showConsole(id) {
   const bottom = () => { scroll.scrollTop = scroll.scrollHeight; };
 
   function addLine(cls, text) {
-    const d = el('div', { class: `line ${cls}` }, text);
+    const d = lineEl(cls, text);
     scroll.append(d); bottom(); return d;
   }
   function addTutor(text) {
-    const d = el('div', { class: 'tutor' });
-    d.innerHTML = marked.parse(text);
+    const d = tutorEl(text);
     scroll.append(d); bottom(); return d;
   }
 
@@ -112,11 +147,20 @@ async function showConsole(id) {
     const { course } = detail;
     const state = itemStates(detail);
     const map = el('ul', { class: 'map' });
+    if (detail.hasEarlier) {
+      map.append(el('li', { class: `earlier${viewItem === 'earlier' ? ' viewing' : ''}` },
+        el('a', { href: `#/run/${id}/item/earlier` }, el('span', { class: 'mark' }, '◦'), 'Earlier conversation')));
+    }
     for (const i of course.items) {
       const st = state[i.id];
       const mark = st === 'passed' ? '✓' : st === 'current' ? '●' : '○';
-      map.append(el('li', { class: st }, el('span', { class: 'mark' }, mark), `${i.title}${i.kind === 'exam' ? ' (exam)' : ''}`));
+      const label = [el('span', { class: 'mark' }, mark), `${i.title}${i.kind === 'exam' ? ' (exam)' : ''}`];
+      // passed items open their read-only record, the current one goes back to the chat
+      const href = st === 'passed' ? `#/run/${id}/item/${i.id}` : st === 'current' ? `#/run/${id}` : null;
+      const viewing = viewItem === i.id || (st === 'current' && viewItem === null);
+      map.append(el('li', { class: `${st}${viewing ? ' viewing' : ''}` }, href ? el('a', { href }, ...label) : el('span', { class: 'row' }, ...label)));
     }
+
     side.replaceChildren(
       el('a', { class: 'back', href: '#/my' }, '← My courses'),
       el('h3', {}, 'Course map'), map);
@@ -263,7 +307,40 @@ async function showConsole(id) {
     area.setSelectionRange(area.value.length, area.value.length);
   }
 
-  async function refresh() { detail = await api(`/enrollments/${id}`); renderSide(); }
+  async function refresh() {
+    const before = detail.enrollment.position;
+    detail = await api(`/enrollments/${id}`);
+    // the learner moved to another lesson: the chat now shows that lesson only
+    if (detail.enrollment.position !== before) {
+      scroll.replaceChildren();
+      for (const m of detail.messages) scroll.append(messageEl(m));
+      bottom();
+    }
+    renderSide();
+  }
+
+  // chat for the current lesson, or a read-only record; the AI session is untouched either way
+  let viewItem = null, viewToken = 0;
+  const record = el('div', { class: 'record', hidden: true });
+  const chat = el('div', { class: 'chatpane' });
+  async function showView(itemId) {
+    viewItem = itemId;
+    const token = ++viewToken;
+    if (itemId === null) {
+      record.hidden = true; chat.hidden = false;
+      renderSide();
+      if (!scroll.childElementCount && !streaming) sendTurn(null);
+      return;
+    }
+    let data;
+    try { data = await api(`/enrollments/${id}/items/${encodeURIComponent(itemId)}`); }
+    catch (x) { data = null; record.replaceChildren(el('div', { class: 'error' }, x.message)); }
+    if (token !== viewToken) return;
+    if (data) record.replaceChildren(...recordView(data, () => { location.hash = `#/run/${id}`; }));
+    chat.hidden = true; record.hidden = false; record.scrollTop = 0;
+    renderSide();
+  }
+  consoleView = showView;
 
   async function sendTurn(message) {
     streaming = true; input.disabled = true; syncEditor();
@@ -314,18 +391,16 @@ async function showConsole(id) {
   input.addEventListener('input', () => { autosize(); saveDraft(); });
   input.value = loadDraft();
 
-  for (const m of detail.messages) {
-    if (m.role === 'tutor') addTutor(m.text);
-    else addLine(m.role, m.role === 'learner' ? '> ' + m.text : m.text);
-  }
+  for (const m of detail.messages) scroll.append(messageEl(m));
+  chat.append(scroll, el('div', { class: 'inputbar' }, input, expandBtn));
   app.replaceChildren(layout(side,
-    el('div', { class: 'console' }, top,
-      el('div', { class: 'main' }, scroll, el('div', { class: 'inputbar' }, input, expandBtn)))));
+    el('div', { class: 'console' }, top, el('div', { class: 'main' }, chat, record))));
   root.classList.add('in-console');
   autosize();
   renderSide();
   bottom();
-  if (!detail.messages.length) sendTurn(null);
+  if (startItem !== null) await showView(startItem);
+  else if (!detail.messages.length) sendTurn(null);
   else if (editorWasOpen()) openEditor();
 }
 

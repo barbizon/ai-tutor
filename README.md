@@ -28,9 +28,10 @@ account supports (enter it in the setup panel).
 - `GET /api/courses` - catalog; each course has `runs: [{ id, runNumber, startedAt, binnedAt, percent, ... }]`.
 - `POST /api/courses/:id/enroll` - always creates a new run (`{ passMark, engine, model }`), returns its `id`.
 - `GET /api/dashboard` - one entry per non-binned run, with `runNumber` and `runCount`.
+- `GET /api/enrollments/:eid/items/:itemId` - read-only record of one lesson: recap, key terms, grades with deductions, messages. `earlier` returns the messages written before lessons were tagged.
 - `GET|DELETE /api/enrollments/:eid`, `PATCH .../settings`, `POST .../turn|stop|bin|restore` - everything that acts on one run.
 
-The browser console lives at `#/run/<eid>`. The tutor's MCP server gets `ENROLLMENT_ID` and resolves the course from `progress.courseId`.
+The browser console lives at `#/run/<eid>`; a passed lesson's record opens at `#/run/<eid>/item/<itemId>`. The console chat shows only the current lesson; `advance` takes a `recap` that is stored in `recaps.jsonl` and listed in the tutor's digest. The tutor's MCP server gets `ENROLLMENT_ID` and resolves the course from `progress.courseId`.
 - `platform/tutor-rules.md` - tutor behaviour shared by all courses. Edit it to tune the tutor.
 
 ## Add a course

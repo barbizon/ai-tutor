@@ -4,7 +4,7 @@ import { ROOT } from './paths.ts';
 import { readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
-import { lastNotes, readAttempts, readCheckpoint, readMessages } from './enrollment.ts';
+import { lastNotes, readAttempts, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
 import type { AttemptRecord, Progress } from './enrollment.ts';
 
 const MAX_NOTES = 15;
@@ -49,11 +49,22 @@ function exerciseState(p: Progress, attempts: AttemptRecord[]): string[] {
   return out;
 }
 
+export const MAX_RECAP_CHARS = 200;
+
+// one line per passed lesson: what the tutor wrote when the learner moved on
+function passedLessons(course: Course, p: Progress): string[] {
+  return readRecaps(p.id).map((r) => {
+    const title = course.items.find((i) => i.id === r.itemId)?.title ?? '';
+    return `- ${r.itemId} ${title}: ${r.text.replace(/\s+/g, ' ').trim().slice(0, MAX_RECAP_CHARS)}`;
+  });
+}
+
 export function buildSystemPrompt(course: Course, p: Progress): string {
   const attempts = readAttempts(p.id);
   const gates = gateStatus(course, p, attempts);
   const scores = effectiveScores(attempts).slice(-3)
     .map((s) => `- ${s.assessmentId} (${s.kind}): ${s.result.total}/100${s.result.critical ? ' critical misconception' : ''}`);
+  const passed = passedLessons(course, p);
   const current = course.items.find((i) => i.id === p.position);
   const notes = lastNotes(p.id, MAX_NOTES);
   const exercise = exerciseState(p, attempts);
@@ -70,6 +81,7 @@ export function buildSystemPrompt(course: Course, p: Progress): string {
       `Pass mark: ${p.passMark} (current; no critical misconception allowed)`,
       `Gates: ${Object.entries(gates).map(([k, v]) => `${k} ${v}`).join(', ')}`,
       `Last scores:\n${scores.join('\n') || '- none yet'}`,
+      ...(passed.length ? [`Passed lessons:\n${passed.join('\n')}`] : []),
       ...(exercise.length ? [`Current item, exercise state:\n${exercise.join('\n')}`] : []),
       `Learner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
       `Last checkpoint:\n${checkpoint || 'none'}`,

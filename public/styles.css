@@ -271,3 +271,31 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 .run-label { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--muted, #6b7280); white-space: nowrap; }
+
+/* lesson records in the console */
+.chatpane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.chatpane[hidden], .record[hidden] { display: none; }
+.record { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 20px; padding: 24px max(24px, calc((100% - 900px) / 2)); }
+.rec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rec-head h2 { flex: 1 1 200px; font-size: 20px; color: var(--accent-strong); letter-spacing: -.01em; }
+.rec-recap { padding: 12px 16px; border-radius: 12px; background: var(--accent-soft); border-left: 4px solid var(--accent); }
+.rec-recap p { margin: 4px 0 0; white-space: pre-wrap; }
+.rec-section h3 { margin-bottom: 8px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+.rec-section .chips { margin: 0; padding: 0; }
+.rec-grade { margin-bottom: 12px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; font-size: 13.5px; }
+.rec-grade-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 8px; }
+.rec-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.rec-table td:nth-child(1) { width: 28%; }
+.rec-table td:nth-child(2) { width: 14%; }
+.rec-table td { padding: 4px 8px 4px 0; border-top: 1px solid var(--border); vertical-align: top; }
+.rec-table td.num { white-space: nowrap; font-weight: 600; }
+.rec-grade .muted { margin-top: 8px; font-size: 12.5px; }
+.rec-chat { padding: 16px; border-radius: 12px; background: #eef0f4; color: var(--muted); }
+.rec-chat .line.learner { background: #e3e6eb; }
+.rec-chat > :last-child { margin-bottom: 0; }
+.map li > a, .map li > .row { display: flex; gap: 8px; flex: 1; color: inherit; }
+.map li > a:hover { text-decoration: underline; }
+.map li.current:not(.viewing) { background: none; }
+.map li.viewing { background: var(--accent-soft); }
+.map li.earlier { margin-bottom: 4px; font-size: 12px; }
+@media (max-width: 760px) { .record { padding: 16px; } }

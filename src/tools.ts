@@ -3,7 +3,7 @@ import type { Course } from './courses.ts';
 import { computeResult, isPass, validateRubric } from './grading.ts';
 import type { Deduction, Result, RubricItem } from './grading.ts';
 import {
-  appendAttempt, appendNote, getProgress, readAttempts, readMessages, saveProgress, writeCheckpoint,
+  appendAttempt, appendNote, appendRecap, getProgress, readAttempts, readMessages, saveProgress, writeCheckpoint,
 } from './enrollment.ts';
 import type { AttemptRecord, Progress } from './enrollment.ts';
 
@@ -117,8 +117,9 @@ export function correctGrade(eid: string, a: { assessmentId: string; items: Grad
   return ok(describe(eid, a.assessmentId, result));
 }
 
-export function advance(eid: string, a: { to: string }): ToolResult {
+export function advance(eid: string, a: { to: string; recap: string }): ToolResult {
   const { course, p } = state(eid);
+  if (!a.recap.trim()) return no('advance needs a recap: 2-3 short lines on what the learner showed and what stayed weak');
   const ids = course.items.map((i) => i.id);
   const cur = p.position === 'completed' ? ids.length : ids.indexOf(p.position);
   const target = a.to === 'completed' ? ids.length : ids.indexOf(a.to);
@@ -132,8 +133,10 @@ export function advance(eid: string, a: { to: string }): ToolResult {
       return no(`gate ${gate.id} not passed at pass mark ${p.passMark}`);
     }
   }
+  const left = p.position;
   p.position = a.to;
   saveProgress(p);
+  if (left !== 'completed') appendRecap(eid, { itemId: left, text: a.recap.trim(), at: new Date().toISOString() });
   return ok(`Position is now ${a.to}.`);
 }
 

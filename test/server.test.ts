@@ -255,3 +255,45 @@ test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', asyn
   await post(`/api/enrollments/${eid}/bin`, {});
   assert.equal(await find(), undefined);
 });
+
+test('current lesson messages only; item endpoint returns recap, key terms, grades and messages; earlier group', async () => {
+  const eid = (await enroll('boiled-eggs', { ...settings, passMark: 80 })).id;
+  const at = () => new Date().toISOString();
+  const dir = path.join(process.env.AI_TUTOR_DATA!, 'enrollments', eid);
+  fs.writeFileSync(path.join(dir, 'messages.jsonl'), JSON.stringify({ role: 'tutor', text: 'legacy words', at: at() }) + '\n');
+  appendMessage(eid, { role: 'learner', text: 'about eggs', at: at() });               // tagged l1
+  const rubric = [{ name: 'doneness', max: 60 }, { name: 'peel', max: 40 }];
+  appendAttempt(eid, { type: 'rubric', assessmentId: 'l1-a1', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
+  const graded = (total: number, a: number, b: number, why: string) => ({ total, critical: false, items: [
+    { name: 'doneness', max: 60, earned: a, deductions: a < 60 ? [{ reason: why, points: 60 - a }] : [] },
+    { name: 'peel', max: 40, earned: b, deductions: b < 40 ? [{ reason: 'cracked', points: 40 - b }] : [] }] });
+  appendAttempt(eid, { type: 'grade', assessmentId: 'l1-a1', feedback: '', at: at(), result: graded(70, 40, 30, 'too soft') });
+  appendAttempt(eid, { type: 'correction', assessmentId: 'l1-a1', feedback: '', reason: 'timer was used', at: at(), result: graded(85, 50, 35, 'a bit soft') });
+  fs.appendFileSync(path.join(dir, 'recaps.jsonl'), JSON.stringify({ itemId: 'l1', text: 'Showed timing.\nWeak: peel.', at: at() }) + '\n');
+  // after leaving l1, only l2 messages show in the console
+  let d = await json(`/api/enrollments/${eid}`);
+  assert.deepEqual(d.messages.map((m: any) => m.text), ['about eggs']);
+  assert.equal(d.hasEarlier, true);
+  const p = JSON.parse(fs.readFileSync(path.join(dir, 'progress.json'), 'utf8'));
+  fs.writeFileSync(path.join(dir, 'progress.json'), JSON.stringify({ ...p, position: 'l2' }));
+  d = await json(`/api/enrollments/${eid}`);
+  assert.deepEqual(d.messages, []);
+
+  const item = await json(`/api/enrollments/${eid}/items/l1`);
+  assert.deepEqual(item.item, { id: 'l1', title: 'Boil your eggs', kind: 'lesson' });
+  assert.equal(item.recap, 'Showed timing.\nWeak: peel.');
+  assert.deepEqual(item.keyTerms, ['Rolling boil', 'Ice bath']);
+  assert.deepEqual(item.messages.map((m: any) => m.text), ['about eggs']);
+  assert.equal(item.grades.length, 1);
+  const g = item.grades[0];
+  assert.deepEqual([g.assessmentId, g.kind, g.total, g.passed, g.critical, g.correctionReason], ['l1-a1', 'assessment', 85, true, false, 'timer was used']);
+  assert.deepEqual(g.items[0], { name: 'doneness', earned: 50, max: 60, deductions: [{ reason: 'a bit soft', points: 10 }] });
+
+  const l2 = await json(`/api/enrollments/${eid}/items/l2`);
+  assert.deepEqual([l2.recap, l2.keyTerms, l2.grades, l2.messages], [null, [], [], []]);
+
+  const earlier = await json(`/api/enrollments/${eid}/items/earlier`);
+  assert.deepEqual(earlier.messages.map((m: any) => m.text), ['legacy words']);
+  assert.deepEqual([earlier.recap, earlier.grades], [null, []]);
+  assert.equal((await fetch(`${base}/api/enrollments/${eid}/items/nope`)).status, 404);
+});

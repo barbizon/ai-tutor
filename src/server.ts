@@ -3,12 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './paths.ts';
-import { listCourses, loadCourse } from './courses.ts';
+import { listCourses, loadCourse, readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import {
-  createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, runNumber, runsOf, saveProgress,
+  createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, runNumber, runsOf, saveProgress,
 } from './enrollment.ts';
-import type { Engine, Progress } from './enrollment.ts';
+import type { AttemptRecord, Engine, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { isBusy, runTurn, stopTurn } from './session.ts';
 import { isPass } from './grading.ts';
@@ -98,6 +98,7 @@ function detailJson(eid: string) {
   const p = enrollmentOr404(eid);
   const course = courseOr404(p.courseId);
   const attempts = readAttempts(eid);
+  const messages = readMessages(eid);
   return {
     course: {
       id: course.id, title: course.title, icon: course.icon, color: course.color, modules: course.modules,
@@ -110,7 +111,46 @@ function detailJson(eid: string) {
       critical: s.result.critical, passed: isPass(s.result, p.passMark),
     })),
     stage: stageOf(course, p, attempts),
-    messages: readMessages(eid),
+    messages: messages.filter((m) => m.itemId === p.position),
+    hasEarlier: messages.some((m) => !m.itemId),
+  };
+}
+
+// bold term names of the lesson's "## Key terms" section
+function keyTerms(course: Course, item: Course['items'][number]): string[] {
+  const text = readCourseFile(course, item.file);
+  const start = text.search(/^## Key terms/m);
+  if (start < 0) return [];
+  const section = text.slice(start).split('\n').slice(1);
+  const end = section.findIndex((l) => l.startsWith('## '));
+  const body = (end < 0 ? section : section.slice(0, end)).join('\n');
+  return [...body.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => m[1]);
+}
+
+// what happened in one lesson, or in the messages from before lessons were tagged ('earlier')
+function itemJson(eid: string, itemId: string) {
+  const p = enrollmentOr404(eid);
+  const course = courseOr404(p.courseId);
+  const messages = readMessages(eid);
+  if (itemId === 'earlier') {
+    return { item: { id: 'earlier', title: 'Earlier conversation', kind: null }, recap: null, keyTerms: [], grades: [],
+      messages: messages.filter((m) => !m.itemId) };
+  }
+  const item = course.items.find((i) => i.id === itemId);
+  if (!item) throw new HttpError(404, 'item not found');
+  const attempts = readAttempts(eid);
+  const corrections = attempts.filter((a): a is Exclude<AttemptRecord, { type: 'rubric' }> => a.type === 'correction');
+  const grades = effectiveScores(attempts).filter((s) => s.gateId === item.id).map((s) => ({
+    assessmentId: s.assessmentId, attempt: attemptNumber(s.assessmentId), kind: s.kind, total: s.result.total,
+    critical: s.result.critical, passed: isPass(s.result, p.passMark),
+    items: s.result.items.map((i) => ({ name: i.name, earned: i.earned, max: i.max, deductions: i.deductions })),
+    correctionReason: corrections.findLast((a) => a.assessmentId === s.assessmentId)?.reason ?? null,
+  }));
+  return {
+    item: { id: item.id, title: item.title, kind: item.kind },
+    recap: readRecaps(eid).find((r) => r.itemId === item.id)?.text ?? null,
+    keyTerms: keyTerms(course, item), grades,
+    messages: messages.filter((m) => m.itemId === item.id),
   };
 }
 
@@ -131,6 +171,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
 
   if (kind !== 'enrollments' || !id) throw new HttpError(404, 'not found');
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id));
+  if (req.method === 'GET' && action === 'items' && parts.length === 5) return send(res, 200, itemJson(id, decodeURIComponent(parts[4])));
   const p = enrollmentOr404(id);
 
   if (req.method === 'PATCH' && action === 'settings') {

@@ -256,10 +256,33 @@ reasoning, deciding to advance). Everything mechanical is app code.
 
 ### 6.11 Course creator (after the runner works)
 
-A second mode in the same chat. The AI interviews the author (audience,
-outcomes, modules/lessons, exercises, rubrics, pass mark, tutor persona,
-hands-on needs) and writes a course folder in the §6.2 format, then validates it
-with the course loader. Re-running the creator on an existing course edits it.
+A second mode in the same chat. The author only explains what the course is;
+the AI interviews them (audience, outcomes, depth/style, hands-on needs, pass
+mark) and generates EVERY resource itself: course.yaml, tutor persona and
+course-specific instructions, placement, modules, lessons (key terms, learn,
+practice with deliverable/format/example/judging, evidence, rubric guidance,
+tutor notes), exams with rubric splits, templates, and env/ for hands-on work.
+Re-running the creator on an existing course edits it.
+
+Prerequisites already in place for it:
+- **Course format spec** (`docs/course-format.md`): every file and section, what
+  it must contain, with examples — the builder's authoring contract.
+- **Validator** (`npm run validate-course <id>`): structure, required sections,
+  rubric splits sum to 100, every key term used by a task is taught in that
+  lesson or earlier. The builder runs it on its own output and fixes errors.
+- **Correction log + Course insights** (§6.12): evidence for improving a
+  generated course after real runs; the builder can read it when revising.
+
+### 6.12 Guidance and correction log
+
+- Tutor guides by default (explain, walk through, give the next step); it asks
+  the learner to answer or correct only at real decision points and at the
+  lesson's closing gate.
+- Every correction is logged via `log_correction` (lesson, concept, what the
+  learner said, correct version, cause: unclear-material | missing-prerequisite
+  | misconception | slip | tutor-error); grade corrections are logged too.
+- "Course insights" page aggregates corrections across all runs of a course,
+  per lesson and concept, so the author can fix the course material.
 
 ## 7. Decided by the owner
 

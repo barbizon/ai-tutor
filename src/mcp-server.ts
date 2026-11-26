@@ -46,8 +46,8 @@ server.registerTool('correct_grade', {
 }, (a) => reply(tools.correctGrade(enrollmentId, { assessmentId: a.assessment_id, items: a.items, critical: a.critical, reason: a.reason })));
 
 server.registerTool('advance', {
-  description: 'Move to the next lesson id (or "completed"), or back to an earlier one. The app refuses if a gate is not passed.',
-  inputSchema: { to: z.string() },
+  description: 'Move to the next lesson id (or "completed"), or back to an earlier one. The app refuses if a gate is not passed. recap: 2-3 short lines about the lesson you are leaving: what the learner showed they know, and what stayed weak. It is stored only when the move succeeds.',
+  inputSchema: { to: z.string(), recap: z.string().describe('2-3 short lines: what the learner showed, what stayed weak') },
 }, (a) => reply(tools.advance(enrollmentId, a)));
 
 server.registerTool('save_checkpoint', {

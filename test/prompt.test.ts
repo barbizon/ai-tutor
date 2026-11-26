@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
-import { appendAttempt, appendNote, createEnrollment } from '../src/enrollment.ts';
+import { appendAttempt, appendNote, appendRecap, createEnrollment } from '../src/enrollment.ts';
 import { buildSystemPrompt, buildTurnMessage } from '../src/prompt.ts';
 
 // tests use fixture courses, never the real ones
@@ -97,4 +97,16 @@ test('"knows:" notes are always kept even beyond the last 15 entries', () => {
   const prompt = buildSystemPrompt(course, p);
   assert.match(prompt, /- knows: functional requirement, SLA/);
   assert.equal((prompt.match(/^- note \d+/gm) ?? []).length, 15);
+});
+
+test('digest lists passed lessons after the scores, flattened and cut at 200 chars', () => {
+  const course = loadCourse('boiled-eggs');
+  const p = createEnrollment(course, 80, 'claude', 'sonnet');
+  assert.ok(!buildSystemPrompt(course, p).includes('Passed lessons:'));
+  appendRecap(p.id, { itemId: 'l1', text: 'Showed: timing.\nWeak: ice bath.', at: '2026-11-26T10:00:00.000Z' });
+  appendRecap(p.id, { itemId: 'l2', text: 'x'.repeat(300), at: '2026-11-26T11:00:00.000Z' });
+  const prompt = buildSystemPrompt(course, { ...p, position: 'completed' });
+  assert.match(prompt, /Passed lessons:\n- l1 Boil your eggs: Showed: timing\. Weak: ice bath\.\n- l2 Fix what went wrong: x{200}\n/);
+  assert.ok(!prompt.includes('x'.repeat(201)));
+  assert.ok(prompt.indexOf('Last scores:') < prompt.indexOf('Passed lessons:'));
 });

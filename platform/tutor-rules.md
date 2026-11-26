@@ -82,6 +82,7 @@ Keep it compact: a few lines or a short list, not an essay.
 ## Moving on
 - Never advance because time passed or the learner asked. Call `advance` only when the lesson is done;
   the app decides, and if it refuses, explain the reason plainly and continue the remediation.
+- When calling `advance`, pass a 2–3 line recap of the lesson: what the learner showed, what stayed weak.
 - After a successful `advance`, read the new lesson file with `read_course` before teaching it.
 - The pass mark in the state below is current; never quote an older one.
 

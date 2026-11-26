@@ -19,7 +19,9 @@ export type AttemptRecord =
   | { type: 'rubric'; assessmentId: string; gateId: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[]; at: string }
   | { type: 'grade' | 'correction'; assessmentId: string; result: Result; feedback: string; reason?: string; at: string };
 
-export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string };
+// itemId: the enrollment position when the message was written; messages from before this existed have none ("earlier")
+export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string; itemId?: string };
+export type Recap = { itemId: string; text: string; at: string };
 
 export function enrollmentDir(eid: string): string {
   return path.join(dataDir(), 'enrollments', eid);
@@ -89,11 +91,23 @@ export function readAttempts(eid: string): AttemptRecord[] {
 }
 
 export function appendMessage(eid: string, m: Message): void {
-  fs.appendFileSync(file(eid, 'messages.jsonl'), JSON.stringify(m) + '\n');
+  const tagged: Message = { ...m, itemId: m.itemId ?? getProgress(eid)?.position };
+  fs.appendFileSync(file(eid, 'messages.jsonl'), JSON.stringify(tagged) + '\n');
 }
 
 export function readMessages(eid: string): Message[] {
   return readJsonl<Message>(path.join(enrollmentDir(eid), 'messages.jsonl'));
+}
+
+export function appendRecap(eid: string, r: Recap): void {
+  fs.appendFileSync(file(eid, 'recaps.jsonl'), JSON.stringify(r) + '\n');
+}
+
+// the latest recap per item (an item left twice keeps its newest), in the order the items were first left
+export function readRecaps(eid: string): Recap[] {
+  const latest = new Map<string, Recap>();
+  for (const r of readJsonl<Recap>(path.join(enrollmentDir(eid), 'recaps.jsonl'))) latest.set(r.itemId, r);
+  return [...latest.values()];
 }
 
 export function readNotes(eid: string): string {

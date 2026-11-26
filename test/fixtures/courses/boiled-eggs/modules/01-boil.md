@@ -1,5 +1,9 @@
 # Boil your eggs
 
+## Key terms (teach before asking)
+- **Rolling boil**: big steady bubbles.
+- **Ice bath**: bowl of ice water that stops the cooking.
+
 ## Ask
 Target doneness: soft, jammy or hard? (Optionally: stove type, how many eggs.)
 
