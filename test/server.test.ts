@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type http from 'node:http';
 import { createServer } from '../src/server.ts';
-import { appendAttempt, appendMessage, writeCheckpoint } from '../src/enrollment.ts';
+import { appendAttempt, appendCorrection, appendMessage, writeCheckpoint } from '../src/enrollment.ts';
 
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
@@ -296,4 +296,36 @@ test('current lesson messages only; item endpoint returns recap, key terms, grad
   assert.deepEqual(earlier.messages.map((m: any) => m.text), ['legacy words']);
   assert.deepEqual([earlier.recap, earlier.grades], [null, []]);
   assert.equal((await fetch(`${base}/api/enrollments/${eid}/items/nope`)).status, 404);
+});
+
+test('insights: empty when nothing was corrected', async () => {
+  const d = await json('/api/courses/two-modules/insights');
+  assert.deepEqual([d.items, d.recent], [[], []]);
+  assert.deepEqual(Object.values(d.totals), [0, 0, 0, 0, 0]);
+  assert.equal((await fetch(base + '/api/courses/nope/insights')).status, 404);
+});
+
+test('insights aggregate two runs in course order, grouped by concept, with cause totals', async () => {
+  const a = (await enroll('two-modules')).id;
+  const b = (await enroll('two-modules')).id;
+  await post(`/api/enrollments/${b}/bin`, {});             // a binned run still counts
+  const log = (eid: string, itemId: string, concept: string, cause: string, n: number) => appendCorrection(eid, {
+    itemId, enrollmentId: eid, courseId: 'two-modules', at: new Date(Date.UTC(2026, 10, n)).toISOString(),
+    concept, learnerSaid: `said ${n}`, correction: `fix ${n}`, cause: cause as any });
+  log(a, 'y1', 'Retries', 'slip', 1);                       // logged first, but y1 comes after x1 in the course
+  log(a, 'x1', 'Idempotency', 'misconception', 2);
+  log(b, 'x1', 'idempotency ', 'unclear-material', 3);      // same concept, other case and run
+  log(b, 'x1', 'SLO', 'tutor-error', 4);
+  log(b, 'x1', 'Idempotency', 'misconception', 5);
+  log(b, 'x1', 'Idempotency', 'slip', 6);
+  const d = await json('/api/courses/two-modules/insights');
+  assert.deepEqual(d.items.map((i: any) => [i.itemId, i.count]), [['x1', 5], ['y1', 1]]);
+  assert.deepEqual(d.totals, { 'unclear-material': 1, 'missing-prerequisite': 0, misconception: 2, slip: 2, 'tutor-error': 1 });
+  const idem = d.items[0].concepts[0];
+  assert.deepEqual([idem.concept, idem.count], ['Idempotency', 4]);
+  assert.deepEqual(idem.causes, { 'unclear-material': 1, 'missing-prerequisite': 0, misconception: 2, slip: 1, 'tutor-error': 0 });
+  assert.deepEqual(idem.examples.map((e: any) => [e.learnerSaid, e.run]), [['said 6', 'Run 2'], ['said 5', 'Run 2'], ['said 3', 'Run 2']]);
+  assert.equal(d.recent.length, 6);
+  assert.equal(d.recent[0].learnerSaid, 'said 6');
+  assert.equal(d.recent[0].itemTitle, 'Lesson X1');
 });

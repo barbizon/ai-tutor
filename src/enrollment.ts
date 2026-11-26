@@ -21,6 +21,10 @@ export type AttemptRecord =
 
 // itemId: the enrollment position when the message was written; messages from before this existed have none ("earlier")
 export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string; itemId?: string };
+export const CAUSES = ['unclear-material', 'missing-prerequisite', 'misconception', 'slip', 'tutor-error'] as const;
+export type Cause = typeof CAUSES[number];
+export type Correction = { itemId: string; enrollmentId: string; courseId: string; at: string;
+  concept: string; learnerSaid: string; correction: string; cause: Cause };
 export type Recap = { itemId: string; text: string; at: string };
 
 export function enrollmentDir(eid: string): string {
@@ -97,6 +101,14 @@ export function appendMessage(eid: string, m: Message): void {
 
 export function readMessages(eid: string): Message[] {
   return readJsonl<Message>(path.join(enrollmentDir(eid), 'messages.jsonl'));
+}
+
+export function appendCorrection(eid: string, c: Correction): void {
+  fs.appendFileSync(file(eid, 'corrections.jsonl'), JSON.stringify(c) + '\n');
+}
+
+export function readCorrections(eid: string): Correction[] {
+  return readJsonl<Correction>(path.join(enrollmentDir(eid), 'corrections.jsonl'));
 }
 
 export function appendRecap(eid: string, r: Recap): void {

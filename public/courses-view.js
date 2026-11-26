@@ -4,13 +4,16 @@ const binRuns = (c) => c.runs.filter((r) => r.binnedAt);   // runs come oldest f
 const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
 function shell(active, courses, content) {
+  const insightsId = courses[0]?.id ?? '';
   const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}` },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return layout(
     el('nav', {},
       el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor'),
-      el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'))),
+      el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
+        el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}` },
+          el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')))),
     el('main', { class: 'content' }, ...content));
 }
 
@@ -129,6 +132,7 @@ async function showAll(courses, reload) {
       badge = el('span', { class: 'ribbon bin' }, 'In recycle bin');
       actions = [restoreBtn(binned.at(-1).id, reload)];
     }
+    actions.push(el('button', { onclick: () => { location.hash = `#/insights/${c.id}`; } }, 'Insights'));
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description),
@@ -160,9 +164,9 @@ async function showBin(courses, reload) {
 
 const SCREENS = { my: showMy, all: showAll, bin: showBin };
 
-async function showCatalog(screen) {
+async function showCatalog(screen, courseId) {
   const courses = await api('/courses');
-  const content = await SCREENS[screen](courses, () => showCatalog(screen));
+  const content = screen === 'insights' ? await showInsights(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
   app.replaceChildren(shell(screen, courses, content));
 }
 

@@ -3,12 +3,14 @@ import type { Course } from './courses.ts';
 import { computeResult, isPass, validateRubric } from './grading.ts';
 import type { Deduction, Result, RubricItem } from './grading.ts';
 import {
-  appendAttempt, appendNote, appendRecap, getProgress, readAttempts, readMessages, saveProgress, writeCheckpoint,
+  appendAttempt, appendCorrection, appendNote, appendRecap, getProgress, readAttempts, readMessages, saveProgress, writeCheckpoint,
 } from './enrollment.ts';
-import type { AttemptRecord, Progress } from './enrollment.ts';
+import { CAUSES } from './enrollment.ts';
+import type { AttemptRecord, Cause, Progress } from './enrollment.ts';
 
 export const TOOL_NAMES = [
   'publish_rubric', 'record_grade', 'correct_grade', 'advance', 'save_checkpoint', 'note_learner', 'read_course',
+  'log_correction',
 ];
 
 export type ToolResult = { ok: boolean; text: string };
@@ -107,6 +109,18 @@ export function recordGrade(eid: string, a: { assessmentId: string; items: Grade
   return ok(describe(eid, a.assessmentId, result));
 }
 
+// the app adds where and when: current position, enrollment, course
+function addCorrection(eid: string, a: { concept: string; learnerSaid: string; correction: string; cause: Cause }): void {
+  const { course, p } = state(eid);
+  appendCorrection(eid, { itemId: p.position, enrollmentId: eid, courseId: course.id, at: new Date().toISOString(), ...a });
+}
+
+export function logCorrection(eid: string, a: { concept: string; learnerSaid: string; correction: string; cause: string }): ToolResult {
+  if (!CAUSES.includes(a.cause as Cause)) return no(`cause must be one of: ${CAUSES.join(', ')}`);
+  addCorrection(eid, { ...a, cause: a.cause as Cause });
+  return ok('Logged.');
+}
+
 export function correctGrade(eid: string, a: { assessmentId: string; items: GradeItems; critical: boolean; reason: string }): ToolResult {
   const { attempts, rubric, result } = gradeCommon(eid, a.assessmentId, a.items, a.critical);
   if (!rubric) return no(result as string);
@@ -114,6 +128,7 @@ export function correctGrade(eid: string, a: { assessmentId: string; items: Grad
   if (!a.reason.trim()) return no('a correction needs a reason');
   if (typeof result === 'string') return no(result);
   appendAttempt(eid, { type: 'correction', assessmentId: a.assessmentId, result, feedback: '', reason: a.reason, at: new Date().toISOString() });
+  addCorrection(eid, { concept: 'grading', learnerSaid: `challenged grade ${a.assessmentId}`, correction: a.reason, cause: 'tutor-error' });
   return ok(describe(eid, a.assessmentId, result));
 }
 

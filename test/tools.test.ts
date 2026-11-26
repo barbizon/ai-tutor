@@ -5,10 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import {
-  appendMessage, createEnrollment, enrollmentDir, getProgress, readAttempts, readMessages, readRecaps, saveProgress,
+  appendMessage, createEnrollment, enrollmentDir, getProgress, readAttempts, readCorrections, readMessages, readRecaps, saveProgress,
 } from '../src/enrollment.ts';
 import {
-  advance, correctGrade, gateStatus, publishRubric, readCourse, recordGrade, stageOf,
+  advance, correctGrade, gateStatus, logCorrection, publishRubric, readCourse, recordGrade, stageOf,
 } from '../src/tools.ts';
 
 // tests use fixture courses, never the real ones
@@ -168,4 +168,24 @@ test('messages are tagged with the position and a successful advance stores the 
 test('advance blocked by the gate stores no recap', () => {
   assert.equal(advance(ID, { to: 'l2', recap }).ok, false);
   assert.equal(readRecaps(ID).length, 0);
+});
+
+test('log_correction stores the entry with position, run, course and time', () => {
+  const r = logCorrection(ID, { concept: 'idempotency', learnerSaid: 'a queue delivers once', correction: 'at-least-once', cause: 'misconception' });
+  assert.ok(r.ok, r.text);
+  const [c] = readCorrections(ID);
+  assert.deepEqual([c.itemId, c.enrollmentId, c.courseId, c.concept, c.learnerSaid, c.correction, c.cause],
+    ['l1', ID, 'boiled-eggs', 'idempotency', 'a queue delivers once', 'at-least-once', 'misconception']);
+  assert.ok(c.at);
+  assert.equal(logCorrection(ID, { concept: 'x', learnerSaid: 'y', correction: 'z', cause: 'bored' }).ok, false);
+  assert.equal(readCorrections(ID).length, 1);
+});
+
+test('correct_grade logs a tutor-error correction with the reason', async () => {
+  const id = await gradedAssessment('assessment', 30);
+  const r = correctGrade(ID, { assessmentId: id, critical: false, reason: 'the answer did cover it',
+    items: [{ name: 'a', deductions: [] }, { name: 'b', deductions: [] }] });
+  assert.ok(r.ok, r.text);
+  const [c] = readCorrections(ID);
+  assert.deepEqual([c.concept, c.cause, c.correction, c.itemId], ['grading', 'tutor-error', 'the answer did cover it', 'l1']);
 });

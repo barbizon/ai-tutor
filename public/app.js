@@ -21,8 +21,9 @@ async function route() {
   hideTip();
   root.classList.remove('in-console');
   document.getElementById('scores-pop')?.remove();
-  const screen = location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
-  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen)); }
+  const ins = location.hash.match(/^#\/insights(?:\/([\w-]*))?$/);
+  const screen = ins ? 'insights' : location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
+  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, ins?.[1])); }
   catch (x) { app.replaceChildren(el('div', { class: 'content error' }, x.message)); }
 }
 window.addEventListener('hashchange', route);

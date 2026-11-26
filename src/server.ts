@@ -13,12 +13,14 @@ import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { isBusy, runTurn, stopTurn } from './session.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
+import { courseInsights } from './insights.ts';
 
 const STATIC: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/util.js': ['util.js', 'text/javascript; charset=utf-8'],
   '/courses-view.js': ['courses-view.js', 'text/javascript; charset=utf-8'],
+  '/insights-view.js': ['insights-view.js', 'text/javascript; charset=utf-8'],
   '/console-view.js': ['console-view.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
@@ -159,6 +161,11 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   const [, kind, id, action] = parts;
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson());
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson());
+
+  if (req.method === 'GET' && kind === 'courses' && action === 'insights' && parts.length === 4) {
+    courseOr404(id);
+    return send(res, 200, courseInsights(id));
+  }
 
   // a new run of a course, for both "Start" and "Start over"
   if (req.method === 'POST' && kind === 'courses' && action === 'enroll') {

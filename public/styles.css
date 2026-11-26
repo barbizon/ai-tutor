@@ -299,3 +299,28 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .map li.viewing { background: var(--accent-soft); }
 .map li.earlier { margin-bottom: 4px; font-size: 12px; }
 @media (max-width: 760px) { .record { padding: 16px; } }
+
+/* course insights */
+.ins-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 16px; }
+.ins-picker { min-width: 0; max-width: 100%; }
+.ins-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.cause-tile { border-left: 4px solid var(--cause); }
+.ins-list { display: grid; gap: 16px; }
+.ins-card { display: grid; gap: 12px; padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.ins-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.ins-head h2 { font-size: 17px; letter-spacing: -.01em; color: var(--accent-strong); }
+.concept { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.concept-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.concept-count { font-weight: 600; color: var(--muted); font-size: 13px; }
+.cause-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cause { padding: 0 8px; border-radius: 6px; background: color-mix(in srgb, var(--cause) 14%, #fff); color: color-mix(in srgb, var(--cause) 70%, #000); font-size: 12px; font-weight: 500; line-height: 20px; }
+.examples { margin: 0; padding-left: 18px; font-size: 13.5px; }
+.examples li { overflow-wrap: anywhere; }
+.ex-meta { margin-left: 8px; font-size: 12px; white-space: nowrap; }
+.cause.unclear-material, .cause-tile.unclear-material { --cause: #c98a12; }
+.cause.missing-prerequisite, .cause-tile.missing-prerequisite { --cause: #2f7fd1; }
+.cause.misconception, .cause-tile.misconception { --cause: #d64545; }
+.cause.slip, .cause-tile.slip { --cause: #6b7280; }
+.cause.tutor-error, .cause-tile.tutor-error { --cause: #5b4bd6; }
+@media (max-width: 760px) { .ins-card { padding: 16px; } .ins-tiles { grid-template-columns: repeat(2, 1fr); } }
+.card-actions button { white-space: nowrap; }

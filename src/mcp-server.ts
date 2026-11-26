@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { CAUSES } from './enrollment.ts';
 import * as tools from './tools.ts';
 import type { ToolResult } from './tools.ts';
 
@@ -64,5 +65,15 @@ server.registerTool('read_course', {
   description: 'Read another file of the course by relative path (for example course.yaml or a lesson file).',
   inputSchema: { path: z.string() },
 }, (a) => reply(tools.readCourse(enrollmentId, a)));
+
+server.registerTool('log_correction', {
+  description: 'Log a correction: call once every time you correct the learner or correct yourself, with your honest guess of the cause.',
+  inputSchema: {
+    concept: z.string(),
+    learnerSaid: z.string().describe('short paraphrase of what the learner said'),
+    correction: z.string().describe('the correct version, short'),
+    cause: z.enum(CAUSES),
+  },
+}, (a) => reply(tools.logCorrection(enrollmentId, a)));
 
 await server.connect(new StdioServerTransport());
