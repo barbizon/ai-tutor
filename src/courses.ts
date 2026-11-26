@@ -1,0 +1,54 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { parse } from 'yaml';
+import { coursesDir } from './paths.ts';
+
+export type RubricSplit = Record<string, number>;
+export type Item = { id: string; kind: 'lesson' | 'exam'; title: string; moduleId: string;
+                     file: string; gated: boolean; rubricSplit?: RubricSplit };
+export type Course = { id: string; title: string; description: string; audience: string;
+                       defaultPassMark: number; dir: string;
+                       modules: { id: string; title: string; file: string }[];
+                       items: Item[] };
+
+type RawLesson = { id: string; title: string; file: string; gate?: boolean };
+type RawExam = { id: string; title: string; file: string; rubricSplit: RubricSplit };
+type RawModule = { id: string; title: string; file: string; lessons?: RawLesson[]; exam?: RawExam };
+
+export function loadCourse(id: string): Course {
+  const dir = path.join(coursesDir(), id);
+  const manifest = path.join(dir, 'course.yaml');
+  if (!fs.existsSync(manifest)) throw new Error(`course not found: ${id}`);
+  const raw = parse(fs.readFileSync(manifest, 'utf8'));
+  if (!raw || raw.id !== id || !Array.isArray(raw.modules)) throw new Error(`invalid course.yaml in ${id}`);
+  const modules: Course['modules'] = [];
+  const items: Item[] = [];
+  for (const m of raw.modules as RawModule[]) {
+    modules.push({ id: m.id, title: m.title, file: m.file });
+    for (const l of m.lessons ?? []) {
+      items.push({ id: l.id, kind: 'lesson', title: l.title, moduleId: m.id, file: l.file, gated: l.gate === true });
+    }
+    if (m.exam) {
+      const e = m.exam;
+      items.push({ id: e.id, kind: 'exam', title: e.title, moduleId: m.id, file: e.file, gated: true, rubricSplit: e.rubricSplit });
+    }
+  }
+  return {
+    id, title: raw.title, description: raw.description ?? '', audience: raw.audience ?? '',
+    defaultPassMark: raw.defaultPassMark ?? 80, dir, modules, items,
+  };
+}
+
+export function listCourses(): Course[] {
+  const root = coursesDir();
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root, { withFileTypes: true })
+    .filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'course.yaml')))
+    .map((d) => loadCourse(d.name));
+}
+
+export function readCourseFile(course: Course, relPath: string): string {
+  const full = path.resolve(course.dir, relPath);
+  if (full !== course.dir && !full.startsWith(course.dir + path.sep)) throw new Error('path escapes the course folder');
+  return fs.readFileSync(full, 'utf8');
+}
