@@ -66,6 +66,16 @@ modules:
       rubricSplit: { concepts: 20, practical: 45, risks: 20, defense: 15 }   # must sum to 100
 ```
 
+The full authoring contract (every file, field and lesson section) is in [docs/course-format.md](docs/course-format.md).
+Check a course before using it:
+
+```
+npm run validate-course -- <id>
+```
+
+It prints errors (missing files or sections, rubricSplit not 100, malformed key terms; exit code 1) and warnings
+(a bold term in Practice or Evidence that no lesson has taught yet).
+
 Lesson files can be short outlines (`## Learn`, `## Practice`, `## Evidence`, `## Rubric guidance`); the tutor expands them.
 
 ## Fake engine

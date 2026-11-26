@@ -1,0 +1,15 @@
+id: forward-term
+title: forward-term
+style: deep
+modules:
+  - id: m1
+    title: M
+    file: module.md
+    lessons:
+      - { id: a1, title: A1, file: a1.md, gate: true }
+      - { id: a2, title: A2, file: a2.md, gate: true }
+    exam:
+      id: exam-m1
+      title: Exam
+      file: exam.md
+      rubricSplit: { concepts: 50, design: 50 }
