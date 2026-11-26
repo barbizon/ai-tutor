@@ -35,27 +35,14 @@ function fillStepsDialog(c) {
 async function showBuilder(bid) {
   const courses = await api('/courses');
   if (!bid) return showBuilderList(courses);
+  if (bid === 'new') return showNewCourse(courses);
   return showBuild(courses, bid);
 }
 
-/* ---------- list + new course ---------- */
+/* ---------- list of builds ---------- */
 async function showBuilderList(courses) {
   const builds = await api('/builds');
-  const title = el('input', { type: 'text', placeholder: 'e.g. Intro to Kubernetes' });
-  const desc = el('textarea', { rows: 5, placeholder: 'Who is it for, what should they be able to do, anything the course must cover.' });
-  const model = modelSelect();
-  const err = el('div', { class: 'error' });
-  const start = el('button', { class: 'primary', onclick: async () => {
-    err.textContent = '';
-    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, model: model.value }); location.hash = `#/builder/${b.id}`; }
-    catch (x) { err.textContent = x.message; }
-  } }, 'Start interview');
-  const form = el('section', { class: 'bld-form' },
-    el('h2', {}, 'New course'),
-    el('p', { class: 'muted' }, 'The AI interviews you, proposes an outline, then writes the whole course as a draft you review before publishing.'),
-    el('label', {}, 'Title', title), el('label', {}, 'Description', desc), el('label', {}, 'Model', model), err,
-    el('div', { class: 'modal-actions' }, start));
-
+  const create = el('button', { class: 'primary', onclick: () => { location.hash = '#/builder/new'; } }, '+ Create new course');
   const list = el('div', { class: 'bld-list' });
   for (const b of builds) {
     const row = el('article', { class: 'bld-row' },
@@ -73,11 +60,41 @@ async function showBuilderList(courses) {
         } }, 'Delete')));
     list.append(row);
   }
-  const right = builds.length ? list
-    : empty('🛠️', 'No builds yet', 'Describe a course on the left and the builder will take it from there.');
+  const body = builds.length ? list
+    : empty('🛠️', 'No courses in the builder yet', 'Describe a course and the AI will interview you, propose an outline and write it.', create.cloneNode(true));
+  if (!builds.length) body.querySelector('button').onclick = create.onclick;
   app.replaceChildren(shell('builder', courses, [
-    header('Course builder', 'Create a course with the AI, or add missing steps to an existing one.'),
-    el('div', { class: 'bld-home' }, form, right)]));
+    el('div', { class: 'bld-list-head' },
+      header('Course builder', 'Courses you are creating with the AI, and missing steps being added to existing ones.'), builds.length ? create : ''),
+    body]));
+}
+
+/* ---------- new course: its own full-width screen ---------- */
+async function showNewCourse(courses) {
+  const title = el('input', { type: 'text', placeholder: 'e.g. Intro to Kubernetes' });
+  const desc = el('textarea', { rows: 10, placeholder: 'Who is it for, what should they be able to do afterwards, how deep, anything the course must cover or skip.' });
+  const model = modelSelect();
+  const err = el('div', { class: 'error' });
+  const start = el('button', { class: 'primary', onclick: async () => {
+    err.textContent = '';
+    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, model: model.value }); location.hash = `#/builder/${b.id}`; }
+    catch (x) { err.textContent = x.message; }
+  } }, 'Start interview');
+  const form = el('section', { class: 'bld-form bld-form-wide' },
+    el('label', {}, 'Title', title),
+    el('label', {}, 'Description', desc),
+    el('label', { class: 'bld-model' }, 'Model', model),
+    el('ol', { class: 'bld-steps muted' },
+      el('li', {}, 'The AI asks only what it still needs.'),
+      el('li', {}, 'It proposes an outline for you to approve.'),
+      el('li', {}, 'It writes every lesson, checks it, and you publish.')),
+    err,
+    el('div', { class: 'modal-actions' },
+      el('button', { onclick: () => { location.hash = '#/builder'; } }, 'Cancel'), start));
+  app.replaceChildren(shell('builder', courses, [
+    el('div', { class: 'bld-list-head' },
+      el('header', { class: 'page-head' }, el('a', { class: 'crumb', href: '#/builder' }, '← Course builder'), el('h1', {}, 'New course'))),
+    form]));
   title.focus();
 }
 

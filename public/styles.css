@@ -407,7 +407,12 @@ label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(-
 label input, label select, label textarea { font-weight: 400; font-size: 15px; width: 100%; }
 label textarea { resize: vertical; line-height: 1.5; }
 
-.bld-home { display: grid; grid-template-columns: minmax(300px, 400px) 1fr; gap: 24px; align-items: start; }
+.bld-list-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bld-list-head .page-head h1 { margin-top: 4px; }
+.bld-form-wide { width: 100%; }
+.bld-form-wide textarea { min-height: 220px; resize: vertical; }
+.bld-model { max-width: 320px; }
+.bld-steps { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }
 .bld-form { display: grid; gap: 14px; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
 .bld-form h2 { font-size: 18px; color: var(--accent-strong); }
 .bld-form p { margin: -6px 0 0; font-size: 14px; }
@@ -500,7 +505,6 @@ label textarea { resize: vertical; line-height: 1.5; }
 .file-empty { padding: 24px; }
 
 @media (max-width: 1000px) {
-  .bld-home { grid-template-columns: 1fr; }
   .bld-chat { flex-direction: column-reverse; }
   .bld-outline { width: auto; max-height: 42%; margin: 8px 12px 0; }
   .bld-files { grid-template-columns: 1fr; }
@@ -527,3 +531,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 @media (max-width: 760px) {
   .bld-title { flex: 1; min-width: 0; white-space: normal; }
 }
+.crumb { display: inline-block; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: var(--accent); text-decoration: none; }
+.crumb:hover { text-decoration: underline; }
+.bld-list-head .page-head { flex: 1 1 280px; min-width: 0; }
+.bld-list-head { margin-bottom: 8px; }
