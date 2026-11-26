@@ -10,7 +10,7 @@ export function buildClaudeArgs(o: TurnOptions, newSessionId: string): string[] 
       tutor: {
         command: 'node',
         args: [`${ROOT}/src/mcp-server.ts`],
-        env: { COURSE_ID: o.courseId, AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() },
+        env: { ENROLLMENT_ID: o.enrollmentId, AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() },
       },
     },
   };

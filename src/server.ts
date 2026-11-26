@@ -4,10 +4,11 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT } from './paths.ts';
 import { listCourses, loadCourse } from './courses.ts';
+import type { Course } from './courses.ts';
 import {
-  createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, saveProgress,
+  createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, runNumber, runsOf, saveProgress,
 } from './enrollment.ts';
-import type { Engine } from './enrollment.ts';
+import type { Engine, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { isBusy, runTurn, stopTurn } from './session.ts';
 import { isPass } from './grading.ts';
@@ -61,21 +62,31 @@ function courseOr404(id: string) {
   try { return loadCourse(id); } catch { throw new HttpError(404, 'course not found'); }
 }
 
+function enrollmentOr404(eid: string): Progress {
+  const p = getProgress(eid);
+  if (!p) throw new HttpError(404, 'enrollment not found');
+  return p;
+}
+
+function runJson(c: Course, p: Progress) {
+  const gates = gateStatus(c, p, readAttempts(p.id));
+  const passedGates = Object.values(gates).filter((g) => g === 'passed').length;
+  const gatedCount = Object.keys(gates).length;
+  const item = c.items.find((i) => i.id === p.position);
+  return {
+    id: p.id, runNumber: runNumber(p), startedAt: p.startedAt, binnedAt: p.binnedAt ?? null,
+    percent: gatedCount ? Math.round((passedGates / gatedCount) * 100) : 0,
+    positionTitle: item?.title ?? null, moduleNumber: c.modules.findIndex((m) => m.id === item?.moduleId) + 1,
+    passedGates, gatedCount,
+  };
+}
+
 function listJson() {
-  return listCourses().map((c) => {
-    const p = getProgress(c.id);
-    const gates = p ? gateStatus(c, p, readAttempts(c.id)) : {};
-    return {
-      id: c.id, title: c.title, description: c.description, audience: c.audience, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
-      style: c.style, icon: c.icon, color: c.color,
-      enrollment: p && {
-        passMark: p.passMark, engine: p.engine, model: p.model, position: p.position,
-        positionTitle: c.items.find((i) => i.id === p.position)?.title ?? null, lastActivityAt: p.lastActivityAt, binnedAt: p.binnedAt ?? null,
-        moduleNumber: c.modules.findIndex((m) => m.id === c.items.find((i) => i.id === p.position)?.moduleId) + 1,
-        passedGates: Object.values(gates).filter((g) => g === 'passed').length, gatedCount: Object.keys(gates).length,
-      },
-    };
-  });
+  return listCourses().map((c) => ({
+    id: c.id, title: c.title, description: c.description, audience: c.audience, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
+    style: c.style, icon: c.icon, color: c.color,
+    runs: runsOf(c.id).map((p) => runJson(c, p)),
+  }));
 }
 
 // assessment ids are built as `<gateId>-a<N>` (see publishRubric)
@@ -83,57 +94,52 @@ function attemptNumber(assessmentId: string): number {
   return Number(assessmentId.slice(assessmentId.lastIndexOf('-a') + 2));
 }
 
-function detailJson(id: string) {
-  const course = courseOr404(id);
-  const p = getProgress(id);
-  const attempts = readAttempts(id);
+function detailJson(eid: string) {
+  const p = enrollmentOr404(eid);
+  const course = courseOr404(p.courseId);
+  const attempts = readAttempts(eid);
   return {
     course: {
       id: course.id, title: course.title, icon: course.icon, color: course.color, modules: course.modules,
       items: course.items.map((i) => ({ id: i.id, title: i.title, kind: i.kind, gated: i.gated, moduleId: i.moduleId })),
     },
-    enrollment: p,
-    gates: p ? gateStatus(course, p, attempts) : {},
-    scores: p ? effectiveScores(attempts).map((s) => ({
+    enrollment: { ...p, runNumber: runNumber(p) },
+    gates: gateStatus(course, p, attempts),
+    scores: effectiveScores(attempts).map((s) => ({
       assessmentId: s.assessmentId, gateId: s.gateId, attempt: attemptNumber(s.assessmentId), kind: s.kind, total: s.result.total,
       critical: s.result.critical, passed: isPass(s.result, p.passMark),
-    })) : [],
-    stage: p ? stageOf(course, p, attempts) : null,
-    messages: readMessages(id),
+    })),
+    stage: stageOf(course, p, attempts),
+    messages: readMessages(eid),
   };
 }
 
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
-  const parts = url.pathname.split('/').filter(Boolean);          // ['api','courses',id,action?]
-  const [, , id, action] = parts;
-  if (req.method === 'GET' && parts[1] === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson());
-  if (req.method === 'GET' && parts.length === 2) return send(res, 200, listJson());
-  if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id));
+  const parts = url.pathname.split('/').filter(Boolean);          // ['api', 'courses'|'enrollments'|'dashboard', id?, action?]
+  const [, kind, id, action] = parts;
+  if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson());
+  if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson());
 
-  if (req.method === 'POST' && action === 'enroll') {
+  // a new run of a course, for both "Start" and "Start over"
+  if (req.method === 'POST' && kind === 'courses' && action === 'enroll') {
     const course = courseOr404(id);
     const s = validate(await readJson(req));
-    const engine = s.engine ?? 'claude';
     if (s.passMark === undefined || !s.model) throw new HttpError(400, 'passMark and model are required');
-    const p = getProgress(id);
-    if (p) saveProgress({ ...p, passMark: s.passMark, engine, model: s.model });
-    else createEnrollment(course, s.passMark, engine, s.model);
-    return send(res, 200, detailJson(id).enrollment);
+    const p = createEnrollment(course, s.passMark, s.engine ?? 'claude', s.model);
+    return send(res, 200, { id: p.id, runNumber: runNumber(p) });
   }
 
+  if (kind !== 'enrollments' || !id) throw new HttpError(404, 'not found');
+  if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id));
+  const p = enrollmentOr404(id);
+
   if (req.method === 'PATCH' && action === 'settings') {
-    courseOr404(id);
-    const p = getProgress(id);
-    if (!p) throw new HttpError(404, 'not enrolled');
     const s = validate(await readJson(req));
     saveProgress({ ...p, ...s });
     return send(res, 200, getProgress(id));
   }
 
   if (req.method === 'POST' && (action === 'bin' || action === 'restore')) {
-    courseOr404(id);
-    const p = getProgress(id);
-    if (!p) throw new HttpError(404, 'not enrolled');
     if (action === 'bin') {
       await stopTurn(id);
       saveProgress({ ...getProgress(id)!, binnedAt: new Date().toISOString() });
@@ -144,24 +150,18 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     return send(res, 200, getProgress(id));
   }
 
-  if (req.method === 'DELETE' && action === 'enrollment') {
-    courseOr404(id);
-    if (!getProgress(id)) throw new HttpError(404, 'not enrolled');
+  if (req.method === 'DELETE' && parts.length === 3) {
     await stopTurn(id);
     deleteEnrollment(id);
     return send(res, 200, { ok: true });
   }
 
   if (req.method === 'POST' && action === 'stop') {
-    courseOr404(id);
-    if (!getProgress(id)) throw new HttpError(404, 'not enrolled');
     await stopTurn(id);
     return send(res, 200, { ok: true });
   }
 
   if (req.method === 'POST' && action === 'turn') {
-    courseOr404(id);
-    if (!getProgress(id)) throw new HttpError(404, 'not enrolled');
     const { message } = await readJson(req);
     if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
     if (isBusy(id)) return send(res, 409, { error: 'busy' });

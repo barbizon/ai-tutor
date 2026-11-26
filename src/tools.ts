@@ -65,60 +65,60 @@ export function stageOf(course: Course, p: Progress, attempts: AttemptRecord[]):
   return { name: 'graded', kind: latest.kind, score: scored.result.total, attempt };
 }
 
-function state(courseId: string): { course: Course; p: Progress } {
-  const p = getProgress(courseId);
-  if (!p) throw new Error(`not enrolled in ${courseId}`);
-  return { course: loadCourse(courseId), p };
+function state(eid: string): { course: Course; p: Progress } {
+  const p = getProgress(eid);
+  if (!p) throw new Error(`no enrollment ${eid}`);
+  return { course: loadCourse(p.courseId), p };
 }
 
-export function publishRubric(courseId: string, a: { gateId: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[] }): ToolResult {
-  const course = loadCourse(courseId);
+export function publishRubric(eid: string, a: { gateId: string; kind: 'practice' | 'assessment'; scenario: string; items: RubricItem[] }): ToolResult {
+  const { course } = state(eid);
   const item = course.items.find((i) => i.id === a.gateId);
   if (!item) return no(`unknown gate_id ${a.gateId}`);
   const bad = validateRubric(a.items, item.rubricSplit);
   if (bad) return no(bad);
-  const n = readAttempts(courseId).filter((r) => r.type === 'rubric' && r.gateId === a.gateId).length + 1;
+  const n = readAttempts(eid).filter((r) => r.type === 'rubric' && r.gateId === a.gateId).length + 1;
   const assessmentId = `${a.gateId}-a${n}`;
-  appendAttempt(courseId, { type: 'rubric', assessmentId, gateId: a.gateId, kind: a.kind, scenario: a.scenario, items: a.items, at: new Date().toISOString() });
+  appendAttempt(eid, { type: 'rubric', assessmentId, gateId: a.gateId, kind: a.kind, scenario: a.scenario, items: a.items, at: new Date().toISOString() });
   return ok(`Rubric published as ${assessmentId}. Show it to the learner, then wait for the answer.`);
 }
 
-function gradeCommon(courseId: string, assessmentId: string, items: GradeItems, critical: boolean) {
-  const attempts = readAttempts(courseId);
+function gradeCommon(eid: string, assessmentId: string, items: GradeItems, critical: boolean) {
+  const attempts = readAttempts(eid);
   const rubric = attempts.find((r): r is Rubric => r.type === 'rubric' && r.assessmentId === assessmentId);
   const result = rubric ? computeResult(rubric.items, items, critical) : `no rubric published for ${assessmentId}`;
   return { attempts, rubric, result };
 }
 
-function describe(courseId: string, assessmentId: string, result: Result): string {
-  const { passMark } = state(courseId).p;
+function describe(eid: string, assessmentId: string, result: Result): string {
+  const { passMark } = state(eid).p;
   const verdict = isPass(result, passMark) ? 'PASSED' : 'NOT PASSED';
   return `${assessmentId}: ${result.total}/100, pass mark ${passMark} → ${verdict}${result.critical ? ' (critical misconception)' : ''}`;
 }
 
-export function recordGrade(courseId: string, a: { assessmentId: string; items: GradeItems; critical: boolean; feedback: string }): ToolResult {
-  const { attempts, rubric, result } = gradeCommon(courseId, a.assessmentId, a.items, a.critical);
+export function recordGrade(eid: string, a: { assessmentId: string; items: GradeItems; critical: boolean; feedback: string }): ToolResult {
+  const { attempts, rubric, result } = gradeCommon(eid, a.assessmentId, a.items, a.critical);
   if (!rubric) return no(result as string);
   if (attempts.some((r) => r.type === 'grade' && r.assessmentId === a.assessmentId)) return no(`${a.assessmentId} is already graded; use correct_grade`);
-  const lastLearner = readMessages(courseId).filter((m) => m.role === 'learner').at(-1);
+  const lastLearner = readMessages(eid).filter((m) => m.role === 'learner').at(-1);
   if (!lastLearner || lastLearner.at <= rubric.at) return no("wait for the learner's answer before grading");
   if (typeof result === 'string') return no(result);
-  appendAttempt(courseId, { type: 'grade', assessmentId: a.assessmentId, result, feedback: a.feedback, at: new Date().toISOString() });
-  return ok(describe(courseId, a.assessmentId, result));
+  appendAttempt(eid, { type: 'grade', assessmentId: a.assessmentId, result, feedback: a.feedback, at: new Date().toISOString() });
+  return ok(describe(eid, a.assessmentId, result));
 }
 
-export function correctGrade(courseId: string, a: { assessmentId: string; items: GradeItems; critical: boolean; reason: string }): ToolResult {
-  const { attempts, rubric, result } = gradeCommon(courseId, a.assessmentId, a.items, a.critical);
+export function correctGrade(eid: string, a: { assessmentId: string; items: GradeItems; critical: boolean; reason: string }): ToolResult {
+  const { attempts, rubric, result } = gradeCommon(eid, a.assessmentId, a.items, a.critical);
   if (!rubric) return no(result as string);
   if (!attempts.some((r) => r.type === 'grade' && r.assessmentId === a.assessmentId)) return no(`${a.assessmentId} has no grade to correct`);
   if (!a.reason.trim()) return no('a correction needs a reason');
   if (typeof result === 'string') return no(result);
-  appendAttempt(courseId, { type: 'correction', assessmentId: a.assessmentId, result, feedback: '', reason: a.reason, at: new Date().toISOString() });
-  return ok(describe(courseId, a.assessmentId, result));
+  appendAttempt(eid, { type: 'correction', assessmentId: a.assessmentId, result, feedback: '', reason: a.reason, at: new Date().toISOString() });
+  return ok(describe(eid, a.assessmentId, result));
 }
 
-export function advance(courseId: string, a: { to: string }): ToolResult {
-  const { course, p } = state(courseId);
+export function advance(eid: string, a: { to: string }): ToolResult {
+  const { course, p } = state(eid);
   const ids = course.items.map((i) => i.id);
   const cur = p.position === 'completed' ? ids.length : ids.indexOf(p.position);
   const target = a.to === 'completed' ? ids.length : ids.indexOf(a.to);
@@ -128,7 +128,7 @@ export function advance(courseId: string, a: { to: string }): ToolResult {
   }
   if (target === cur + 1) {
     const gate = course.items[cur];
-    if (gate.gated && gateStatus(course, p, readAttempts(courseId))[gate.id] !== 'passed') {
+    if (gate.gated && gateStatus(course, p, readAttempts(eid))[gate.id] !== 'passed') {
       return no(`gate ${gate.id} not passed at pass mark ${p.passMark}`);
     }
   }
@@ -137,9 +137,9 @@ export function advance(courseId: string, a: { to: string }): ToolResult {
   return ok(`Position is now ${a.to}.`);
 }
 
-export function saveCheckpoint(courseId: string, a: { summary: string; strengths: string; gaps: string; next: string }): ToolResult {
-  const { course, p } = state(courseId);
-  const attempts = readAttempts(courseId);
+export function saveCheckpoint(eid: string, a: { summary: string; strengths: string; gaps: string; next: string }): ToolResult {
+  const { course, p } = state(eid);
+  const attempts = readAttempts(eid);
   const gates = gateStatus(course, p, attempts);
   const last = effectiveScores(attempts).slice(-3).map((s) => `${s.assessmentId} (${s.kind}): ${s.result.total}/100`);
   const md = [
@@ -150,18 +150,18 @@ export function saveCheckpoint(courseId: string, a: { summary: string; strengths
     `- Last scores: ${last.join('; ') || 'none'}`,
     '', `## Summary`, a.summary, '', `## Strengths`, a.strengths, '', `## Gaps`, a.gaps, '', `## Next`, a.next, '',
   ].join('\n');
-  writeCheckpoint(courseId, md);
+  writeCheckpoint(eid, md);
   return ok('Checkpoint saved.');
 }
 
-export function noteLearner(courseId: string, a: { text: string }): ToolResult {
-  appendNote(courseId, a.text);
+export function noteLearner(eid: string, a: { text: string }): ToolResult {
+  appendNote(eid, a.text);
   return ok('Noted.');
 }
 
-export function readCourse(courseId: string, a: { path: string }): ToolResult {
+export function readCourse(eid: string, a: { path: string }): ToolResult {
   try {
-    return ok(readCourseFile(loadCourse(courseId), a.path));
+    return ok(readCourseFile(state(eid).course, a.path));
   } catch (e) {
     return no((e as Error).message);
   }

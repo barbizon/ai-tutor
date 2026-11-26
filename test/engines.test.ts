@@ -10,7 +10,7 @@ import type { EngineEvent, TurnOptions } from '../src/engines/types.ts';
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
 
 const opts = (over: Partial<TurnOptions> = {}): TurnOptions => ({
-  courseId: 'boiled-eggs', cwd: '/tmp', systemPrompt: 'SYS', message: 'hello', model: 'sonnet',
+  enrollmentId: 'boiled-eggs-1', cwd: '/tmp', systemPrompt: 'SYS', message: 'hello', model: 'sonnet',
   sessionId: null, signal: new AbortController().signal, onEvent: () => {}, ...over,
 });
 

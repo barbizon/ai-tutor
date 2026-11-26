@@ -11,13 +11,13 @@ import type { EngineEvent } from '../src/engines/types.ts';
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
 
-const ID = 'boiled-eggs';
+let ID: string;
 const noop = () => {};
 
 beforeEach(() => {
   process.env.AI_TUTOR_FAKE_ENGINE = '1';
   process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
-  createEnrollment(loadCourse(ID), 80, 'claude', 'sonnet');
+  ID = createEnrollment(loadCourse('boiled-eggs'), 80, 'claude', 'sonnet').id;
 });
 
 test('first turn creates a session and stores the tutor message', async () => {

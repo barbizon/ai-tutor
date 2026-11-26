@@ -5,7 +5,8 @@ import type { Course } from './courses.ts';
 import type { Result, RubricItem } from './grading.ts';
 
 export type Engine = 'claude' | 'codex';
-export type Progress = { courseId: string; passMark: number; engine: Engine; model: string;
+export type Progress = { id: string;               // enrollment id = directory name, not stored in progress.json
+  courseId: string; passMark: number; engine: Engine; model: string;
   position: string;                 // item id, or 'completed'
   startedAt: string; lastActivityAt: string;
   binnedAt?: string;                // set while the course sits in the recycle bin
@@ -18,12 +19,12 @@ export type AttemptRecord =
 
 export type Message = { role: 'learner' | 'tutor' | 'system'; text: string; at: string };
 
-export function enrollmentDir(courseId: string): string {
-  return path.join(dataDir(), 'enrollments', courseId);
+export function enrollmentDir(eid: string): string {
+  return path.join(dataDir(), 'enrollments', eid);
 }
 
-function file(courseId: string, name: string): string {
-  const dir = enrollmentDir(courseId);
+function file(eid: string, name: string): string {
+  const dir = enrollmentDir(eid);
   fs.mkdirSync(dir, { recursive: true });
   return path.join(dir, name);
 }
@@ -33,62 +34,83 @@ function readJsonl<T>(p: string): T[] {
   return fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as T);
 }
 
-export function getProgress(courseId: string): Progress | null {
-  const p = path.join(enrollmentDir(courseId), 'progress.json');
-  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
+export function getProgress(eid: string): Progress | null {
+  const p = path.join(enrollmentDir(eid), 'progress.json');
+  return fs.existsSync(p) ? { ...JSON.parse(fs.readFileSync(p, 'utf8')), id: eid } : null;
 }
 
 export function saveProgress(p: Progress): void {
-  fs.writeFileSync(file(p.courseId, 'progress.json'), JSON.stringify(p, null, 2));
+  const { id, ...stored } = p;
+  fs.writeFileSync(file(id, 'progress.json'), JSON.stringify(stored, null, 2));
+}
+
+// every enrollment, oldest first
+export function listEnrollments(): Progress[] {
+  const root = path.join(dataDir(), 'enrollments');
+  if (!fs.existsSync(root)) return [];
+  return fs.readdirSync(root).flatMap((eid) => getProgress(eid) ?? [])
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
+}
+
+export function runsOf(courseId: string): Progress[] {
+  return listEnrollments().filter((p) => p.courseId === courseId);
+}
+
+// 1-based order of the course's runs by startedAt
+export function runNumber(p: Progress): number {
+  return runsOf(p.courseId).findIndex((r) => r.id === p.id) + 1;
 }
 
 export function createEnrollment(course: Course, passMark: number, engine: Engine, model: string): Progress {
   const now = new Date().toISOString();
+  const stamp = now.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  let id = `${course.id}-${stamp}`;
+  for (let n = 2; fs.existsSync(enrollmentDir(id)); n++) id = `${course.id}-${stamp}-${n}`;
   const p: Progress = {
-    courseId: course.id, passMark, engine, model, position: course.items[0].id,
+    id, courseId: course.id, passMark, engine, model, position: course.items[0].id,
     startedAt: now, lastActivityAt: now, session: null, tokens: { input: 0, output: 0 },
   };
   saveProgress(p);
   return p;
 }
 
-export function deleteEnrollment(courseId: string): void {
-  fs.rmSync(enrollmentDir(courseId), { recursive: true, force: true });
+export function deleteEnrollment(eid: string): void {
+  fs.rmSync(enrollmentDir(eid), { recursive: true, force: true });
 }
 
-export function appendAttempt(courseId: string, r: AttemptRecord): void {
-  fs.appendFileSync(file(courseId, 'attempts.jsonl'), JSON.stringify(r) + '\n');
+export function appendAttempt(eid: string, r: AttemptRecord): void {
+  fs.appendFileSync(file(eid, 'attempts.jsonl'), JSON.stringify(r) + '\n');
 }
 
-export function readAttempts(courseId: string): AttemptRecord[] {
-  return readJsonl<AttemptRecord>(path.join(enrollmentDir(courseId), 'attempts.jsonl'));
+export function readAttempts(eid: string): AttemptRecord[] {
+  return readJsonl<AttemptRecord>(path.join(enrollmentDir(eid), 'attempts.jsonl'));
 }
 
-export function appendMessage(courseId: string, m: Message): void {
-  fs.appendFileSync(file(courseId, 'messages.jsonl'), JSON.stringify(m) + '\n');
+export function appendMessage(eid: string, m: Message): void {
+  fs.appendFileSync(file(eid, 'messages.jsonl'), JSON.stringify(m) + '\n');
 }
 
-export function readMessages(courseId: string): Message[] {
-  return readJsonl<Message>(path.join(enrollmentDir(courseId), 'messages.jsonl'));
+export function readMessages(eid: string): Message[] {
+  return readJsonl<Message>(path.join(enrollmentDir(eid), 'messages.jsonl'));
 }
 
-export function readNotes(courseId: string): string {
-  const p = path.join(enrollmentDir(courseId), 'learner-notes.md');
+export function readNotes(eid: string): string {
+  const p = path.join(enrollmentDir(eid), 'learner-notes.md');
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
 }
 
-export function appendNote(courseId: string, text: string): void {
-  fs.appendFileSync(file(courseId, 'learner-notes.md'), `- ${text.trim()}\n`);
+export function appendNote(eid: string, text: string): void {
+  fs.appendFileSync(file(eid, 'learner-notes.md'), `- ${text.trim()}\n`);
 }
 
-export function readCheckpoint(courseId: string): string {
-  const p = path.join(enrollmentDir(courseId), 'checkpoint.md');
+export function readCheckpoint(eid: string): string {
+  const p = path.join(enrollmentDir(eid), 'checkpoint.md');
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';
 }
 
-export function writeCheckpoint(courseId: string, md: string): void {
-  fs.writeFileSync(file(courseId, 'checkpoint.md'), md);
-  const dir = path.join(enrollmentDir(courseId), 'checkpoints');
+export function writeCheckpoint(eid: string, md: string): void {
+  fs.writeFileSync(file(eid, 'checkpoint.md'), md);
+  const dir = path.join(enrollmentDir(eid), 'checkpoints');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, new Date().toISOString().replace(/:/g, '-') + '.md'), md);
 }

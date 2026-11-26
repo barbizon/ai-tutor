@@ -1,6 +1,6 @@
 import { listCourses } from './courses.ts';
 import type { Course } from './courses.ts';
-import { getProgress, readAttempts, readCheckpoint, readMessages } from './enrollment.ts';
+import { listEnrollments, runsOf, readAttempts, readCheckpoint, readMessages } from './enrollment.ts';
 import type { AttemptRecord, Progress } from './enrollment.ts';
 import { isPass } from './grading.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
@@ -16,15 +16,15 @@ const stripMarkdown = (s: string) => s
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s);
 
 // the "## Next" section of the latest checkpoint
-function checkpointNext(courseId: string): string {
-  const m = readCheckpoint(courseId).match(/^## Next\n([\s\S]*?)(?=\n## |$)/m);
+function checkpointNext(eid: string): string {
+  const m = readCheckpoint(eid).match(/^## Next\n([\s\S]*?)(?=\n## |$)/m);
   return m ? stripMarkdown(m[1]) : '';
 }
 
-function stoppedAt(courseId: string): string {
-  const next = checkpointNext(courseId);
+function stoppedAt(eid: string): string {
+  const next = checkpointNext(eid);
   if (next) return next;
-  const last = readMessages(courseId).filter((m) => m.role === 'tutor').at(-1);
+  const last = readMessages(eid).filter((m) => m.role === 'tutor').at(-1);
   return last ? clip(stripMarkdown(last.text), 160) : '';
 }
 
@@ -63,21 +63,23 @@ function gradeRows(course: Course, p: Progress, attempts: AttemptRecord[]) {
 
 export function dashboardJson() {
   const courses = [];
-  for (const c of listCourses()) {
-    const p = getProgress(c.id);
-    if (!p || p.binnedAt) continue;
-    const attempts = readAttempts(c.id);
+  const catalog = listCourses();
+  for (const p of listEnrollments()) {
+    const c = catalog.find((x) => x.id === p.courseId);
+    if (!c || p.binnedAt) continue;
+    const runs = runsOf(c.id);
+    const attempts = readAttempts(p.id);
     const gates = gateStatus(c, p, attempts);
     const gated = Object.keys(gates).length;
     const passed = Object.values(gates).filter((g) => g === 'passed').length;
     const item = c.items.find((i) => i.id === p.position);
     const { rows, notStartedCount } = gradeRows(c, p, attempts);
     courses.push({
-      id: c.id, title: c.title, icon: c.icon, color: c.color, passMark: p.passMark,
+      id: p.id, courseId: c.id, runNumber: runs.findIndex((r) => r.id === p.id) + 1, runCount: runs.length, title: c.title, icon: c.icon, color: c.color, startedAt: p.startedAt, passMark: p.passMark, engine: p.engine, model: p.model,
       passed, gated, percent: gated ? Math.round((passed / gated) * 100) : 0, lastActivityAt: p.lastActivityAt,
       position: { id: p.position, title: item?.title ?? null, moduleTitle: c.modules.find((m) => m.id === item?.moduleId)?.title ?? null },
       stage: stageOf(c, p, attempts),
-      stoppedAt: stoppedAt(c.id),
+      stoppedAt: stoppedAt(p.id),
       grades: rows, notStartedCount,
     });
   }

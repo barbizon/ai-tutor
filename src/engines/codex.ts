@@ -5,7 +5,7 @@ import type { EngineEvent, EngineRunner, TurnOptions } from './types.ts';
 const toml = (v: string) => JSON.stringify(v);
 
 export function buildCodexArgs(o: TurnOptions): string[] {
-  const env = `{COURSE_ID=${toml(o.courseId)},AI_TUTOR_DATA=${toml(dataDir())},AI_TUTOR_COURSES=${toml(coursesDir())}}`;
+  const env = `{ENROLLMENT_ID=${toml(o.enrollmentId)},AI_TUTOR_DATA=${toml(dataDir())},AI_TUTOR_COURSES=${toml(coursesDir())}}`;
   const common = [
     '--json', '--skip-git-repo-check', '-m', o.model,
     '-c', 'sandbox_mode="read-only"',

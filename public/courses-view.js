@@ -1,9 +1,10 @@
 /* ---------- screens: my courses, all courses, recycle bin ---------- */
-const inBin = (c) => c.enrollment && c.enrollment.binnedAt;
-const onList = (c) => c.enrollment && !c.enrollment.binnedAt;
+const liveRuns = (c) => c.runs.filter((r) => !r.binnedAt);
+const binRuns = (c) => c.runs.filter((r) => r.binnedAt);   // runs come oldest first
+const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
 function shell(active, courses, content) {
-  const counts = { my: courses.filter(onList).length, all: courses.length, bin: courses.filter(inBin).length };
+  const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}` },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return layout(
@@ -21,19 +22,17 @@ function empty(icon, title, text, button) {
   return el('div', { class: 'empty' }, el('div', { class: 'empty-icon' }, icon), el('h2', {}, title), el('p', { class: 'muted' }, text), button || '');
 }
 
-function card(c, { badge, body, actions }) {
-  const node = el('article', { class: 'card' }, cover(c), el('div', { class: 'card-body' }, el('h2', {}, c.title), ...body), el('div', { class: 'card-actions' }, ...actions));
+function card(c, { badge, label, body, actions }) {
+  const node = el('article', { class: 'card' }, cover(c), el('div', { class: 'card-body' }, el('h2', {}, c.title, label && el('span', { class: 'run-label' }, label)), ...body), el('div', { class: 'card-actions' }, ...actions));
   if (badge) node.firstChild.append(badge);
   return node;
 }
 
-const goConsole = (c) => () => { location.hash = `#/course/${c.id}`; };
-const continueBtn = (c) => el('button', { class: 'primary', onclick: goConsole(c) }, 'Continue');
-const restoreBtn = (c, reload) => el('button', { class: 'primary', onclick: async () => { await api(`/courses/${c.id}/restore`, 'POST'); reload(); } }, 'Restore');
+const continueBtn = (eid) => el('button', { class: 'primary', onclick: () => { location.hash = `#/run/${eid}`; } }, 'Continue');
+const restoreBtn = (eid, reload) => el('button', { class: 'primary', onclick: async () => { await api(`/enrollments/${eid}/restore`, 'POST'); reload(); } }, 'Restore');
 
-function progressBlock(c) {
-  const e = c.enrollment;
-  return [el('p', { class: 'position' }, positionText(e)), progressBar(e.passedGates, e.gatedCount)];
+function progressBlock(r) {
+  return [el('p', { class: 'position' }, positionText(r)), progressBar(r.passedGates, r.gatedCount)];
 }
 
 function statTile(label, value, sub) {
@@ -81,7 +80,7 @@ function gradesTable(c) {
 }
 
 function dashCard(c, full, reload) {
-  const course = full.find((x) => x.id === c.id);
+  const course = full.find((x) => x.id === c.courseId);
   const stage = c.stage && stageStepper({ stage: c.stage, enrollment: { passMark: c.passMark } });
   const where = el('section', { class: 'where' },
     el('h3', {}, 'Where you stopped'),
@@ -91,12 +90,12 @@ function dashCard(c, full, reload) {
     c.stoppedAt && el('blockquote', { class: 'quote' }, c.stoppedAt));
   const head = el('header', { class: 'dash-head' },
     el('span', { class: 'dash-icon' }, c.icon),
-    el('div', { class: 'dash-title' }, el('h2', {}, c.title),
+    el('div', { class: 'dash-title' }, el('h2', {}, c.title, c.runCount > 1 && el('span', { class: 'run-label' }, runLabel(c))),
       el('div', { class: 'chips' }, chip(`Pass mark ${c.passMark}`), chip(`${c.passed} of ${c.gated} gates`), chip(`Active ${timeAgo(c.lastActivityAt)}`))),
     ring(c.percent, c.color),
-    el('div', { class: 'dash-actions' }, continueBtn(c), menu([
-      ['Settings', () => showSetup(course)],
-      ['Move to recycle bin', async () => { await api(`/courses/${c.id}/bin`, 'POST'); reload(); }],
+    el('div', { class: 'dash-actions' }, continueBtn(c.id), menu([
+      ['Settings', () => showSetup({ ...course, enrollment: { id: c.id, passMark: c.passMark, engine: c.engine, model: c.model } })],
+      ['Move to recycle bin', async () => { await api(`/enrollments/${c.id}/bin`, 'POST'); reload(); }],
     ])));
   const node = el('article', { class: 'dash-card' }, head, where,
     el('section', {}, el('h3', {}, 'Grades'), gradesTable(c)));
@@ -121,14 +120,20 @@ async function showMy(courses, reload) {
 async function showAll(courses, reload) {
   const grid = el('div', { class: 'grid' });
   for (const c of courses) {
-    let badge = null, button = el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start');
-    if (inBin(c)) { badge = el('span', { class: 'ribbon bin' }, 'In recycle bin'); button = restoreBtn(c, reload); }
-    else if (onList(c)) { badge = el('span', { class: 'ribbon' }, '✓ On my list'); button = continueBtn(c); }
+    const live = liveRuns(c), binned = binRuns(c);
+    let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
+    if (live.length) {
+      badge = el('span', { class: 'ribbon' }, '✓ On my list');
+      actions = [continueBtn(live.at(-1).id), el('button', { onclick: () => showSetup(c) }, 'Start over')];
+    } else if (binned.length) {
+      badge = el('span', { class: 'ribbon bin' }, 'In recycle bin');
+      actions = [restoreBtn(binned.at(-1).id, reload)];
+    }
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description),
         el('div', { class: 'chips' }, chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))],
-      actions: [button],
+      actions,
     }));
   }
   return [header('All courses', 'Everything you can learn here.'),
@@ -136,15 +141,16 @@ async function showAll(courses, reload) {
 }
 
 async function showBin(courses, reload) {
-  const binned = courses.filter(inBin);
+  const binned = courses.flatMap((c) => binRuns(c).map((r) => ({ c, r })));
   const grid = el('div', { class: 'grid' });
-  for (const c of binned) {
+  for (const { c, r } of binned) {
     grid.append(card(c, {
-      body: [...progressBlock(c), el('div', { class: 'chips' }, chip(`Binned ${timeAgo(c.enrollment.binnedAt)}`))],
-      actions: [restoreBtn(c, reload), el('button', { class: 'danger-text', onclick: async () => {
+      label: runLabel(r),
+      body: [...progressBlock(r), el('div', { class: 'chips' }, chip(`Binned ${timeAgo(r.binnedAt)}`))],
+      actions: [restoreBtn(r.id, reload), el('button', { class: 'danger-text', onclick: async () => {
         const ok = await confirmModal({ title: 'Delete forever?', action: 'Delete forever', danger: true,
-          text: `"${c.title}" and all of its progress, scores and messages will be permanently removed. This cannot be undone.` });
-        if (ok) { await api(`/courses/${c.id}/enrollment`, 'DELETE'); reload(); }
+          text: `"${c.title}" (${runLabel(r)}) and all of its progress, scores and messages will be permanently removed. This cannot be undone.` });
+        if (ok) { await api(`/enrollments/${r.id}`, 'DELETE'); reload(); }
       } }, 'Delete forever')],
     }));
   }
@@ -161,7 +167,7 @@ async function showCatalog(screen) {
 }
 
 /* setup panel (Start and Settings), shown in a modal */
-// onSave: console settings. Saves with PATCH, closes the modal and calls back instead of (re)enrolling.
+// course.enrollment set: settings of that run (PATCH). Otherwise starts a new run. onSave: called after saving settings instead of opening the console.
 function showSetup(course, onSave) {
   const e = course.enrollment;
   const passMark = el('input', { type: 'number', min: 1, max: 100, value: e ? e.passMark : course.defaultPassMark });
@@ -173,9 +179,15 @@ function showSetup(course, onSave) {
   const go = el('button', { class: 'primary', onclick: async () => {
     try {
       const body = { passMark: Number(passMark.value), engine: engine.value, model: model.value };
-      if (onSave) { await api(`/courses/${course.id}/settings`, 'PATCH', body); close(); await onSave(); return; }
-      await api(`/courses/${course.id}/enroll`, 'POST', body);
-      location.hash = `#/course/${course.id}`;
+      if (e) {
+        await api(`/enrollments/${e.id}/settings`, 'PATCH', body);
+        close();
+        if (onSave) await onSave(); else location.hash = `#/run/${e.id}`;
+        return;
+      }
+      const run = await api(`/courses/${course.id}/enroll`, 'POST', body);
+      close();
+      location.hash = `#/run/${run.id}`;
     } catch (x) { err.textContent = x.message; }
   } }, e ? 'Save and continue' : 'Start');
   const close = openModal(el('div', { class: 'setup' },

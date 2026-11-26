@@ -19,7 +19,18 @@ account supports (enter it in the setup panel).
 ## Where things live
 
 - `courses/<id>/` - course content (read-only while running). Override with `AI_TUTOR_COURSES`.
-- `data/enrollments/<id>/` - progress, attempts, messages, learner notes, checkpoints, transcripts. Override with `AI_TUTOR_DATA`.
+- `data/enrollments/<eid>/` - one directory per run of a course (an enrollment): progress, attempts, messages, learner notes, checkpoints, transcripts. Override with `AI_TUTOR_DATA`.
+  The directory name is the enrollment id `<eid>`; `progress.json` holds the `courseId`. New runs are named `<courseId>-<YYYYMMDD-HHmmss>`.
+  A course can have several runs (start over keeps the old one); `runNumber` is the 1-based order of a course's runs by `startedAt`.
+
+## API
+
+- `GET /api/courses` - catalog; each course has `runs: [{ id, runNumber, startedAt, binnedAt, percent, ... }]`.
+- `POST /api/courses/:id/enroll` - always creates a new run (`{ passMark, engine, model }`), returns its `id`.
+- `GET /api/dashboard` - one entry per non-binned run, with `runNumber` and `runCount`.
+- `GET|DELETE /api/enrollments/:eid`, `PATCH .../settings`, `POST .../turn|stop|bin|restore` - everything that acts on one run.
+
+The browser console lives at `#/run/<eid>`. The tutor's MCP server gets `ENROLLMENT_ID` and resolves the course from `progress.courseId`.
 - `platform/tutor-rules.md` - tutor behaviour shared by all courses. Edit it to tune the tutor.
 
 ## Add a course

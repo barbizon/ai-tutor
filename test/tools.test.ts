@@ -14,7 +14,7 @@ import {
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
 
-const ID = 'boiled-eggs';
+let ID: string;
 const rubric = [{ name: 'a', max: 60 }, { name: 'b', max: 40 }];
 const examRubric = [{ name: 'concepts', max: 20 }, { name: 'practical', max: 45 }, { name: 'risks', max: 20 }, { name: 'defense', max: 15 }];
 const sleep = () => new Promise((r) => setTimeout(r, 5));
@@ -37,7 +37,7 @@ async function gradedAssessment(kind: 'practice' | 'assessment', deduct: number)
 
 beforeEach(() => {
   process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
-  createEnrollment(loadCourse(ID), 80, 'claude', 'sonnet');
+  ID = createEnrollment(loadCourse('boiled-eggs'), 80, 'claude', 'sonnet').id;
 });
 
 test('rubric must sum to 100', () => {
@@ -45,7 +45,7 @@ test('rubric must sum to 100', () => {
 });
 
 test('exam rubric must equal the fixed split', () => {
-  const ID = 'deep-demo';
+  const ID = createEnrollment(loadCourse('deep-demo'), 80, 'claude', 'sonnet').id;
   const bad = publishRubric(ID, { gateId: 'exam-m1', kind: 'assessment', scenario: 's', items: rubric });
   assert.equal(bad.ok, false);
   assert.equal(publishRubric(ID, { gateId: 'exam-m1', kind: 'assessment', scenario: 's', items: examRubric }).ok, true);
@@ -99,7 +99,7 @@ test('advance is blocked until the gate is passed with an assessment', async () 
 
 test('raising the pass mark reopens the gate', async () => {
   await gradedAssessment('assessment', 15);                    // 85
-  const course = loadCourse(ID);
+  const course = loadCourse('boiled-eggs');
   const p = getProgress(ID)!;
   assert.equal(gateStatus(course, p, readAttempts(ID))['l1'], 'passed');
   p.passMark = 95;
@@ -117,7 +117,7 @@ test('readCourse rejects paths outside the course', () => {
   assert.equal(readCourse(ID, { path: 'course.yaml' }).ok, true);
 });
 
-const stage = () => stageOf(loadCourse(ID), getProgress(ID)!, readAttempts(ID));
+const stage = () => stageOf(loadCourse('boiled-eggs'), getProgress(ID)!, readAttempts(ID));
 
 test('stage: learn until a rubric is published', () => {
   assert.deepEqual(stage(), { name: 'learn', attempt: 0 });

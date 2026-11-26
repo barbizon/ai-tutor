@@ -251,3 +251,5 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .in-console * { scrollbar-width: none; }
 .in-console *::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.run-label { margin-left: 8px; font-size: 12px; font-weight: 500; color: var(--muted, #6b7280); white-space: nowrap; }

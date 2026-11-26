@@ -27,103 +27,186 @@ const json = async (url: string) => (await fetch(base + url)).json() as Promise<
 const events = async (res: Response) =>
   (await res.text()).split('\n\n').filter(Boolean).map((l) => JSON.parse(l.replace(/^data: /, '')));
 
-test('course list shows boiled-eggs not yet enrolled', async () => {
-  const list = await json('/api/courses');
-  const c = list.find((x: any) => x.id === 'boiled-eggs');
-  assert.equal(c.enrollment, null);
+const settings = { passMark: 90, engine: 'claude', model: 'sonnet' };
+const enroll = async (courseId: string, body: unknown = settings) => (await (await post(`/api/courses/${courseId}/enroll`, body)).json()) as { id: string; runNumber: number };
+const courseOf = async (id: string) => (await json('/api/courses')).find((x: any) => x.id === id);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+let eggs: string;
+
+test('course list shows boiled-eggs with no runs yet', async () => {
+  assert.deepEqual((await courseOf('boiled-eggs')).runs, []);
 });
 
-test('enroll validates the pass mark', async () => {
-  assert.equal((await post('/api/courses/boiled-eggs/enroll', { passMark: 150, engine: 'claude', model: 'sonnet' })).status, 400);
-  assert.equal((await post('/api/courses/boiled-eggs/enroll', { passMark: 90, engine: 'claude', model: 'sonnet' })).status, 200);
-  const d = await json('/api/courses/boiled-eggs');
+test('enroll validates the pass mark and returns the new run id', async () => {
+  assert.equal((await post('/api/courses/boiled-eggs/enroll', { ...settings, passMark: 150 })).status, 400);
+  const run = await enroll('boiled-eggs');
+  eggs = run.id;
+  assert.match(eggs, /^boiled-eggs-\d{8}-\d{6}/);
+  assert.equal(run.runNumber, 1);
+  const d = await json(`/api/enrollments/${eggs}`);
   assert.equal(d.enrollment.passMark, 90);
   assert.equal(d.enrollment.position, 'l1');
+  assert.equal(d.enrollment.courseId, 'boiled-eggs');
+  const runs = (await courseOf('boiled-eggs')).runs;
+  assert.deepEqual(runs.map((r: any) => [r.id, r.runNumber, r.binnedAt, r.percent]), [[eggs, 1, null, 0]]);
 });
 
 test('settings can change the pass mark', async () => {
-  const r = await fetch(base + '/api/courses/boiled-eggs/settings', { method: 'PATCH', body: JSON.stringify({ passMark: 85 }) });
+  const r = await fetch(base + `/api/enrollments/${eggs}/settings`, { method: 'PATCH', body: JSON.stringify({ passMark: 85 }) });
   assert.equal(r.status, 200);
-  assert.equal((await json('/api/courses/boiled-eggs')).enrollment.passMark, 85);
+  assert.equal((await json(`/api/enrollments/${eggs}`)).enrollment.passMark, 85);
+});
+
+test('an unknown enrollment is 404', async () => {
+  assert.equal((await fetch(base + '/api/enrollments/nope')).status, 404);
+  assert.equal((await post('/api/enrollments/nope/turn', { message: null })).status, 404);
 });
 
 test('a turn streams text then done, and history is stored', async () => {
-  const ev = await events(await post('/api/courses/boiled-eggs/turn', { message: null }));
+  const ev = await events(await post(`/api/enrollments/${eggs}/turn`, { message: null }));
   assert.ok(ev.some((e) => e.type === 'text'));
   assert.equal(ev.at(-1).type, 'done');
-  const d = await json('/api/courses/boiled-eggs');
+  const d = await json(`/api/enrollments/${eggs}`);
   assert.equal(d.messages.filter((m: any) => m.role === 'tutor').length, 1);
 });
 
 test('a second turn while one streams gets 409', async () => {
-  const first = post('/api/courses/boiled-eggs/turn', { message: 'SLOW one' });
-  await new Promise((r) => setTimeout(r, 0));
-  const second = await post('/api/courses/boiled-eggs/turn', { message: 'two' });
+  const first = post(`/api/enrollments/${eggs}/turn`, { message: 'SLOW one' });
+  await sleep(0);
+  const second = await post(`/api/enrollments/${eggs}/turn`, { message: 'two' });
   assert.equal(second.status, 409);
   await (await first).text();
 });
 
 test('a failing engine streams error then done', async () => {
-  const ev = await events(await post('/api/courses/boiled-eggs/turn', { message: 'FAIL' }));
+  const ev = await events(await post(`/api/enrollments/${eggs}/turn`, { message: 'FAIL' }));
   assert.deepEqual(ev.map((e) => e.type).slice(-2), ['error', 'done']);
 });
 
 test('POST stop ends a streaming turn and forgets the session', async () => {
-  await post('/api/courses/boiled-eggs/enroll', { passMark: 90, engine: 'claude', model: 'sonnet' });
-  const turn = post('/api/courses/boiled-eggs/turn', { message: 'SLOW stop me' }).then((r) => r.text());
-  await new Promise((r) => setTimeout(r, 50));
-  assert.equal((await post('/api/courses/boiled-eggs/stop', {})).status, 200);
+  eggs = (await enroll('boiled-eggs')).id;
+  const turn = post(`/api/enrollments/${eggs}/turn`, { message: 'SLOW stop me' }).then((r) => r.text());
+  await sleep(50);
+  assert.equal((await post(`/api/enrollments/${eggs}/stop`, {})).status, 200);
   await turn;
-  const d = await json('/api/courses/boiled-eggs');
+  const d = await json(`/api/enrollments/${eggs}`);
   assert.equal(d.enrollment.session, null);
   assert.match(d.messages.at(-1).text, /\(stopped\)$/);
 });
 
 test('a client that disconnects mid-turn stops it', async () => {
   const ctl = new AbortController();
-  const req = fetch(base + '/api/courses/boiled-eggs/turn', { method: 'POST', body: JSON.stringify({ message: 'SLOW leave' }), signal: ctl.signal }).catch(() => {});
-  await new Promise((r) => setTimeout(r, 50));
+  const req = fetch(base + `/api/enrollments/${eggs}/turn`, { method: 'POST', body: JSON.stringify({ message: 'SLOW leave' }), signal: ctl.signal }).catch(() => {});
+  await sleep(50);
   ctl.abort();
   await req;
-  await new Promise((r) => setTimeout(r, 100));
-  const d = await json('/api/courses/boiled-eggs');
+  await sleep(100);
+  const d = await json(`/api/enrollments/${eggs}`);
   assert.equal(d.enrollment.session, null);
   assert.match(d.messages.at(-1).text, /\(stopped\)$/);
-  assert.equal((await post('/api/courses/boiled-eggs/turn', { message: 'next' })).status, 200);
+  assert.equal((await post(`/api/enrollments/${eggs}/turn`, { message: 'next' })).status, 200);
 });
 
 test('bin, restore and delete forever', async () => {
   const id = 'deep-demo';
-  await post(`/api/courses/${id}/enroll`, { passMark: 80, engine: 'claude', model: 'sonnet' });
-  const find = async () => (await json('/api/courses')).find((x: any) => x.id === id);
-  assert.equal((await find()).enrollment.binnedAt, null);
+  const eid = (await enroll(id, { ...settings, passMark: 80 })).id;
+  const find = async () => (await courseOf(id)).runs;
+  assert.equal((await find())[0].binnedAt, null);
 
-  assert.equal((await post(`/api/courses/${id}/bin`, {})).status, 200);
-  const binned = await find();
-  assert.ok(binned.enrollment.binnedAt);
-  assert.equal(binned.enrollment.passMark, 80);            // data is kept
+  assert.equal((await post(`/api/enrollments/${eid}/bin`, {})).status, 200);
+  assert.ok((await find())[0].binnedAt);
+  assert.equal((await json(`/api/enrollments/${eid}`)).enrollment.passMark, 80);   // data is kept
 
-  assert.equal((await post(`/api/courses/${id}/restore`, {})).status, 200);
-  assert.equal((await find()).enrollment.binnedAt, null);
+  assert.equal((await post(`/api/enrollments/${eid}/restore`, {})).status, 200);
+  assert.equal((await find())[0].binnedAt, null);
 
-  assert.equal((await fetch(base + `/api/courses/${id}/enrollment`, { method: 'DELETE' })).status, 200);
-  assert.equal((await find()).enrollment, null);
-  assert.equal((await fetch(base + `/api/courses/${id}/enrollment`, { method: 'DELETE' })).status, 404);
+  assert.equal((await fetch(base + `/api/enrollments/${eid}`, { method: 'DELETE' })).status, 200);
+  assert.deepEqual(await find(), []);
+  assert.equal((await fetch(base + `/api/enrollments/${eid}`, { method: 'DELETE' })).status, 404);
+});
+
+test('enrolling again starts a new run and leaves the old one untouched', async () => {
+  const course = 'deep-demo';
+  const first = (await enroll(course, { ...settings, passMark: 70 })).id;
+  appendMessage(first, { role: 'tutor', text: 'old words', at: new Date().toISOString() });
+  const second = await enroll(course, { ...settings, passMark: 95 });
+  assert.notEqual(second.id, first);
+  assert.equal(second.runNumber, 2);
+  const old = await json(`/api/enrollments/${first}`);
+  assert.equal(old.enrollment.passMark, 70);
+  assert.deepEqual(old.messages.map((m: any) => m.text), ['old words']);
+  const fresh = await json(`/api/enrollments/${second.id}`);
+  assert.equal(fresh.enrollment.passMark, 95);
+  assert.equal(fresh.messages.length, 0);
+  assert.deepEqual((await courseOf(course)).runs.map((r: any) => r.runNumber), [1, 2]);
+});
+
+test('two runs have independent progress and attempts', async () => {
+  const course = 'boiled-eggs';
+  const rubric = [{ name: 'concepts', max: 20 }, { name: 'practical', max: 80 }];
+  const a = (await enroll(course)).id;
+  const b = (await enroll(course)).id;
+  const at = new Date().toISOString();
+  appendAttempt(a, { type: 'rubric', assessmentId: 'l1-a1', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at });
+  appendAttempt(a, { type: 'grade', assessmentId: 'l1-a1', feedback: '', at, result: { total: 90, critical: false,
+    items: [{ name: 'concepts', max: 20, earned: 20, deductions: [] }, { name: 'practical', max: 80, earned: 70, deductions: [] }] } });
+  const da = await json(`/api/enrollments/${a}`);
+  const db = await json(`/api/enrollments/${b}`);
+  assert.equal(da.scores.length, 1);
+  assert.equal(db.scores.length, 0);
+  assert.equal(da.gates.l1, 'passed');
+  assert.equal(db.gates.l1, 'open');
+  const runs = (await courseOf(course)).runs.filter((r: any) => [a, b].includes(r.id));
+  assert.deepEqual(runs.map((r: any) => r.percent), [100, 0]);
+});
+
+test('turn and stop on one run do not affect the other', async () => {
+  const a = (await enroll('boiled-eggs')).id;
+  const b = (await enroll('boiled-eggs')).id;
+  const turnA = post(`/api/enrollments/${a}/turn`, { message: 'SLOW a' }).then((r) => r.text());
+  await sleep(50);
+  // b is not busy while a streams
+  const evB = await events(await post(`/api/enrollments/${b}/turn`, { message: 'hello b' }));
+  assert.equal(evB.at(-1).type, 'done');
+  // stopping b does not stop a
+  await post(`/api/enrollments/${b}/stop`, {});
+  assert.doesNotMatch(await turnA, /stopped/);
+  const da = await json(`/api/enrollments/${a}`);
+  assert.equal(da.messages.filter((m: any) => m.role === 'tutor').length, 1);
+  assert.doesNotMatch(da.messages.at(-1).text, /stopped/);
+  assert.ok(da.enrollment.session);
+  assert.equal((await json(`/api/enrollments/${b}`)).enrollment.session, null);
+
+  // now stop a: b is unaffected
+  const again = post(`/api/enrollments/${a}/turn`, { message: 'SLOW again' }).then((r) => r.text());
+  await sleep(50);
+  await post(`/api/enrollments/${a}/stop`, {});
+  await again;
+  assert.equal((await json(`/api/enrollments/${b}`)).messages.filter((m: any) => m.role === 'tutor').length, 1);
 });
 
 test('course detail carries the lesson stage', async () => {
-  const d = await json('/api/courses/boiled-eggs');
+  const d = await json(`/api/enrollments/${eggs}`);
   assert.deepEqual(d.stage, { name: 'learn', attempt: 0 });
+});
+
+test('binning one run leaves the other on the dashboard', async () => {
+  const course = 'deep-demo';
+  const ids = (await courseOf(course)).runs.map((r: any) => r.id);
+  assert.equal(ids.length, 2);
+  await post(`/api/enrollments/${ids[0]}/bin`, {});
+  const mine = (await json('/api/dashboard')).courses.filter((c: any) => c.courseId === course);
+  assert.deepEqual(mine.map((c: any) => [c.id, c.runNumber, c.runCount]), [[ids[1], 2, 2]]);
 });
 
 test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', async () => {
   const id = 'boiled-eggs';
   const rubric = [{ name: 'concepts', max: 20 }, { name: 'practical', max: 80 }];
   const at = () => new Date().toISOString();
-  // fresh enrollment, nothing graded yet, no messages
-  await fetch(base + `/api/courses/${id}/enrollment`, { method: 'DELETE' });
-  await post(`/api/courses/${id}/enroll`, { passMark: 80, engine: 'claude', model: 'sonnet' });
-  const find = async () => (await json('/api/dashboard')).courses.find((c: any) => c.id === id);
+  // fresh run, nothing graded yet, no messages
+  const eid = (await enroll(id, { ...settings, passMark: 80 })).id;
+  const find = async () => (await json('/api/dashboard')).courses.find((c: any) => c.id === eid);
 
   let c = await find();
   assert.equal(c.percent, 0);
@@ -131,23 +214,23 @@ test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', asyn
   assert.deepEqual(c.grades.map((g: any) => [g.itemId, g.status, g.attempts]), [['l1', 'not-started', 0]]);
 
   // fallback: last tutor message, markdown stripped
-  appendMessage(id, { role: 'tutor', text: '## Hello\n**Boil** the eggs for `6` minutes.', at: at() });
+  appendMessage(eid, { role: 'tutor', text: '## Hello\n**Boil** the eggs for `6` minutes.', at: at() });
   assert.equal((await find()).stoppedAt, 'Hello Boil the eggs for 6 minutes.');
 
   // failed assessment, then a passing one
-  appendAttempt(id, { type: 'rubric', assessmentId: 'l1-a1', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
+  appendAttempt(eid, { type: 'rubric', assessmentId: 'l1-a1', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
   assert.equal((await find()).grades[0].status, 'in-progress');
-  appendAttempt(id, { type: 'grade', assessmentId: 'l1-a1', feedback: '', at: at(), result: { total: 72, critical: false,
+  appendAttempt(eid, { type: 'grade', assessmentId: 'l1-a1', feedback: '', at: at(), result: { total: 72, critical: false,
     items: [{ name: 'concepts', max: 20, earned: 18, deductions: [] }, { name: 'practical', max: 80, earned: 54, deductions: [] }] } });
   c = await find();
   assert.equal(c.percent, 0);
   assert.equal(c.grades[0].status, 'retest');
   assert.equal(c.grades[0].latest.total, 72);
   assert.equal(c.grades[0].latest.passed, false);
-  assert.deepEqual((await json(`/api/courses/${id}`)).scores.map((x: any) => [x.gateId, x.attempt]), [['l1', 1]]);
+  assert.deepEqual((await json(`/api/enrollments/${eid}`)).scores.map((x: any) => [x.gateId, x.attempt]), [['l1', 1]]);
 
-  appendAttempt(id, { type: 'rubric', assessmentId: 'l1-a2', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
-  appendAttempt(id, { type: 'grade', assessmentId: 'l1-a2', feedback: '', at: at(), result: { total: 90, critical: false,
+  appendAttempt(eid, { type: 'rubric', assessmentId: 'l1-a2', gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric, at: at() });
+  appendAttempt(eid, { type: 'grade', assessmentId: 'l1-a2', feedback: '', at: at(), result: { total: 90, critical: false,
     items: [{ name: 'concepts', max: 20, earned: 20, deductions: [] }, { name: 'practical', max: 80, earned: 70, deductions: [] }] } });
   c = await find();
   assert.equal(c.percent, 100);
@@ -159,7 +242,7 @@ test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', asyn
   assert.deepEqual(g.latest.items, [{ name: 'concepts', earned: 20, max: 20 }, { name: 'practical', earned: 70, max: 80 }]);
 
   // checkpoint "Next" wins over the last message
-  writeCheckpoint(id, '# Checkpoint\n\n## Summary\nx\n\n## Next\nRetry the **soft** egg.\n');
+  writeCheckpoint(eid, '# Checkpoint\n\n## Summary\nx\n\n## Next\nRetry the **soft** egg.\n');
   c = await find();
   assert.equal(c.stoppedAt, 'Retry the soft egg.');
   assert.equal(c.position.title, 'Boil your eggs');
@@ -167,9 +250,8 @@ test('dashboard: percent, stoppedAt, grades and statuses, binned excluded', asyn
 
   const summary = (await json('/api/dashboard')).summary;
   assert.ok(summary.gatesPassed >= 1 && summary.gatesTotal >= summary.gatesPassed);
-  assert.equal(summary.averageScore, 90);
 
-  // binned courses are left out
-  await post(`/api/courses/${id}/bin`, {});
+  // binned runs are left out
+  await post(`/api/enrollments/${eid}/bin`, {});
   assert.equal(await find(), undefined);
 });

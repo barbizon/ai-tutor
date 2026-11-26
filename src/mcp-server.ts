@@ -4,8 +4,8 @@ import { z } from 'zod';
 import * as tools from './tools.ts';
 import type { ToolResult } from './tools.ts';
 
-const courseId = process.env.COURSE_ID;
-if (!courseId) throw new Error('COURSE_ID is required');
+const enrollmentId = process.env.ENROLLMENT_ID;
+if (!enrollmentId) throw new Error('ENROLLMENT_ID is required');
 
 const server = new McpServer({ name: 'tutor', version: '1.0.0' });
 
@@ -27,7 +27,7 @@ server.registerTool('publish_rubric', {
     scenario: z.string().describe('one-line description of the scenario'),
     items: rubricItems,
   },
-}, (a) => reply(tools.publishRubric(courseId, { gateId: a.gate_id, kind: a.kind, scenario: a.scenario, items: a.items })));
+}, (a) => reply(tools.publishRubric(enrollmentId, { gateId: a.gate_id, kind: a.kind, scenario: a.scenario, items: a.items })));
 
 server.registerTool('record_grade', {
   description: 'Record the grade after the learner answered. List the deductions per rubric item; the app computes totals.',
@@ -36,33 +36,33 @@ server.registerTool('record_grade', {
     critical: z.boolean().describe('a critical misconception was shown'),
     feedback: z.string(),
   },
-}, (a) => reply(tools.recordGrade(courseId, { assessmentId: a.assessment_id, items: a.items, critical: a.critical, feedback: a.feedback })));
+}, (a) => reply(tools.recordGrade(enrollmentId, { assessmentId: a.assessment_id, items: a.items, critical: a.critical, feedback: a.feedback })));
 
 server.registerTool('correct_grade', {
   description: 'Correct an existing grade after the learner challenged it. The original is kept.',
   inputSchema: {
     assessment_id: z.string(), items: gradeItems, critical: z.boolean(), reason: z.string(),
   },
-}, (a) => reply(tools.correctGrade(courseId, { assessmentId: a.assessment_id, items: a.items, critical: a.critical, reason: a.reason })));
+}, (a) => reply(tools.correctGrade(enrollmentId, { assessmentId: a.assessment_id, items: a.items, critical: a.critical, reason: a.reason })));
 
 server.registerTool('advance', {
   description: 'Move to the next lesson id (or "completed"), or back to an earlier one. The app refuses if a gate is not passed.',
   inputSchema: { to: z.string() },
-}, (a) => reply(tools.advance(courseId, a)));
+}, (a) => reply(tools.advance(enrollmentId, a)));
 
 server.registerTool('save_checkpoint', {
   description: 'Save the resume checkpoint at the end of a sitting. Short text fields only.',
   inputSchema: { summary: z.string(), strengths: z.string(), gaps: z.string(), next: z.string() },
-}, (a) => reply(tools.saveCheckpoint(courseId, a)));
+}, (a) => reply(tools.saveCheckpoint(enrollmentId, a)));
 
 server.registerTool('note_learner', {
   description: 'Record one durable observation about how this learner learns.',
   inputSchema: { text: z.string() },
-}, (a) => reply(tools.noteLearner(courseId, a)));
+}, (a) => reply(tools.noteLearner(enrollmentId, a)));
 
 server.registerTool('read_course', {
   description: 'Read another file of the course by relative path (for example course.yaml or a lesson file).',
   inputSchema: { path: z.string() },
-}, (a) => reply(tools.readCourse(courseId, a)));
+}, (a) => reply(tools.readCourse(enrollmentId, a)));
 
 await server.connect(new StdioServerTransport());

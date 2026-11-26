@@ -82,8 +82,7 @@ function showTip(target, text) {
 function hideTip() { document.getElementById('tip')?.remove(); }
 
 async function showConsole(id) {
-  let detail = await api(`/courses/${id}`);
-  if (!detail.enrollment) { location.hash = '#/my'; return; }
+  let detail = await api(`/enrollments/${id}`);
   activeConsole = id;
   let streaming = false;
   let lastTurn = 0;
@@ -177,7 +176,7 @@ async function showConsole(id) {
     document.removeEventListener('keydown', onEsc);
   }
 
-  async function refresh() { detail = await api(`/courses/${id}`); renderSide(); }
+  async function refresh() { detail = await api(`/enrollments/${id}`); renderSide(); }
 
   async function sendTurn(message) {
     streaming = true; input.disabled = true;
@@ -185,7 +184,7 @@ async function showConsole(id) {
     let tutorBox = null, raw = '';
     lastTurn = 0;
     try {
-      const res = await fetch(`/api/courses/${id}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
+      const res = await fetch(`/api/enrollments/${id}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
       if (res.status === 409) { addLine('system', 'The tutor is still answering. Wait a moment.'); return; }
       if (!res.ok) { addLine('system', (await res.json()).error); return; }
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';

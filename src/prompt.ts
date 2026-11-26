@@ -19,13 +19,13 @@ function outline(course: Course): string {
 }
 
 export function buildSystemPrompt(course: Course, p: Progress): string {
-  const attempts = readAttempts(p.courseId);
+  const attempts = readAttempts(p.id);
   const gates = gateStatus(course, p, attempts);
   const scores = effectiveScores(attempts).slice(-3)
     .map((s) => `- ${s.assessmentId} (${s.kind}): ${s.result.total}/100${s.result.critical ? ' critical misconception' : ''}`);
   const current = course.items.find((i) => i.id === p.position);
-  const notes = readNotes(p.courseId).trim();
-  const checkpoint = readCheckpoint(p.courseId).trim();
+  const notes = readNotes(p.id).trim();
+  const checkpoint = readCheckpoint(p.id).trim();
 
   const parts = [
     fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8').trim(),
@@ -43,13 +43,13 @@ export function buildSystemPrompt(course: Course, p: Progress): string {
     ].join('\n'),
   ];
   if (current) parts.push(`# Current lesson file (${current.id})\n${readCourseFile(course, current.file).trim()}`);
-  if (readMessages(p.courseId).length === 0 && fs.existsSync(path.join(course.dir, 'placement.md'))) {
+  if (readMessages(p.id).length === 0 && fs.existsSync(path.join(course.dir, 'placement.md'))) {
     parts.push(`# Placement\n${readCourseFile(course, 'placement.md').trim()}`);
   }
   return parts.join('\n\n');
 }
 
-export function buildTurnMessage(courseId: string, learnerText: string | null, p: Progress): string {
+export function buildTurnMessage(eid: string, learnerText: string | null, p: Progress): string {
   const prefix = p.session && p.session.passMarkSeen !== p.passMark ? `[Pass mark changed to ${p.passMark}.] ` : '';
   return prefix + (learnerText ?? '[The learner opened the console. Greet briefly and start or resume.]');
 }
