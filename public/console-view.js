@@ -89,7 +89,11 @@ async function showConsole(id) {
   let sessionNew = 0, sessionCached = 0;
 
   const scroll = el('div', { class: 'scroll' });
-  const input = el('textarea', { placeholder: 'Type your answer. Enter sends, Shift+Enter adds a line.' });
+  const input = el('textarea', { rows: 1, placeholder: 'Type your answer. Enter sends, Shift+Enter adds a line.' });
+  const draftKey = `ai-tutor.draft.${id}`;
+  const expandBtn = el('button', { class: 'expand-btn', title: 'Open editor', ariaLabel: 'Open editor', onclick: () => openEditor() }, '⤢');
+  let syncEditor = () => {};
+  document.querySelector('.editor-overlay')?.remove();
   const side = el('div', { class: 'side' });
   const top = el('header', { class: 'topbar' });
   const bottom = () => { scroll.scrollTop = scroll.scrollHeight; };
@@ -176,10 +180,77 @@ async function showConsole(id) {
     document.removeEventListener('keydown', onEsc);
   }
 
+  // The unsent answer survives leaving the console (which stops the AI session) and page reloads.
+  function saveDraft() {
+    try {
+      if (input.value) localStorage.setItem(draftKey, input.value); else localStorage.removeItem(draftKey);
+    } catch { /* no storage: the draft just won't persist */ }
+  }
+  function loadDraft() {
+    try { return localStorage.getItem(draftKey) || ''; } catch { return ''; }
+  }
+  function autosize() {
+    input.style.height = 'auto';
+    input.style.height = input.scrollHeight + 2 + 'px';   // CSS max-height caps it at about 8 lines, then it scrolls
+  }
+  function takeText() {
+    const text = input.value.trim();
+    if (!text || streaming) return null;
+    input.value = ''; autosize(); saveDraft();
+    return text;
+  }
+
+  // notepad-like popup sharing its text with the bottom input
+  function openEditor() {
+    const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: 'Write your answer here. Enter adds a line.' });
+    area.value = input.value;
+    const count = el('span', { class: 'editor-count' });
+    const sendBtn = el('button', { class: 'primary', onclick: send }, 'Send', el('span', { class: 'hint' }, 'Ctrl+Enter'));
+    const item = detail.course.items.find((i) => i.id === detail.enrollment.position);
+    const overlay = el('div', { class: 'editor-overlay' },
+      el('div', { class: 'editor', role: 'dialog', ariaLabel: 'Your answer' },
+        el('div', { class: 'editor-head' }, el('h2', {}, 'Your answer'), item && el('span', { class: 'muted' }, item.title.replace(': ', ' · '))),
+        area,
+        el('div', { class: 'editor-foot' }, count,
+          el('button', { onclick: close }, 'Back to chat'), sendBtn)));
+    function refreshCount() {
+      const words = area.value.split(/\s+/).filter(Boolean).length;
+      const lines = area.value ? area.value.split('\n').length : 0;
+      count.textContent = `${words} ${words === 1 ? 'word' : 'words'} · ${lines} ${lines === 1 ? 'line' : 'lines'}`;
+    }
+    function send() {
+      input.value = area.value;
+      const text = takeText();
+      if (text === null) return;
+      close();
+      sendTurn(text);
+    }
+    function close() {
+      syncEditor = () => {};
+      removeEventListener('hashchange', close);
+      overlay.remove();
+      if (!streaming) input.focus();
+    }
+    syncEditor = () => { sendBtn.disabled = streaming; };
+    area.addEventListener('input', () => { input.value = area.value; autosize(); saveDraft(); refreshCount(); });
+    area.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+      else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); send(); }
+      else if (ev.key === 'Tab' && !ev.shiftKey) { ev.preventDefault(); document.execCommand('insertText', false, '  '); }
+    });
+    overlay.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); });
+    addEventListener('hashchange', close);
+    syncEditor();
+    refreshCount();
+    document.body.append(overlay);
+    area.focus();
+    area.setSelectionRange(area.value.length, area.value.length);
+  }
+
   async function refresh() { detail = await api(`/enrollments/${id}`); renderSide(); }
 
   async function sendTurn(message) {
-    streaming = true; input.disabled = true;
+    streaming = true; input.disabled = true; syncEditor();
     if (message !== null) addLine('learner', '> ' + message);
     let tutorBox = null, raw = '';
     lastTurn = 0;
@@ -212,7 +283,8 @@ async function showConsole(id) {
     } catch (x) {
       addLine('system', x.message);
     } finally {
-      streaming = false; input.disabled = false; input.focus();
+      streaming = false; input.disabled = false; syncEditor();
+      if (!document.querySelector('.editor-overlay')) input.focus();
       await refresh();
     }
   }
@@ -220,11 +292,11 @@ async function showConsole(id) {
   input.addEventListener('keydown', (ev) => {
     if (ev.key !== 'Enter' || ev.shiftKey || streaming) return;
     ev.preventDefault();
-    const text = input.value.trim();
-    if (!text) return;
-    input.value = '';
-    sendTurn(text);
+    const text = takeText();
+    if (text !== null) sendTurn(text);
   });
+  input.addEventListener('input', () => { autosize(); saveDraft(); });
+  input.value = loadDraft();
 
   for (const m of detail.messages) {
     if (m.role === 'tutor') addTutor(m.text);
@@ -232,8 +304,9 @@ async function showConsole(id) {
   }
   app.replaceChildren(layout(side,
     el('div', { class: 'console' }, top,
-      el('div', { class: 'main' }, scroll, el('div', { class: 'inputbar' }, input)))));
+      el('div', { class: 'main' }, scroll, el('div', { class: 'inputbar' }, input, expandBtn)))));
   root.classList.add('in-console');
+  autosize();
   renderSide();
   if (!detail.messages.length) sendTurn(null);
 }
