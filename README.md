@@ -35,6 +35,15 @@ account supports (enter it in the setup panel).
 The browser console lives at `#/run/<eid>`; a passed lesson's record opens at `#/run/<eid>/item/<itemId>`. The console chat shows only the current lesson; `advance` takes a `recap` that is stored in `recaps.jsonl` and listed in the tutor's digest. The tutor's MCP server gets `ENROLLMENT_ID` and resolves the course from `progress.courseId`.
 - `platform/tutor-rules.md` - tutor behaviour shared by all courses. Edit it to tune the tutor.
 
+## Lessons with steps (the player)
+
+A lesson can ship `<lesson>.steps.yaml` next to its `.md`. The app then plays the written steps in the console (explain,
+example, choice, short, open) and calls the AI only inside threads attached to a step: grading an open answer, "Ask the
+tutor", "Explain differently" and a comment on a choice reason. Lessons without a steps file keep the AI-led chat.
+The console decides per lesson from `GET /api/enrollments/:eid/player` (`mode: 'steps' | 'chat'`); in steps mode `/turn`
+answers 409 `steps-mode`. Questions the tutor parks as off-topic appear in the sidebar under "Later". The steps format and
+how each step is shown are in [docs/course-format.md](docs/course-format.md); the UI lives in `public/player-view.js`.
+
 ## Add a course
 
 ```

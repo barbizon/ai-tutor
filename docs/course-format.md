@@ -231,6 +231,22 @@ The validator reports: an unknown `type`, a duplicate step `id`, a choice `answe
 that does not sum to 100, a gated `open` step with fewer than 2 variants, a `term` that is not a Key term of the lesson,
 and an `open` task missing one of the four lines.
 
+### How the player shows a steps lesson
+
+- Finished steps stack above as one muted line each (a tick or cross and the score); the current step is a card below.
+- `explain` / `example`: **Next**, **I know this** (only when the step has a `term`) and **Explain differently**.
+- `choice`: the options as buttons; after the answer the card shows right or wrong plus `why`. With `reason: true` a box
+  asks for the learner's reason and the AI comments on it (not graded).
+- `short`: a one-line input and **Check**, then `why`.
+- `open`: the task, the scenario of the current attempt (the next written `variant`) and the rubric names with their
+  points. **Write answer** opens the editor with the task shown on top. A failed gated attempt offers **Write a new answer**
+  with the next scenario; when the written scenarios run out the card offers **Get a new scenario**.
+- Every card has **Ask the tutor**. A thread (grade, ask, explain differently, reason) renders inside its card: the
+  learner can reply as long as the talk stays on the step, and leaves with **Back to the lesson** or the step's Next.
+  Off-topic questions get one line from the AI and land on the **Later** list in the sidebar.
+- The header shows "Step N of M" and the gate status. When the gate is passed on the last step the lesson ends and a
+  **Continue to the next lesson** button appears.
+
 ## Lesson files (style: practical)
 
 A practical course teaches the learner to do a real thing, so its lessons are short and need none of the deep
