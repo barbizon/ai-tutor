@@ -90,3 +90,22 @@ test('a client that disconnects mid-turn stops it', async () => {
   assert.match(d.messages.at(-1).text, /\(stopped\)$/);
   assert.equal((await post('/api/courses/boiled-eggs/turn', { message: 'next' })).status, 200);
 });
+
+test('bin, restore and delete forever', async () => {
+  const id = 'deep-demo';
+  await post(`/api/courses/${id}/enroll`, { passMark: 80, engine: 'claude', model: 'sonnet' });
+  const find = async () => (await json('/api/courses')).find((x: any) => x.id === id);
+  assert.equal((await find()).enrollment.binnedAt, null);
+
+  assert.equal((await post(`/api/courses/${id}/bin`, {})).status, 200);
+  const binned = await find();
+  assert.ok(binned.enrollment.binnedAt);
+  assert.equal(binned.enrollment.passMark, 80);            // data is kept
+
+  assert.equal((await post(`/api/courses/${id}/restore`, {})).status, 200);
+  assert.equal((await find()).enrollment.binnedAt, null);
+
+  assert.equal((await fetch(base + `/api/courses/${id}/enrollment`, { method: 'DELETE' })).status, 200);
+  assert.equal((await find()).enrollment, null);
+  assert.equal((await fetch(base + `/api/courses/${id}/enrollment`, { method: 'DELETE' })).status, 404);
+});

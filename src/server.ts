@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ROOT } from './paths.ts';
 import { listCourses, loadCourse } from './courses.ts';
 import {
-  createEnrollment, getProgress, readAttempts, readMessages, saveProgress,
+  createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, saveProgress,
 } from './enrollment.ts';
 import type { Engine } from './enrollment.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
@@ -63,9 +63,11 @@ function listJson() {
     const gates = p ? gateStatus(c, p, readAttempts(c.id)) : {};
     return {
       id: c.id, title: c.title, description: c.description, audience: c.audience, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
+      style: c.style, icon: c.icon, color: c.color,
       enrollment: p && {
         passMark: p.passMark, engine: p.engine, model: p.model, position: p.position,
-        positionTitle: c.items.find((i) => i.id === p.position)?.title ?? null, lastActivityAt: p.lastActivityAt,
+        positionTitle: c.items.find((i) => i.id === p.position)?.title ?? null, lastActivityAt: p.lastActivityAt, binnedAt: p.binnedAt ?? null,
+        moduleNumber: c.modules.findIndex((m) => m.id === c.items.find((i) => i.id === p.position)?.moduleId) + 1,
         passedGates: Object.values(gates).filter((g) => g === 'passed').length, gatedCount: Object.keys(gates).length,
       },
     };
@@ -78,7 +80,7 @@ function detailJson(id: string) {
   const attempts = readAttempts(id);
   return {
     course: {
-      id: course.id, title: course.title, modules: course.modules,
+      id: course.id, title: course.title, icon: course.icon, color: course.color, modules: course.modules,
       items: course.items.map((i) => ({ id: i.id, title: i.title, kind: i.kind, gated: i.gated, moduleId: i.moduleId })),
     },
     enrollment: p,
@@ -115,6 +117,28 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const s = validate(await readJson(req));
     saveProgress({ ...p, ...s });
     return send(res, 200, getProgress(id));
+  }
+
+  if (req.method === 'POST' && (action === 'bin' || action === 'restore')) {
+    courseOr404(id);
+    const p = getProgress(id);
+    if (!p) throw new HttpError(404, 'not enrolled');
+    if (action === 'bin') {
+      await stopTurn(id);
+      saveProgress({ ...getProgress(id)!, binnedAt: new Date().toISOString() });
+    } else {
+      const { binnedAt: _, ...rest } = p;
+      saveProgress(rest);
+    }
+    return send(res, 200, getProgress(id));
+  }
+
+  if (req.method === 'DELETE' && action === 'enrollment') {
+    courseOr404(id);
+    if (!getProgress(id)) throw new HttpError(404, 'not enrolled');
+    await stopTurn(id);
+    deleteEnrollment(id);
+    return send(res, 200, { ok: true });
   }
 
   if (req.method === 'POST' && action === 'stop') {

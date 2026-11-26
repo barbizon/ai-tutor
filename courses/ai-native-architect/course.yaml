@@ -3,6 +3,8 @@ title: AI-Native Software Architect
 description: A 24-week guided path to independent senior/staff-level architectural reasoning - system design, distributed systems, reliability, security, decision-making and AI-native engineering.
 audience: Software engineers who want to choose, defend, validate and operate strong system designs, not merely generate code. About 5 hours per week; weeks are curriculum units, not deadlines.
 style: deep
+icon: "🏛️"
+color: "#4b3fa8"
 defaultPassMark: 95
 modules:
   - id: m1

@@ -37,3 +37,10 @@ test('readCourseFile rejects paths outside the course', () => {
 test('loadCourse throws for a missing course', () => {
   assert.throws(() => loadCourse('nope'));
 });
+
+test('icon and color fall back to a default icon and a derived colour', () => {
+  const c = loadCourse('boiled-eggs');
+  assert.equal(c.icon, '📘');
+  assert.match(c.color, /^hsl\(/);
+  assert.equal(loadCourse('boiled-eggs').color, c.color);
+});

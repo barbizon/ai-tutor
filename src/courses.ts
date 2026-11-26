@@ -8,13 +8,20 @@ export type Item = { id: string; kind: 'lesson' | 'exam'; title: string; moduleI
                      file: string; gated: boolean; rubricSplit?: RubricSplit };
 export type Style = 'practical' | 'deep';
 export type Course = { id: string; title: string; description: string; audience: string;
-                       style: Style; defaultPassMark: number; dir: string;
+                       style: Style; defaultPassMark: number; dir: string; icon: string; color: string;
                        modules: { id: string; title: string; file: string }[];
                        items: Item[] };
 
 type RawLesson = { id: string; title: string; file: string; gate?: boolean };
 type RawExam = { id: string; title: string; file: string; rubricSplit: RubricSplit };
 type RawModule = { id: string; title: string; file: string; lessons?: RawLesson[]; exam?: RawExam };
+
+// a pleasant colour from the course id when course.yaml has none
+function colorFor(id: string): string {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return `hsl(${h}, 55%, 48%)`;
+}
 
 export function loadCourse(id: string): Course {
   const dir = path.join(coursesDir(), id);
@@ -38,7 +45,8 @@ export function loadCourse(id: string): Course {
   return {
     id, title: raw.title, description: raw.description ?? '', audience: raw.audience ?? '',
     style: raw.style ?? 'deep',
-    defaultPassMark: raw.defaultPassMark ?? 80, dir, modules, items,
+    defaultPassMark: raw.defaultPassMark ?? 80, dir,
+    icon: raw.icon ?? '📘', color: raw.color ?? colorFor(id), modules, items,
   };
 }
 

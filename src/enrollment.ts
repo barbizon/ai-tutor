@@ -8,6 +8,7 @@ export type Engine = 'claude' | 'codex';
 export type Progress = { courseId: string; passMark: number; engine: Engine; model: string;
   position: string;                 // item id, or 'completed'
   startedAt: string; lastActivityAt: string;
+  binnedAt?: string;                // set while the course sits in the recycle bin
   session: { engine: Engine; id: string; turns: number; passMarkSeen: number } | null;
   tokens: { input: number; output: number } };
 
@@ -49,6 +50,10 @@ export function createEnrollment(course: Course, passMark: number, engine: Engin
   };
   saveProgress(p);
   return p;
+}
+
+export function deleteEnrollment(courseId: string): void {
+  fs.rmSync(enrollmentDir(courseId), { recursive: true, force: true });
 }
 
 export function appendAttempt(courseId: string, r: AttemptRecord): void {
