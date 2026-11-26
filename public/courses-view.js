@@ -15,7 +15,24 @@ function navSidebar(active, courses) {
       el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
         el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')),
       el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
-        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'))));
+        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge())));
+}
+
+// courses being written in the background: a live count on the Course builder link, hidden when none
+function runningBadge() {
+  const badge = el('span', { class: 'badge running', hidden: true, title: 'Courses being written now' });
+  const refresh = async () => {
+    if (!badge.isConnected && badge.dataset.seen) return;          // the sidebar was replaced: stop polling
+    badge.dataset.seen = '1';
+    try {
+      const n = (await api('/builds')).filter((b) => b.phase === 'generating').length;
+      badge.textContent = String(n);
+      badge.hidden = n === 0;
+    } catch { /* keep the last count */ }
+    setTimeout(refresh, 10000);
+  };
+  setTimeout(refresh, 0);
+  return badge;
 }
 
 function shell(active, courses, content) {

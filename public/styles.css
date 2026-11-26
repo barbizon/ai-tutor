@@ -578,3 +578,6 @@ label textarea { resize: vertical; line-height: 1.5; }
 .cat-chip { padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 500; line-height: 28px; cursor: pointer; }
 .cat-chip:hover { border-color: var(--accent); color: var(--accent-strong); }
 .cat-chip.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
+.badge.running, .sb-rail .badge.running, .nav-link.active .badge.running { background: var(--accent); color: #fff; animation: badge-pulse 1.6s ease-in-out infinite; }
+.badge.running[hidden] { display: none; }
+@keyframes badge-pulse { 50% { opacity: .55; } }
