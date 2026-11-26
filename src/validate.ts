@@ -65,11 +65,11 @@ function validateSteps(course: Course, item: Item, terms: string[]): string[] {
   return errors;
 }
 
-export function validateCourse(id: string): { errors: string[]; warnings: string[] } {
+export function validateCourse(id: string, root?: string): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
   let course;
-  try { course = loadCourse(id); } catch (e) { return { errors: [`loader: ${(e as Error).message}`], warnings }; }
+  try { course = loadCourse(id, root); } catch (e) { return { errors: [`loader: ${(e as Error).message}`], warnings }; }
 
   const read = (rel: string) => {
     const full = path.join(course.dir, rel);

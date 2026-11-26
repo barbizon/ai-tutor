@@ -23,8 +23,8 @@ function colorFor(id: string): string {
   return `hsl(${h % 360}, 55%, 48%)`;
 }
 
-export function loadCourse(id: string): Course {
-  const dir = path.join(coursesDir(), id);
+export function loadCourse(id: string, root: string = coursesDir()): Course {
+  const dir = path.join(root, id);
   const manifest = path.join(dir, 'course.yaml');
   if (!fs.existsSync(manifest)) throw new Error(`course not found: ${id}`);
   const raw = parse(fs.readFileSync(manifest, 'utf8'));

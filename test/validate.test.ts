@@ -58,3 +58,9 @@ test('the steps-demo course validates clean', () => {
     process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'validate-courses');
   }
 });
+
+test('validateCourse reads from the given courses root', () => {
+  const root = path.join(import.meta.dirname, 'fixtures', 'courses');
+  assert.deepEqual(validateCourse('steps-demo', root), { errors: [], warnings: [] });
+  assert.match(validateCourse('valid', root).errors[0], /^loader: course not found/);
+});
