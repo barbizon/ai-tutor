@@ -62,7 +62,7 @@ function listJson() {
     const p = getProgress(c.id);
     const gates = p ? gateStatus(c, p, readAttempts(c.id)) : {};
     return {
-      id: c.id, title: c.title, description: c.description, audience: c.audience, itemCount: c.items.length,
+      id: c.id, title: c.title, description: c.description, audience: c.audience, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
       enrollment: p && {
         passMark: p.passMark, engine: p.engine, model: p.model, position: p.position,
         passedGates: Object.values(gates).filter((g) => g === 'passed').length, gatedCount: Object.keys(gates).length,
