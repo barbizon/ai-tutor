@@ -14,6 +14,8 @@ async function route() {
     try { await api(`/courses/${id}/stop`, 'POST'); } catch { /* the page still has to move on */ }
   }
   hideTip();
+  root.classList.remove('in-console');
+  document.getElementById('scores-pop')?.remove();
   const m = location.hash.match(/^#\/course\/([\w-]+)$/);
   const screen = location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
   try { await (m ? showConsole(m[1]) : showCatalog(screen)); }

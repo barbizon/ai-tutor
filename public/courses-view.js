@@ -161,7 +161,8 @@ async function showCatalog(screen) {
 }
 
 /* setup panel (Start and Settings), shown in a modal */
-function showSetup(course) {
+// onSave: console settings. Saves with PATCH, closes the modal and calls back instead of (re)enrolling.
+function showSetup(course, onSave) {
   const e = course.enrollment;
   const passMark = el('input', { type: 'number', min: 1, max: 100, value: e ? e.passMark : course.defaultPassMark });
   const engine = el('select', {}, el('option', { value: 'claude' }, 'claude'), el('option', { value: 'codex' }, 'codex'));
@@ -171,11 +172,13 @@ function showSetup(course) {
   const err = el('div', { class: 'error' });
   const go = el('button', { class: 'primary', onclick: async () => {
     try {
-      await api(`/courses/${course.id}/enroll`, 'POST', { passMark: Number(passMark.value), engine: engine.value, model: model.value });
+      const body = { passMark: Number(passMark.value), engine: engine.value, model: model.value };
+      if (onSave) { await api(`/courses/${course.id}/settings`, 'PATCH', body); close(); await onSave(); return; }
+      await api(`/courses/${course.id}/enroll`, 'POST', body);
       location.hash = `#/course/${course.id}`;
     } catch (x) { err.textContent = x.message; }
   } }, e ? 'Save and continue' : 'Start');
-  openModal(el('div', { class: 'setup' },
+  const close = openModal(el('div', { class: 'setup' },
     el('h2', {}, `${course.icon} ${course.title}`),
     el('label', {}, 'Pass mark (1-100)', passMark),
     el('label', {}, 'Engine', engine),

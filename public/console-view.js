@@ -69,6 +69,8 @@ function segmentedBar(detail) {
   return bar;
 }
 
+function compact(n) { return n < 1000 ? String(n) : `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`; }
+
 function showTip(target, text) {
   hideTip();
   const tip = el('div', { class: 'tip', id: 'tip' }, text);
@@ -104,7 +106,7 @@ async function showConsole(id) {
   }
 
   function renderSide() {
-    const { course, enrollment: en, gates, scores } = detail;
+    const { course } = detail;
     const state = itemStates(detail);
     const map = el('ul', { class: 'map' });
     for (const i of course.items) {
@@ -112,34 +114,15 @@ async function showConsole(id) {
       const mark = st === 'passed' ? '✓' : st === 'current' ? '●' : '○';
       map.append(el('li', { class: st }, el('span', { class: 'mark' }, mark), `${i.title}${i.kind === 'exam' ? ' (exam)' : ''}`));
     }
-    const pm = el('input', { type: 'number', min: 1, max: 100, value: en.passMark });
-    pm.addEventListener('change', async () => {
-      try {
-        await api(`/courses/${id}/settings`, 'PATCH', { passMark: Number(pm.value) });
-        await refresh();
-      } catch (x) { addLine('system', x.message); pm.value = detail.enrollment.passMark; }
-    });
-    const list = el('ul', { class: 'scores' });
-    for (const s of scores.slice(-5)) {
-      list.append(el('li', {}, el('span', { class: s.passed ? 'ok' : 'bad' }, s.passed ? '✓' : '✗'),
-        el('span', { class: 'score-name' }, `${s.assessmentId} · ${s.kind}`), el('strong', {}, `${s.total}`)));
-    }
-    if (!scores.length) list.append(el('li', { class: 'muted' }, 'No scores yet'));
     side.replaceChildren(
       el('a', { class: 'back', href: '#/my' }, '← My courses'),
-      el('h3', {}, 'Course map'), map,
-      el('h3', {}, 'Pass mark'), pm,
-      el('h3', {}, 'Engine'), chip(`${en.engine} · ${en.model}`),
-      el('h3', {}, 'Last scores'), list,
-      el('h3', {}, 'Tokens'),
-      el('div', { class: 'tokens' },
-        el('div', {}, el('strong', {}, String(lastTurn)), el('span', {}, 'last turn')),
-        el('div', {}, el('strong', {}, String(sessionTotal)), el('span', {}, 'session'))));
+      el('h3', {}, 'Course map'), map);
     renderTop();
   }
 
   function renderTop() {
-    const { course, enrollment: en, gates } = detail;
+    const { course, gates } = detail;
+    closeScores();
     const passed = Object.values(gates).filter((g) => g === 'passed').length;
     const gated = Object.keys(gates).length;
     const pct = gated ? Math.round((passed / gated) * 100) : 0;
@@ -151,8 +134,44 @@ async function showConsole(id) {
       el('span', { class: 'top-stat' }, `${pct}% · ${stepText(detail)}`),
       el('div', { class: 'top-sub' },
         el('span', { class: 'here' }, el('span', { class: 'pin' }, '📍 You are here'), el('strong', {}, hereText(detail))),
-        stageStepper(detail)));
+        stageStepper(detail),
+        topTools()));
     top.style.setProperty('--course', course.color);
+  }
+
+  // header chips: settings, token use, last scores
+  function topTools() {
+    const { course, enrollment: en, scores } = detail;
+    const settings = el('button', { class: 'tool-chip', title: 'Pass mark, engine and model',
+      onclick: () => showSetup({ ...course, enrollment: en }, refresh) }, `Pass ${en.passMark} ✎`);
+    const tokens = el('span', { class: 'tool-chip static', title: 'Tokens used in this session' },
+      `${compact(sessionTotal)} tokens · last ${compact(lastTurn)}`);
+    const sc = el('button', { class: 'tool-chip', title: 'Last scores', 'aria-haspopup': 'true',
+      onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openScores(sc); } },
+      `Scores ${scores.length}`);
+    return el('div', { class: 'top-tools' }, settings, tokens, sc);
+  }
+
+  function openScores(anchor) {
+    const list = el('ul', { class: 'scores' });
+    for (const s of detail.scores.slice(-5)) {
+      list.append(el('li', {}, el('span', { class: s.passed ? 'ok' : 'bad' }, s.passed ? '✓' : '✗'),
+        el('span', { class: 'score-name' }, `${s.assessmentId} · ${s.kind}`), el('strong', {}, `${s.total}/100`)));
+    }
+    if (!detail.scores.length) list.append(el('li', { class: 'muted' }, 'No scores yet'));
+    const pop = el('div', { class: 'pop', id: 'scores-pop' }, el('h3', {}, 'Last scores'), list);
+    document.body.append(pop);
+    const r = anchor.getBoundingClientRect();
+    pop.style.top = r.bottom + 6 + 'px';
+    pop.style.left = Math.min(Math.max(8, r.right - pop.offsetWidth), innerWidth - pop.offsetWidth - 8) + 'px';
+    setTimeout(() => { document.addEventListener('click', onOutside); document.addEventListener('keydown', onEsc); });
+  }
+  function onOutside(ev) { if (!ev.target.closest('#scores-pop')) closeScores(); }
+  function onEsc(ev) { if (ev.key === 'Escape') closeScores(); }
+  function closeScores() {
+    document.getElementById('scores-pop')?.remove();
+    document.removeEventListener('click', onOutside);
+    document.removeEventListener('keydown', onEsc);
   }
 
   async function refresh() { detail = await api(`/courses/${id}`); renderSide(); }
@@ -212,6 +231,7 @@ async function showConsole(id) {
   app.replaceChildren(layout(side,
     el('div', { class: 'console' }, top,
       el('div', { class: 'main' }, scroll, el('div', { class: 'inputbar' }, input)))));
+  root.classList.add('in-console');
   renderSide();
   if (!detail.messages.length) sendTurn(null);
 }
