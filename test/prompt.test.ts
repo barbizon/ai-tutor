@@ -1,0 +1,34 @@
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { loadCourse } from '../src/courses.ts';
+import { createEnrollment } from '../src/enrollment.ts';
+import { buildSystemPrompt, buildTurnMessage } from '../src/prompt.ts';
+
+const ID = 'boiled-eggs';
+
+beforeEach(() => {
+  process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
+});
+
+test('system prompt for a fresh enrollment', () => {
+  const course = loadCourse(ID);
+  const prompt = buildSystemPrompt(course, createEnrollment(course, 80, 'claude', 'sonnet'));
+  assert.match(prompt, /Tutor rules/);
+  assert.match(prompt, /Float test/);          // l1-1 lesson text
+  assert.match(prompt, /Placement/);
+  assert.ok(prompt.length < 20000);
+  assert.ok(!prompt.includes('Green-grey ring'));   // l2-1 lesson body
+});
+
+test('turn message mentions a changed pass mark only when it changed', () => {
+  const course = loadCourse(ID);
+  const p = createEnrollment(course, 80, 'claude', 'sonnet');
+  assert.match(buildTurnMessage(ID, null, p), /opened the console/);
+  p.session = { engine: 'claude', id: 's', turns: 1, passMarkSeen: 80 };
+  assert.equal(buildTurnMessage(ID, 'hi', p), 'hi');
+  p.passMark = 95;
+  assert.equal(buildTurnMessage(ID, 'hi', p), '[Pass mark changed to 95.] hi');
+});
