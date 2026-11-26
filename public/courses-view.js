@@ -6,19 +6,19 @@ const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).t
 function shell(active, courses, content) {
   const insightsId = courses[0]?.id ?? '';
   const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
-  const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}` },
+  const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return layout(
     el('nav', {},
-      el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor'),
+      sidebarHead(el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor')),
       el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
-        el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}` },
+        el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
           el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')))),
     el('main', { class: 'content' }, ...content));
 }
 
 function header(title, subtitle) {
-  return el('header', { class: 'page-head' }, el('div', { class: 'head-row' }, sidebarToggle(), el('h1', {}, title)), el('p', { class: 'muted' }, subtitle));
+  return el('header', { class: 'page-head' }, el('h1', {}, title), el('p', { class: 'muted' }, subtitle));
 }
 
 function empty(icon, title, text, button) {

@@ -147,6 +147,8 @@ async function showConsole(id, startItem = null) {
     const { course } = detail;
     const state = itemStates(detail);
     const map = el('ul', { class: 'map' });
+    const rail = el('div', { class: 'rail-map' });
+    let lastModule = null;
     for (const i of course.items) {
       const st = state[i.id];
       const mark = st === 'passed' ? '✓' : st === 'current' ? '●' : '○';
@@ -155,11 +157,16 @@ async function showConsole(id, startItem = null) {
       const href = st === 'passed' ? `#/run/${id}/item/${i.id}` : st === 'current' ? `#/run/${id}` : null;
       const viewing = viewItem === i.id || (st === 'current' && viewItem === null);
       map.append(el('li', { class: `${st}${viewing ? ' viewing' : ''}` }, href ? el('a', { href }, ...label) : el('span', { class: 'row' }, ...label)));
+      // the thin rail: one marker per item, a gap between modules
+      const cls = `rail-item ${st}${viewing ? ' viewing' : ''}${lastModule !== null && i.moduleId !== lastModule ? ' new-module' : ''}`;
+      const tip = i.title.replace(': ', ' · ');
+      rail.append(href ? el('a', { class: cls, href, title: tip }, mark) : el('span', { class: cls, title: tip }, mark));
+      lastModule = i.moduleId;
     }
 
     side.replaceChildren(
-      el('a', { class: 'back', href: '#/my' }, '← My courses'),
-      el('h3', {}, 'Course map'), map);
+      sidebarHead(el('a', { class: 'back', href: '#/my', title: 'My courses' }, el('span', {}, '←'), el('span', { class: 'back-label' }, ' My courses'))),
+      el('h3', {}, 'Course map'), map, rail);
     renderTop();
   }
 
@@ -170,7 +177,6 @@ async function showConsole(id, startItem = null) {
     const gated = Object.keys(gates).length;
     const pct = gated ? Math.round((passed / gated) * 100) : 0;
     top.replaceChildren(
-      sidebarToggle(),
       el('span', { class: 'top-icon' }, course.icon),
       el('strong', { class: 'top-title' }, course.title),
       segmentedBar(detail),

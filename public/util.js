@@ -88,26 +88,44 @@ function menu(items) {
 }
 
 /* ---------- sidebar: one layout for every screen ---------- */
+// Desktop: the toggle collapses the sidebar to a thin icon rail (remembered). Under 760px the rail is always
+// there and the toggle opens the full sidebar as a drawer. `sb-rail` on <html> means "the rail is showing".
 const SIDEBAR_KEY = 'ai-tutor.sidebar';
 const root = document.documentElement;
+const narrow = matchMedia('(max-width: 760px)');
 try { if (localStorage.getItem(SIDEBAR_KEY) === 'collapsed') root.classList.add('sb-collapsed'); } catch { /* no storage: start open */ }
 
+const toggleLabel = () => root.classList.contains('sb-rail') ? 'Expand the sidebar' : 'Collapse the sidebar';
+function syncRail() {
+  root.classList.toggle('sb-rail', narrow.matches ? !root.classList.contains('sb-open') : root.classList.contains('sb-collapsed'));
+  for (const b of document.querySelectorAll('.sb-toggle')) b.title = b.ariaLabel = toggleLabel();
+}
+syncRail();
+narrow.addEventListener('change', () => { root.classList.remove('sb-open'); syncRail(); });
+
 function toggleSidebar() {
-  if (matchMedia('(max-width: 760px)').matches) { root.classList.toggle('sb-open'); return; }
-  const collapsed = root.classList.toggle('sb-collapsed');
-  try { localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'open'); } catch { /* state just won't persist */ }
+  if (narrow.matches) root.classList.toggle('sb-open');
+  else {
+    const collapsed = root.classList.toggle('sb-collapsed');
+    try { localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'open'); } catch { /* state just won't persist */ }
+  }
+  syncRail();
 }
 
 function sidebarToggle() {
-  const btn = el('button', { class: 'sb-toggle', title: 'Show or hide the sidebar', ariaLabel: 'Show or hide the sidebar', onclick: toggleSidebar });
+  const btn = el('button', { class: 'sb-toggle', title: toggleLabel(), ariaLabel: toggleLabel(), onclick: toggleSidebar });
   btn.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13"/></svg>';
   return btn;
 }
 
+// top of the sidebar: the wordmark or the back link on the left, the toggle on the right (first in the rail)
+function sidebarHead(lead) { return el('div', { class: 'sb-head' }, lead, sidebarToggle()); }
+
 // sidebar: node for the left column; main: node for the rest
 function layout(sidebar, main) {
   root.classList.remove('sb-open');
-  const close = () => root.classList.remove('sb-open');
+  const close = () => { root.classList.remove('sb-open'); syncRail(); };
+  syncRail();
   return el('div', { class: 'app' },
     el('aside', { class: 'sidebar', onclick: (ev) => { if (ev.target.closest('a')) close(); } }, sidebar),
     el('div', { class: 'backdrop', onclick: close }),
