@@ -126,6 +126,7 @@ async function showConsole(id) {
     }
     if (!scores.length) list.append(el('li', { class: 'muted' }, 'No scores yet'));
     side.replaceChildren(
+      el('a', { class: 'back', href: '#/my' }, '← My courses'),
       el('h3', {}, 'Course map'), map,
       el('h3', {}, 'Pass mark'), pm,
       el('h3', {}, 'Engine'), chip(`${en.engine} · ${en.model}`),
@@ -143,7 +144,7 @@ async function showConsole(id) {
     const gated = Object.keys(gates).length;
     const pct = gated ? Math.round((passed / gated) * 100) : 0;
     top.replaceChildren(
-      el('a', { class: 'back', href: '#/my', title: 'Back to my courses' }, '←'),
+      sidebarToggle(),
       el('span', { class: 'top-icon' }, course.icon),
       el('strong', { class: 'top-title' }, course.title),
       segmentedBar(detail),
@@ -208,9 +209,9 @@ async function showConsole(id) {
     if (m.role === 'tutor') addTutor(m.text);
     else addLine(m.role, m.role === 'learner' ? '> ' + m.text : m.text);
   }
-  app.replaceChildren(el('div', { class: 'console' }, top,
-    el('div', { class: 'console-body' },
-      el('div', { class: 'main' }, scroll, el('div', { class: 'inputbar' }, input)), side)));
+  app.replaceChildren(layout(side,
+    el('div', { class: 'console' }, top,
+      el('div', { class: 'main' }, scroll, el('div', { class: 'inputbar' }, input)))));
   renderSide();
   if (!detail.messages.length) sendTurn(null);
 }

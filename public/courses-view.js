@@ -6,15 +6,15 @@ function shell(active, courses, content) {
   const counts = { my: courses.filter(onList).length, all: courses.length, bin: courses.filter(inBin).length };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}` },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
-  return el('div', { class: 'shell' },
-    el('nav', { class: 'rail' },
+  return layout(
+    el('nav', {},
       el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor'),
       el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'))),
     el('main', { class: 'content' }, ...content));
 }
 
 function header(title, subtitle) {
-  return el('header', { class: 'page-head' }, el('h1', {}, title), el('p', { class: 'muted' }, subtitle));
+  return el('header', { class: 'page-head' }, el('div', { class: 'head-row' }, sidebarToggle(), el('h1', {}, title)), el('p', { class: 'muted' }, subtitle));
 }
 
 function empty(icon, title, text, button) {

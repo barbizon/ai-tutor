@@ -86,3 +86,30 @@ function menu(items) {
   for (const [label, fn] of items) list.append(el('button', { class: 'menu-item', onclick: fn }, label));
   return el('div', { class: 'menu' }, btn, list);
 }
+
+/* ---------- sidebar: one layout for every screen ---------- */
+const SIDEBAR_KEY = 'ai-tutor.sidebar';
+const root = document.documentElement;
+try { if (localStorage.getItem(SIDEBAR_KEY) === 'collapsed') root.classList.add('sb-collapsed'); } catch { /* no storage: start open */ }
+
+function toggleSidebar() {
+  if (matchMedia('(max-width: 760px)').matches) { root.classList.toggle('sb-open'); return; }
+  const collapsed = root.classList.toggle('sb-collapsed');
+  try { localStorage.setItem(SIDEBAR_KEY, collapsed ? 'collapsed' : 'open'); } catch { /* state just won't persist */ }
+}
+
+function sidebarToggle() {
+  const btn = el('button', { class: 'sb-toggle', title: 'Show or hide the sidebar', ariaLabel: 'Show or hide the sidebar', onclick: toggleSidebar });
+  btn.innerHTML = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5"/><path d="M7.5 3.5v13"/></svg>';
+  return btn;
+}
+
+// sidebar: node for the left column; main: node for the rest
+function layout(sidebar, main) {
+  root.classList.remove('sb-open');
+  const close = () => root.classList.remove('sb-open');
+  return el('div', { class: 'app' },
+    el('aside', { class: 'sidebar', onclick: (ev) => { if (ev.target.closest('a')) close(); } }, sidebar),
+    el('div', { class: 'backdrop', onclick: close }),
+    el('div', { class: 'main-col' }, main));
+}
