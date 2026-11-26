@@ -109,3 +109,8 @@ test('bin, restore and delete forever', async () => {
   assert.equal((await find()).enrollment, null);
   assert.equal((await fetch(base + `/api/courses/${id}/enrollment`, { method: 'DELETE' })).status, 404);
 });
+
+test('course detail carries the lesson stage', async () => {
+  const d = await json('/api/courses/boiled-eggs');
+  assert.deepEqual(d.stage, { name: 'learn', attempt: 0 });
+});

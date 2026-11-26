@@ -91,22 +91,34 @@ button:disabled, textarea:disabled { opacity: .5; cursor: default; }
 
 /* console */
 .console { display: flex; flex-direction: column; height: 100vh; }
-.topbar { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); z-index: 2; }
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); box-shadow: var(--shadow); z-index: 2; }
 .back { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--violet); font-size: 18px; transition: all .15s ease; }
 .back:hover { background: var(--violet-tint); }
 .top-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--course); font-size: 20px; }
 .top-title { white-space: nowrap; color: var(--violet); letter-spacing: -.01em; }
 .top-stat { white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--muted); }
 .segbar { flex: 1; display: flex; gap: 6px; min-width: 120px; }
-.seg { display: flex; gap: 2px; padding: 8px 0; cursor: default; min-width: 8px; }
+.seg { display: flex; align-items: center; gap: 2px; padding: 12px 0 6px; cursor: default; min-width: 8px; }
 .cell { flex: 1; height: 10px; border-radius: 3px; background: #eadfd0; transition: background .15s ease; }
 .cell:first-child { border-radius: 999px 3px 3px 999px; }
 .cell:last-child { border-radius: 3px 999px 999px 3px; }
 .cell:only-child { border-radius: 999px; }
 .cell.passed { background: var(--accent); }
-.cell.current { background: var(--accent); animation: pulse 1.4s ease-in-out infinite; }
+.cell.current { position: relative; height: 16px; background: var(--violet); box-shadow: 0 0 0 2px var(--violet-tint); }
+.cell.current::before { content: ''; position: absolute; left: 50%; top: -10px; margin-left: -5px; border: 5px solid transparent; border-top: 6px solid var(--violet); border-bottom: 0; }
 .seg:hover .cell.open { background: #dccbb5; }
-@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(212, 103, 74, .6); opacity: 1; } 50% { box-shadow: 0 0 0 5px rgba(212, 103, 74, 0); opacity: .55; } }
+.top-sub { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
+.here { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; color: var(--violet); }
+.pin { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.steps { display: flex; list-style: none; margin: 0; padding: 0; gap: 4px; }
+.steps li { padding: 2px 10px; border-radius: 999px; background: #efe6da; color: var(--muted); font-size: 12px; font-weight: 500; }
+.steps li + li { position: relative; margin-left: 14px; }
+.steps li + li::before { content: '→'; position: absolute; left: -13px; color: var(--muted); }
+.steps li.done { background: var(--violet-tint); color: var(--violet); }
+.steps li.now { background: var(--violet); color: #fff; font-weight: 600; }
+.stage-note { color: var(--text); font-weight: 500; }
+.attempt { padding: 0 8px; border-radius: 999px; border: 1px solid var(--violet); color: var(--violet); font-size: 12px; font-weight: 600; }
 .tip { position: fixed; z-index: 30; padding: 4px 12px; border-radius: 8px; background: var(--violet); color: #fff; font-size: 12px; font-weight: 500; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-hover); }
 
 .console-body { flex: 1; display: flex; min-height: 0; }
@@ -161,6 +173,7 @@ button:disabled, textarea:disabled { opacity: .5; cursor: default; }
   .topbar { flex-wrap: wrap; gap: 8px; padding: 8px 16px; }
   .top-title { flex: 1; overflow: hidden; text-overflow: ellipsis; }
   .segbar { order: 5; flex-basis: 100%; }
+  .top-sub { order: 6; }
   .top-stat { order: 4; }
   .scroll, .inputbar { padding-left: 16px; padding-right: 16px; }
 }

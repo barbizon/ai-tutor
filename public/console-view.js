@@ -25,6 +25,35 @@ function stepText({ course, enrollment }) {
   return `Step ${course.items.indexOf(cur) + 1} of ${course.items.length}`;
 }
 
+function hereText({ course, enrollment }) {
+  const cur = course.items.find((i) => i.id === enrollment.position);
+  return cur ? cur.title.replace(': ', ' · ') : 'Course completed';
+}
+
+const STAGES = [['learn', 'Learn'], ['exercise', 'Exercise'], ['graded', 'Graded'], ['passed', 'Passed']];
+
+function stageNote({ stage, enrollment }) {
+  if (stage.name === 'exercise') return `${stage.kind === 'assessment' ? 'Assessment' : 'Practice'} · waiting for your answer`;
+  if (stage.name === 'graded') {
+    if (stage.kind === 'practice') return `Practice scored ${stage.score}/100`;
+    return `Score ${stage.score}/100 · need ${enrollment.passMark} · retest`;
+  }
+  if (stage.name === 'passed') return 'Passed · ready to move on';
+  return '';
+}
+
+function stageStepper(detail) {
+  const { stage } = detail;
+  if (!stage) return el('div', { class: 'stepper' });
+  const at = STAGES.findIndex(([k]) => k === stage.name);
+  const steps = el('ol', { class: 'steps' }, ...STAGES.map(([k, label], n) =>
+    el('li', { class: n < at ? 'done' : n === at ? 'now' : '' }, label)));
+  const note = stageNote(detail);
+  return el('div', { class: 'stepper' }, steps,
+    note && el('span', { class: 'stage-note' }, note),
+    stage.attempt > 1 && el('span', { class: 'attempt' }, `Attempt ${stage.attempt}`));
+}
+
 function segmentedBar(detail) {
   const state = itemStates(detail);
   const bar = el('div', { class: 'segbar' });
@@ -118,7 +147,10 @@ async function showConsole(id) {
       el('span', { class: 'top-icon' }, course.icon),
       el('strong', { class: 'top-title' }, course.title),
       segmentedBar(detail),
-      el('span', { class: 'top-stat' }, `${pct}% · ${stepText(detail)}`));
+      el('span', { class: 'top-stat' }, `${pct}% · ${stepText(detail)}`),
+      el('div', { class: 'top-sub' },
+        el('span', { class: 'here' }, el('span', { class: 'pin' }, '📍 You are here'), el('strong', {}, hereText(detail))),
+        stageStepper(detail)));
     top.style.setProperty('--course', course.color);
   }
 

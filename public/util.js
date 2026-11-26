@@ -5,7 +5,7 @@ function el(tag, attrs = {}, ...children) {
     else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
     else node[k] = v;
   }
-  for (const c of children) node.append(c);
+  for (const c of children) if (c) node.append(c);
   return node;
 }
 

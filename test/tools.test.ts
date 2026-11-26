@@ -8,7 +8,7 @@ import {
   appendMessage, createEnrollment, enrollmentDir, getProgress, readAttempts, saveProgress,
 } from '../src/enrollment.ts';
 import {
-  advance, correctGrade, gateStatus, publishRubric, readCourse, recordGrade,
+  advance, correctGrade, gateStatus, publishRubric, readCourse, recordGrade, stageOf,
 } from '../src/tools.ts';
 
 // tests use fixture courses, never the real ones
@@ -115,4 +115,37 @@ test('advance cannot skip ahead', () => {
 test('readCourse rejects paths outside the course', () => {
   assert.equal(readCourse(ID, { path: '../x' }).ok, false);
   assert.equal(readCourse(ID, { path: 'course.yaml' }).ok, true);
+});
+
+const stage = () => stageOf(loadCourse(ID), getProgress(ID)!, readAttempts(ID));
+
+test('stage: learn until a rubric is published', () => {
+  assert.deepEqual(stage(), { name: 'learn', attempt: 0 });
+});
+
+test('stage: exercise while the latest rubric has no grade', () => {
+  publishRubric(ID, { gateId: 'l1', kind: 'practice', scenario: 's', items: rubric });
+  assert.deepEqual(stage(), { name: 'exercise', kind: 'practice', attempt: 0 });
+  publishRubric(ID, { gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric });
+  assert.deepEqual(stage(), { name: 'exercise', kind: 'assessment', attempt: 1 });
+});
+
+test('stage: graded below the pass mark, then retest is attempt 2', async () => {
+  await gradedAssessment('assessment', 30);
+  assert.deepEqual(stage(), { name: 'graded', kind: 'assessment', score: 70, attempt: 1 });
+  publishRubric(ID, { gateId: 'l1', kind: 'assessment', scenario: 's', items: rubric });
+  assert.deepEqual(stage(), { name: 'exercise', kind: 'assessment', attempt: 2 });
+});
+
+test('stage: passed once the gate passes; the next lesson starts at learn', async () => {
+  await gradedAssessment('assessment', 5);
+  assert.deepEqual(stage(), { name: 'passed', attempt: 1 });
+  saveProgress({ ...getProgress(ID)!, position: 'l2' });
+  assert.deepEqual(stage(), { name: 'learn', attempt: 0 });
+});
+
+test('stage: a lower pass mark applies at once', async () => {
+  await gradedAssessment('assessment', 30);
+  saveProgress({ ...getProgress(ID)!, passMark: 70 });
+  assert.equal(stage()!.name, 'passed');
 });

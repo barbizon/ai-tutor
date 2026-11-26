@@ -8,7 +8,7 @@ import {
   createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, saveProgress,
 } from './enrollment.ts';
 import type { Engine } from './enrollment.ts';
-import { effectiveScores, gateStatus } from './tools.ts';
+import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { isBusy, runTurn, stopTurn } from './session.ts';
 import { isPass } from './grading.ts';
 
@@ -92,6 +92,7 @@ function detailJson(id: string) {
       assessmentId: s.assessmentId, gateId: s.gateId, kind: s.kind, total: s.result.total,
       critical: s.result.critical, passed: isPass(s.result, p.passMark),
     })) : [],
+    stage: p ? stageOf(course, p, attempts) : null,
     messages: readMessages(id),
   };
 }

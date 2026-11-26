@@ -47,6 +47,24 @@ export function gateStatus(course: Course, p: Progress, attempts: AttemptRecord[
   return out;
 }
 
+export type Stage = { name: 'learn' | 'exercise' | 'graded' | 'passed'; kind?: 'practice' | 'assessment'; score?: number; attempt: number };
+
+// Where the learner is inside the current item, from the attempts alone (no AI involved).
+export function stageOf(course: Course, p: Progress, attempts: AttemptRecord[]): Stage | null {
+  const item = course.items.find((i) => i.id === p.position);
+  if (!item) return null;
+  const rubrics = attempts.filter((a): a is Rubric => a.type === 'rubric' && a.gateId === item.id);
+  const attempt = rubrics.filter((r) => r.kind === 'assessment').length;
+  const latest = rubrics.at(-1);
+  if (item.gated && gateStatus(course, p, attempts)[item.id] === 'passed') return { name: 'passed', attempt };
+  if (!latest) return { name: 'learn', attempt };
+  const scored = effectiveScores(attempts).find((s) => s.assessmentId === latest.assessmentId);
+  if (!scored) return { name: 'exercise', kind: latest.kind, attempt };
+  // an ungated lesson has no gate to fail: once its exercise is graded it has been taught
+  if (!item.gated) return { name: 'passed', attempt };
+  return { name: 'graded', kind: latest.kind, score: scored.result.total, attempt };
+}
+
 function state(courseId: string): { course: Course; p: Progress } {
   const p = getProgress(courseId);
   if (!p) throw new Error(`not enrolled in ${courseId}`);
