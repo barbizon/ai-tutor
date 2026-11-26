@@ -9,7 +9,7 @@ import {
 } from './enrollment.ts';
 import type { Engine } from './enrollment.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
-import { isBusy, runTurn } from './session.ts';
+import { isBusy, runTurn, stopTurn } from './session.ts';
 import { isPass } from './grading.ts';
 
 const STATIC: Record<string, [string, string]> = {
@@ -65,6 +65,7 @@ function listJson() {
       id: c.id, title: c.title, description: c.description, audience: c.audience, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
       enrollment: p && {
         passMark: p.passMark, engine: p.engine, model: p.model, position: p.position,
+        positionTitle: c.items.find((i) => i.id === p.position)?.title ?? null, lastActivityAt: p.lastActivityAt,
         passedGates: Object.values(gates).filter((g) => g === 'passed').length, gatedCount: Object.keys(gates).length,
       },
     };
@@ -116,6 +117,13 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     return send(res, 200, getProgress(id));
   }
 
+  if (req.method === 'POST' && action === 'stop') {
+    courseOr404(id);
+    if (!getProgress(id)) throw new HttpError(404, 'not enrolled');
+    await stopTurn(id);
+    return send(res, 200, { ok: true });
+  }
+
   if (req.method === 'POST' && action === 'turn') {
     courseOr404(id);
     if (!getProgress(id)) throw new HttpError(404, 'not enrolled');
@@ -123,6 +131,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
     if (isBusy(id)) return send(res, 409, { error: 'busy' });
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    // the learner left: stop the turn instead of letting it finish unseen
+    res.on('close', () => { if (!res.writableFinished) void stopTurn(id); });
     const write = (e: unknown) => { if (!res.destroyed) res.write(`data: ${JSON.stringify(e)}\n\n`); };
     try {
       await runTurn(id, message, write);

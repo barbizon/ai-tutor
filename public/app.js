@@ -26,18 +26,40 @@ async function api(path, method = 'GET', body) {
 async function showDashboard() {
   const courses = await api('/courses');
   const setup = el('div');
-  const grid = el('div', { class: 'grid' });
-  for (const c of courses) {
+  const open = (c) => { showSetup(setup, c); setup.scrollIntoView({ behavior: 'smooth' }); };
+  const mine = courses.filter((c) => c.enrollment);
+  const fresh = courses.filter((c) => !c.enrollment);
+
+  const mineGrid = el('div', { class: 'grid' });
+  for (const c of mine) {
     const e = c.enrollment;
-    const card = el('div', { class: 'card', onclick: () => { grid.querySelectorAll('.card').forEach((x) => x.classList.remove('selected')); card.classList.add('selected'); showSetup(setup, c); } },
+    mineGrid.append(el('div', { class: 'card' },
+      el('h2', {}, c.title),
+      el('p', { class: 'ok' }, `${e.passedGates}/${e.gatedCount} gates passed`),
+      el('p', {}, `Now: ${e.positionTitle ?? 'Completed'}`),
+      el('p', {}, `Pass mark ${e.passMark}`),
+      el('p', {}, `Last activity ${new Date(e.lastActivityAt).toLocaleString()}`),
+      el('div', { class: 'actions' },
+        el('button', { class: 'primary', onclick: () => { location.hash = `#/course/${c.id}`; } }, 'Continue'),
+        el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); open(c); } }, 'Settings'))));
+  }
+
+  const freshGrid = el('div', { class: 'grid' });
+  for (const c of fresh) {
+    freshGrid.append(el('div', { class: 'card' },
       el('h2', {}, c.title),
       el('p', {}, c.description),
       el('p', {}, `For: ${c.audience}`),
-      el('p', {}, `${c.itemCount} items`));
-    if (e) card.append(el('p', { class: 'ok' }, `Progress ${e.passedGates}/${e.gatedCount} gates · pass mark ${e.passMark} · at ${e.position}`));
-    grid.append(card);
+      el('p', {}, `${c.itemCount} items`),
+      el('div', { class: 'actions' }, el('button', { class: 'primary', onclick: () => open(c) }, 'Start'))));
   }
-  app.replaceChildren(el('div', { class: 'page' }, el('h1', {}, 'AI Tutor'), grid, setup));
+
+  const page = el('div', { class: 'page' }, el('h1', {}, 'AI Tutor'));
+  if (!courses.length) page.append(el('p', {}, 'No courses yet. Add one under courses/ and it will show up here.'));
+  if (mine.length) page.append(el('h2', { class: 'section' }, 'My courses'), mineGrid);
+  if (fresh.length) page.append(el('h2', { class: 'section' }, 'Start a new course'), freshGrid);
+  page.append(setup);
+  app.replaceChildren(page);
 }
 
 function showSetup(box, course) {
@@ -66,6 +88,7 @@ function showSetup(box, course) {
 async function showConsole(id) {
   let detail = await api(`/courses/${id}`);
   if (!detail.enrollment) { location.hash = '#/'; return; }
+  activeConsole = id;
   let streaming = false;
   let lastTurn = 0;
   let sessionTotal = 0;
@@ -175,7 +198,18 @@ async function showConsole(id) {
 }
 
 /* ---------- router ---------- */
+// the console owns a running AI session: stop it whenever the learner leaves
+let activeConsole = null;
+window.addEventListener('pagehide', () => {
+  if (activeConsole) navigator.sendBeacon(`/api/courses/${activeConsole}/stop`);
+});
+
 async function route() {
+  if (activeConsole) {
+    const id = activeConsole;
+    activeConsole = null;
+    try { await api(`/courses/${id}/stop`, 'POST'); } catch { /* the page still has to move on */ }
+  }
   const m = location.hash.match(/^#\/course\/([\w-]+)$/);
   try { await (m ? showConsole(m[1]) : showDashboard()); }
   catch (x) { app.replaceChildren(el('div', { class: 'page error' }, x.message)); }
