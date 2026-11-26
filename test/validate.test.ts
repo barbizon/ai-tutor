@@ -37,3 +37,24 @@ test('a course the loader rejects is an error', () => {
 test('a lesson file listed in course.yaml but missing is an error', () => {
   assert.deepEqual(validateCourse('missing-file').errors, ['a2: file missing: a2.md']);
 });
+
+test('a steps file with every kind of mistake lists each one', () => {
+  assert.deepEqual(validateCourse('steps-bad').errors, [
+    'a1: step s1: unknown type "lecture"',
+    'a1: step s2: term "Missing" is not a Key term of this lesson',
+    'a1: duplicate step id "s2"',
+    'a1: step s3: answer "C" is not among the options',
+    'a1: step s4: rubric must sum to 100, got 90',
+    'a1: step s4: a gated step needs at least 2 variants',
+    'a1: step s4: task lacks the "Format example" line',
+  ]);
+});
+
+test('the steps-demo course validates clean', () => {
+  process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
+  try {
+    assert.deepEqual(validateCourse('steps-demo'), { errors: [], warnings: [] });
+  } finally {
+    process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'validate-courses');
+  }
+});

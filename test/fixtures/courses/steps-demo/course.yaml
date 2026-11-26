@@ -1,0 +1,10 @@
+id: steps-demo
+title: Steps Demo
+style: deep
+modules:
+  - id: m1
+    title: Basics
+    file: module.md
+    lessons:
+      - { id: l1, title: Queues, file: l1.md, gate: true }
+      - { id: l2, title: Plain lesson, file: l2.md }

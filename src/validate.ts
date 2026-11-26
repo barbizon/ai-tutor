@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { loadCourse } from './courses.ts';
+import type { Course, Item } from './courses.ts';
+import { validateRubric } from './grading.ts';
+import { loadSteps } from './steps.ts';
 
 // the sections every deep-style lesson needs, by heading prefix (see docs/course-format.md)
 const DEEP_SECTIONS = ['Outcomes', 'Key terms', 'Learn', 'Worked example', 'Practice', 'Evidence', 'Rubric guidance', 'Tutor notes'];
@@ -30,6 +33,38 @@ function termNames(lines: string[]): string[] {
   }).map((n) => n.trim().toLowerCase());
 }
 
+const STEP_TYPES = ['explain', 'example', 'choice', 'short', 'open'];
+
+// checks of a lesson's steps file (see docs/course-format.md); `terms` are the lesson's lower-cased Key term names
+function validateSteps(course: Course, item: Item, terms: string[]): string[] {
+  const errors: string[] = [];
+  let steps;
+  try { steps = loadSteps(course, item); } catch (e) { return [`${item.id}: steps file is not valid YAML: ${(e as Error).message}`]; }
+  if (!steps) return errors;
+  const ids = new Set<string>();
+  for (const s of steps as any[]) {
+    const at = `${item.id}: step ${s.id}`;
+    if (ids.has(s.id)) errors.push(`${item.id}: duplicate step id "${s.id}"`);
+    ids.add(s.id);
+    if (!STEP_TYPES.includes(s.type)) { errors.push(`${at}: unknown type "${s.type}"`); continue; }
+    if (s.type === 'explain' && s.term && !terms.includes(String(s.term).toLowerCase())) {
+      errors.push(`${at}: term "${s.term}" is not a Key term of this lesson`);
+    }
+    if (s.type === 'choice' && !(s.options ?? []).some((o: any) => o.key === s.answer)) {
+      errors.push(`${at}: answer "${s.answer}" is not among the options`);
+    }
+    if (s.type === 'open') {
+      const bad = validateRubric(s.rubric ?? []);
+      if (bad) errors.push(`${at}: ${bad}`);
+      if (s.gate && (s.variants ?? []).length < 2) errors.push(`${at}: a gated step needs at least 2 variants`);
+      for (const label of PRACTICE_LINES) {
+        if (!new RegExp(`^\\s*(?:[-*]\\s+)?\\*{0,2}${label}`, 'im').test(s.task ?? '')) errors.push(`${at}: task lacks the "${label}" line`);
+      }
+    }
+  }
+  return errors;
+}
+
 export function validateCourse(id: string): { errors: string[]; warnings: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -47,6 +82,7 @@ export function validateCourse(id: string): { errors: string[]; warnings: string
   for (const item of course.items) {
     const text = read(item.file);
     if (text === null) { errors.push(`${item.id}: file missing: ${item.file}`); continue; }
+    errors.push(...validateSteps(course, item, termNames(find(sectionsOf(text), 'Key terms') ?? [])));
     if (item.kind === 'exam') {
       const total = Object.values(item.rubricSplit ?? {}).reduce((a, b) => a + b, 0);
       if (total !== 100) errors.push(`${item.id}: rubricSplit sums to ${total}, must be 100`);

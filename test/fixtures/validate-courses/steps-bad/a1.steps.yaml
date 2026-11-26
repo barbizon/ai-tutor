@@ -1,0 +1,19 @@
+steps:
+  - { id: s1, type: lecture, body: x }
+  - { id: s2, type: explain, term: Missing, body: x }
+  - { id: s2, type: example, body: x }
+  - id: s3
+    type: choice
+    question: q
+    options: [{ key: A, text: a }, { key: B, text: b }]
+    answer: C
+  - id: s4
+    type: open
+    kind: assessment
+    gate: true
+    task: |
+      - **Deliverable**: d
+      - **Format and size**: f
+      - **Judged on**: j
+    rubric: [{ name: a, max: 60 }, { name: b, max: 30 }]
+    variants: [{ id: v1, scenario: only one }]

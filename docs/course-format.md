@@ -179,6 +179,58 @@ The basis for the rubric the tutor publishes before the exercise (a fixed split 
 Tutor-only material, never shown to the learner: remediation drills for weak spots, common wrong answers, what not to
 require (equivalent designs are fine), and how to build the retest (a different domain, never the same scenario).
 
+## Steps files (written lessons, optional)
+
+A lesson may have `<lesson file without .md>.steps.yaml` in the same folder (`w01-x.md` -> `w01-x.steps.yaml`). The app
+then plays the steps in order and calls the AI only inside short threads attached to a step. Lessons without a steps file
+keep the AI-led chat. The lesson `.md` stays as it is: its Key terms and Tutor notes are the AI's context for the threads.
+
+```yaml
+steps:
+  - id: s1                       # unique within the lesson
+    type: explain                # explain | example | choice | short | open
+    title: Functional vs non-functional   # optional
+    term: Functional requirement # optional, explain only; must match a Key term name in the lesson .md
+    body: |                      # explain/example: markdown
+      ...
+  - id: s4
+    type: choice
+    question: Which is a non-functional requirement?
+    options: [{ key: A, text: ... }, { key: B, text: ... }]
+    answer: B
+    why: ...                     # shown after answering
+    reason: false                # true = the learner adds a reason; the AI comments (ungraded)
+  - id: s6
+    type: short
+    question: 100 arrivals/min, 10 processed/min for 10 min. Backlog?
+    accept: [{ number: 900, tolerance: 0 }]   # or { text: "..." }: case-insensitive, trimmed
+    why: ...
+  - id: s9
+    type: open
+    kind: assessment             # practice | assessment
+    gate: true                   # counts for the lesson gate (assessment only)
+    task: |                      # must contain the four lines below
+      ...
+    rubric: [{ name: Requirements, max: 40, guidance: ... }, ...]   # sums to 100
+    variants: [{ id: v1, scenario: ... }, { id: v2, scenario: ... }]  # at least 2 for a gated step
+    notes: |                     # tutor-only: what a strong answer covers, critical misconceptions
+      ...
+```
+
+- `explain` and `example` are shown by the app (Next to continue). An `explain` with a `term` is skipped when the learner
+  already knows that term.
+- `choice` and `short` are checked by the app. A number answer matches within its `tolerance` (a unit after the number
+  is fine); a text answer matches case-insensitively.
+- `open` is graded by the AI against the written rubric. The `task` must contain the four lines **Deliverable**,
+  **Format and size**, **Format example**, **Judged on** (see Practice above). A gated step uses its `variants` one per
+  attempt; when they run out the AI writes a new scenario, which is logged as a correction with cause `generated-variant`.
+- Learner-visible: titles, bodies, questions, options, tasks and rubric names. Never shown until answered: `answer`, `why`,
+  `accept`. Never shown: `guidance`, `variants` not yet in use, `notes`.
+
+The validator reports: an unknown `type`, a duplicate step `id`, a choice `answer` that is not among the options, a rubric
+that does not sum to 100, a gated `open` step with fewer than 2 variants, a `term` that is not a Key term of the lesson,
+and an `open` task missing one of the four lines.
+
 ## Lesson files (style: practical)
 
 A practical course teaches the learner to do a real thing, so its lessons are short and need none of the deep

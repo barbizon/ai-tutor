@@ -1,0 +1,9 @@
+id: steps-bad
+title: bad
+style: deep
+modules:
+  - id: m1
+    title: M
+    file: module.md
+    lessons:
+      - { id: a1, title: A1, file: a1.md, gate: true }

@@ -1,0 +1,64 @@
+steps:
+  - id: s1
+    type: explain
+    title: Backlog
+    term: Backlog
+    body: |
+      A **backlog** is work that waits.
+  - id: s2
+    type: explain
+    title: Throughput
+    term: Throughput
+    body: |
+      **Throughput** is work finished per minute.
+  - id: s3
+    type: example
+    title: A busy shop
+    body: |
+      100 arrive per minute, 10 are served per minute.
+  - id: s4
+    type: choice
+    question: Which is a throughput?
+    options:
+      - { key: A, text: Orders waiting }
+      - { key: B, text: Orders served per minute }
+    answer: B
+    why: Throughput is a rate.
+    reason: true
+  - id: s5
+    type: short
+    question: 100 arrivals/min, 10 processed/min for 10 min. Backlog?
+    accept:
+      - { number: 900, tolerance: 0 }
+      - { text: nine hundred }
+    why: 90 per minute times 10 minutes.
+  - id: s6
+    type: open
+    kind: practice
+    task: |
+      - **Deliverable**: a backlog estimate.
+      - **Format and size**: 3 lines.
+      - **Format example**: "Backlog: 20 tickets"
+      - **Judged on**: arithmetic.
+    rubric:
+      - { name: Arithmetic, max: 60, guidance: Shows the subtraction. }
+      - { name: Clarity, max: 40, guidance: Plain words. }
+    notes: |
+      Tutor only.
+  - id: s7
+    type: open
+    kind: assessment
+    gate: true
+    task: |
+      - **Deliverable**: a drain-time estimate.
+      - **Format and size**: 5 lines.
+      - **Format example**: "Drain time: 40 min"
+      - **Judged on**: arithmetic and reasoning.
+    rubric:
+      - { name: Arithmetic, max: 60, guidance: Correct numbers. }
+      - { name: Reasoning, max: 40, guidance: Explains why. }
+    variants:
+      - { id: v1, scenario: A call centre with 50 calls/min arriving and 20 handled. }
+      - { id: v2, scenario: A print queue with 30 jobs/min arriving and 5 printed. }
+    notes: |
+      Critical: confusing a rate with a total.
