@@ -495,6 +495,12 @@ async function showConsole(id, startItem = null) {
   renderSide();
   if (!ps) renderChoices();
   bottom();
+  // time on screen goes to the lesson on show (a record, else the current lesson) and the player's current step
+  if (stopTracking) stopTracking();
+  stopTracking = trackActive(id, () => {
+    const itemId = viewItem ?? detail.enrollment.position;
+    return itemId === 'completed' ? null : { itemId, stepId: viewItem === null ? ps?.current?.id ?? null : null };
+  });
   if (startItem !== null) await showView(startItem);
   else if (ps) { if (editorWasOpen()) pane.openAnswerEditor(); }
   else if (!detail.messages.length) sendTurn(null);

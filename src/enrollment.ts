@@ -28,6 +28,9 @@ export type Cause = typeof CAUSES[number];
 // stepId: the step the correction belongs to, when it came from a thread (chat mode has none)
 export type Correction = { itemId: string; enrollmentId: string; courseId: string; at: string; stepId?: string;
   concept: string; learnerSaid: string; correction: string; cause: Cause };
+// seconds on screen, summed from the console's heartbeats; no history lines
+export type Activity = { total: number; lastBeatAt: number; items: Record<string, { total: number; steps: Record<string, number> }> };
+export const BEAT_CAP_S = 45;    // a gap longer than this between two beats is a pause: nothing is counted for it
 export type Recap = { itemId: string; text: string; at: string };
 
 export function enrollmentDir(eid: string): string {
@@ -214,4 +217,23 @@ export function appendParked(eid: string, q: Parked): void {
 
 export function readParked(eid: string): Parked[] {
   return readJsonl<Parked>(path.join(enrollmentDir(eid), 'later.jsonl'));
+}
+
+export function readActivity(eid: string): Activity | null {
+  const p = path.join(enrollmentDir(eid), 'activity.json');
+  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
+}
+
+// one heartbeat: the time since the previous beat goes to the beat's lesson and step; the first beat after a pause adds nothing
+export function recordBeat(eid: string, itemId: string, stepId: string | null, first: boolean, now = Date.now()): void {
+  const a = readActivity(eid) ?? { total: 0, lastBeatAt: 0, items: {} };
+  const gap = (now - a.lastBeatAt) / 1000;
+  const add = first || a.lastBeatAt === 0 || gap > BEAT_CAP_S ? 0 : Math.round(gap * 10) / 10;
+  const item = a.items[itemId] ?? { total: 0, steps: {} };
+  item.total = Math.round((item.total + add) * 10) / 10;
+  if (stepId) item.steps[stepId] = Math.round(((item.steps[stepId] ?? 0) + add) * 10) / 10;
+  a.items[itemId] = item;
+  a.total = Math.round((a.total + add) * 10) / 10;
+  a.lastBeatAt = now;
+  fs.writeFileSync(file(eid, 'activity.json'), JSON.stringify(a));
 }

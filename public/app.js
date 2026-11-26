@@ -4,8 +4,10 @@ const app = document.getElementById('app');
 // the console owns a running AI session: stop it whenever the learner leaves
 let activeConsole = null;
 let activeBuilder = null;    // leave() of the open builder page: stops an interview turn, ends polling
+let stopTracking = null;     // stops the on-screen time heartbeat of the open console
 let consoleView = null;      // switches the open console between the chat and a lesson record without leaving it
 window.addEventListener('pagehide', () => {
+  if (stopTracking) { stopTracking(); stopTracking = null; }
   if (activeConsole) navigator.sendBeacon(`/api/enrollments/${activeConsole}/stop`);
 });
 
@@ -19,6 +21,7 @@ async function route() {
     const id = activeConsole;
     activeConsole = null;
     consoleView = null;
+    if (stopTracking) { stopTracking(); stopTracking = null; }
     try { await api(`/enrollments/${id}/stop`, 'POST'); } catch { /* the page still has to move on */ }
   }
   hideTip();

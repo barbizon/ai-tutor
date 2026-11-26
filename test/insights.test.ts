@@ -6,7 +6,7 @@ import path from 'node:path';
 import { stringify } from 'yaml';
 import { loadCourse } from '../src/courses.ts';
 import {
-  appendAttempt, appendCorrection, appendMessage, appendNote, appendParked, createEnrollment, saveProgress, saveThread,
+  appendAttempt, appendCorrection, enrollmentDir, appendMessage, appendNote, appendParked, createEnrollment, saveProgress, saveThread,
 } from '../src/enrollment.ts';
 import type { Cause, ThreadMode } from '../src/enrollment.ts';
 import { courseInsights, lessonInsightsText } from '../src/insights.ts';
@@ -235,4 +235,29 @@ test('no evidence, no suggestions, no lessons', () => {
   const d = courseInsights('demo');
   assert.deepEqual(d.lessons, []);
   assert.equal(d.summary.firstTryAccuracy, 100);
+});
+
+const activity = (eid: string, a: object) => fs.writeFileSync(path.join(enrollmentDir(eid), 'activity.json'), JSON.stringify({ lastBeatAt: 0, ...a }));
+
+test('time comes from on-screen seconds when a run has them, not from event gaps', () => {
+  const a = run();
+  thread(a, 's1', 'explain', 'Explain this differently.', T(0));
+  answer(a, 's2', 'A', false, T(2));             // the gaps would say 2 min
+  activity(a, { total: 300, items: { l1: { total: 300, steps: { s2: 200, s3: 100 } } } });
+  const d = courseInsights('demo');
+  assert.equal(d.summary.activeSeconds, 300);
+  assert.equal(d.summary.onScreen, true);
+  assert.equal(stepOf(d, 'l1', 's2').avgSeconds, 200);
+});
+
+test('a step time averages over the runs that have it; old runs fall back to gaps', () => {
+  const a = run(), b = run(), old = run();
+  for (const e of [a, b, old]) answer(e, 's2', 'A', false, T(5));
+  activity(a, { total: 100, items: { l1: { total: 100, steps: { s2: 100 } } } });
+  activity(b, { total: 50, items: { l1: { total: 50, steps: { s2: 50 } } } });
+  thread(old, 's1', 'explain', 'Explain.', T(0));   // gaps: 5 min to s2
+  const d = courseInsights('demo');
+  assert.equal(stepOf(d, 'l1', 's2').avgSeconds, (100 + 50 + 300) / 3);
+  assert.equal(d.summary.activeSeconds, 100 + 50 + 300);
+  assert.equal(d.summary.onScreen, false);          // one run is still measured by gaps
 });

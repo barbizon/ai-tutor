@@ -1,9 +1,9 @@
 import { loadCourse } from './courses.ts';
 import type { Course, Item } from './courses.ts';
 import {
-  CAUSES, getProgress, knownTerms, listThreads, readAttempts, readCorrections, readMessages, readParked, runNumber, runsOf,
+  CAUSES, getProgress, knownTerms, listThreads, readAttempts, readActivity, readCorrections, readMessages, readParked, runNumber, runsOf,
 } from './enrollment.ts';
-import type { AttemptRecord, Cause, Correction, Progress } from './enrollment.ts';
+import type { Activity, AttemptRecord, Cause, Correction, Progress } from './enrollment.ts';
 import { effectiveScores } from './tools.ts';
 import { isKnownExplain } from './player.ts';
 import { loadSteps, stepLabel } from './steps.ts';
@@ -103,7 +103,7 @@ const newAcc = (): Acc => ({
   graded: 0, retries: 0, variantsUsed: 0, aiVariants: 0, corrections: [], knownSkips: 0, seconds: [],
 });
 
-type Summary = { gradeTotals: number[]; firstRight: number; firstTotal: number; activeMs: number; tokens: { input: number; cached: number; output: number } };
+type Summary = { gradeTotals: number[]; firstRight: number; firstTotal: number; activeMs: number; onScreenRuns: number; tokens: { input: number; cached: number; output: number } };
 
 // every event time of a run, to add up the time spent in front of the course
 function activeMs(eid: string, attempts: AttemptRecord[]): number {
@@ -116,7 +116,7 @@ function activeMs(eid: string, attempts: AttemptRecord[]): number {
 type Rubric = Extract<AttemptRecord, { type: 'rubric' }>;
 
 // folds one run's lesson into the accumulators
-function foldRun(p: Progress, course: Course, item: Item, steps: Step[], accs: Map<string, Acc>, attempts: AttemptRecord[], known: string[], summary: Summary): boolean {
+function foldRun(p: Progress, activity: Activity | null, course: Course, item: Item, steps: Step[], accs: Map<string, Acc>, attempts: AttemptRecord[], known: string[], summary: Summary): boolean {
   const eid = p.id;
   const threads = listThreads(eid).filter((t) => t.itemId === item.id);
   const messages = readMessages(eid);
@@ -186,8 +186,13 @@ function foldRun(p: Progress, course: Course, item: Item, steps: Step[], accs: M
     marks.push({ done, talk });
   }
 
-  // time on a step: from the latest mark of the earlier steps to this step's completion
+  // time on a step: the seconds counted on screen, else (old runs) from the latest mark of the earlier steps to this step's completion
   steps.forEach((step, i) => {
+    if (activity) {
+      const sec = activity.items[item.id]?.steps[step.id];
+      if (sec) accs.get(step.id)!.seconds.push(sec);
+      return;
+    }
     const done = marks[i].done;
     const before = Math.max(0, ...marks.slice(0, i).flatMap((m) => [m.done ?? 0, m.talk]));
     if (done === null || !before || done <= before || done - before > AWAY_MS) return;
@@ -219,7 +224,7 @@ function evidenceLines(s: StepInsight): string[] {
   }
   for (const c of s.corrections.slice(-2)) out.push(`Corrected (${c.cause}): ${quote(c.learnerSaid)} → ${c.correction}`);
   if (s.knownSkips) out.push(`${plural(s.knownSkips, 'learner')} already knew the term and skipped it`);
-  if (s.avgSeconds !== null) out.push(`About ${fmtDuration(s.avgSeconds)} to get here from the step before`);
+  if (s.avgSeconds !== null) out.push(`About ${fmtDuration(s.avgSeconds)} on this step`);
   return out;
 }
 
@@ -227,7 +232,7 @@ export function courseInsights(courseId: string) {
   const course = loadCourse(courseId);
   const known = new Set(course.items.map((i) => i.id));
   const runs = runsOf(courseId);
-  const summary: Summary = { gradeTotals: [], firstRight: 0, firstTotal: 0, activeMs: 0, tokens: { input: 0, cached: 0, output: 0 } };
+  const summary: Summary = { gradeTotals: [], firstRight: 0, firstTotal: 0, activeMs: 0, onScreenRuns: 0, tokens: { input: 0, cached: 0, output: 0 } };
 
   const itemSteps = new Map(course.items.map((i) => [i.id, loadSteps(course, i) ?? []]));
   const accs = new Map<string, Map<string, Acc>>(course.items.map((i) => [i.id, new Map(itemSteps.get(i.id)!.map((s) => [s.id, newAcc()]))]));
@@ -238,12 +243,13 @@ export function courseInsights(courseId: string) {
   for (const p of runs) {
     const attempts = readAttempts(p.id);
     const knownWords = knownTerms(p.id);
-    summary.activeMs += activeMs(p.id, attempts);
+    const activity = readActivity(p.id);
+    if (activity) { summary.activeMs += activity.total * 1000; summary.onScreenRuns++; } else summary.activeMs += activeMs(p.id, attempts);
     summary.tokens.input += p.tokens.input; summary.tokens.cached += p.tokens.cached ?? 0; summary.tokens.output += p.tokens.output;
     for (const s of effectiveScores(attempts)) summary.gradeTotals.push(s.result.total);
     for (const item of course.items) {
       const steps = itemSteps.get(item.id)!;
-      if (steps.length) foldRun(p, course, item, steps, accs.get(item.id)!, attempts, knownWords, summary);
+      if (steps.length) foldRun(p, activity, course, item, steps, accs.get(item.id)!, attempts, knownWords, summary);
     }
     const run = `Run ${runNumber(p)}`;
     for (const c of readCorrections(p.id)) {
@@ -332,7 +338,7 @@ export function courseInsights(courseId: string) {
     summary: {
       runs: runs.length, firstTryAccuracy: summary.firstTotal ? Math.round((summary.firstRight / summary.firstTotal) * 100) : null,
       avgGrade: g.length ? Math.round(g.reduce((n, x) => n + x, 0) / g.length) : null,
-      activeSeconds: Math.round(summary.activeMs / 1000), tokens: summary.tokens,
+      activeSeconds: Math.round(summary.activeMs / 1000), onScreen: runs.length > 0 && summary.onScreenRuns === runs.length, tokens: summary.tokens,
     },
     lessons,
     corrections: { totals, items, recent },

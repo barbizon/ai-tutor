@@ -6,7 +6,7 @@ import { ROOT, coursesDir } from './paths.ts';
 import { listCourses, loadCourse, readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import {
-  backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, runNumber, runsOf, saveProgress,
+  backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, recordBeat, runNumber, runsOf, saveProgress,
 } from './enrollment.ts';
 import type { AttemptRecord, Engine, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
@@ -344,6 +344,15 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'DELETE' && parts.length === 3) {
     await stopTurn(id);
     deleteEnrollment(id);
+    return send(res, 200, { ok: true });
+  }
+
+  // heartbeat of the open console: counts time on screen
+  if (req.method === 'POST' && action === 'active') {
+    const { itemId, stepId, first } = await readJson(req);
+    if (typeof itemId !== 'string' || !itemId) throw new HttpError(400, 'itemId is required');
+    if (stepId !== null && stepId !== undefined && typeof stepId !== 'string') throw new HttpError(400, 'stepId must be a string or null');
+    recordBeat(id, itemId, stepId ?? null, first === true);
     return send(res, 200, { ok: true });
   }
 

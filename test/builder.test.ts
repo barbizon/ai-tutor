@@ -256,3 +256,21 @@ test('the unit prompts carry the format contract, the outline and the earlier le
   assert.equal(b.outline!.category, 'Gardening');
   assert.equal(loadCourse(b.courseId, path.join(process.env.AI_TUTOR_DATA!, 'builds', id, 'draft')).category, 'Gardening');
 });
+
+test('stop (the leave beacon) ends a running interview turn; generation is only stopped by its own stop', async () => {
+  const b = await newBuild('Leaving');
+  const turn = post(`/api/builds/${b.id}/turn`, { message: 'SLOW interview' }).then((r) => r.text());
+  await sleep(50);
+  await post(`/api/builds/${b.id}/stop`);
+  await turn;
+  assert.equal((await detail(b.id)).build.phase, 'interview');
+  assert.ok(!(await json(`/api/builds/${b.id}`)).messages.some((m: any) => /How long/.test(m.text)));   // the answer was cut off
+  assert.equal((await detail(b.id)).build.phase, 'interview');
+
+  // a learner-side disconnect while the outline is approved: generation carries on to review
+  const id = await outlined('Background', 'SLOW');
+  await post(`/api/builds/${id}/approve`);
+  await sleep(100);
+  assert.equal((await detail(id)).build.phase, 'generating');
+  await waitFor(id, ['review']);
+});

@@ -141,3 +141,33 @@ function splitChoices(raw) {
   const choices = m ? m[1].split('|').map((c) => c.trim()).filter(Boolean).slice(0, 4) : [];
   return { text: raw.slice(0, at).trimEnd(), choices };
 }
+
+// Counts time on screen: while the page is visible and focused, a heartbeat goes out every 30 s.
+// target() gives { itemId, stepId } or null; returns stop(), which sends the final beat.
+function trackActive(eid, target) {
+  const url = `/api/enrollments/${eid}/active`;
+  let timer = null, first = true;
+  const beat = (final) => {
+    const t = target();
+    if (!t) return;
+    const body = JSON.stringify({ ...t, first });
+    first = false;
+    if (final) navigator.sendBeacon(url, body);
+    else fetch(url, { method: 'POST', body }).catch(() => {});
+  };
+  const watching = () => document.visibilityState === 'visible' && document.hasFocus();
+  const sync = () => {
+    if (watching() && !timer) { first = true; beat(false); timer = setInterval(() => beat(false), 30000); }
+    else if (!watching() && timer) { clearInterval(timer); timer = null; beat(true); }
+  };
+  document.addEventListener('visibilitychange', sync);
+  addEventListener('focus', sync);
+  addEventListener('blur', sync);
+  sync();
+  return () => {
+    document.removeEventListener('visibilitychange', sync);
+    removeEventListener('focus', sync);
+    removeEventListener('blur', sync);
+    if (timer) { clearInterval(timer); timer = null; beat(true); }
+  };
+}

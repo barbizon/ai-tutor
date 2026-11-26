@@ -74,7 +74,7 @@ function summaryTiles(sm) {
     statTile('Runs', String(sm.runs)),
     statTile('First-try accuracy', sm.firstTryAccuracy === null ? '—' : sm.firstTryAccuracy + '%', 'checks answered right at once'),
     statTile('Average grade', sm.avgGrade === null ? '—' : String(sm.avgGrade), 'open tasks'),
-    statTile('Time on the course', fmtTime(sm.activeSeconds), 'breaks over 30 min left out'),
+    statTile('Time on the course', fmtTime(sm.activeSeconds), sm.onScreen ? 'time on screen' : 'breaks over 30 min left out'),
     statTile('Tokens', compact(tokens), 'all runs'));
 }
 

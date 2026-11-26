@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type http from 'node:http';
 import { createServer } from '../src/server.ts';
-import { appendAttempt, appendCorrection, appendMessage, writeCheckpoint } from '../src/enrollment.ts';
+import { appendAttempt, appendCorrection, appendMessage, enrollmentDir, readActivity, writeCheckpoint } from '../src/enrollment.ts';
 
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
@@ -312,7 +312,7 @@ test('insights: lessons with hot steps, evidence and suggestions, plus the corre
   appendCorrection(eid, { itemId: 'l1', enrollmentId: eid, courseId: 'steps-demo', at, stepId: 's4', concept: 'rates', learnerSaid: 'x', correction: 'y', cause: 'misconception' });
   const d = await json('/api/courses/steps-demo/insights');
   assert.deepEqual(Object.keys(d), ['courseId', 'title', 'summary', 'lessons', 'corrections']);
-  assert.deepEqual(Object.keys(d.summary), ['runs', 'firstTryAccuracy', 'avgGrade', 'activeSeconds', 'tokens']);
+  assert.deepEqual(Object.keys(d.summary), ['runs', 'firstTryAccuracy', 'avgGrade', 'activeSeconds', 'onScreen', 'tokens']);
   assert.deepEqual([d.summary.runs, d.summary.firstTryAccuracy], [1, 0]);
   const [l] = d.lessons;
   assert.deepEqual([l.itemId, l.title, l.score, l.stepCount, l.quietSteps], ['l1', 'Queues', 5, 7, 6]);
@@ -453,4 +453,70 @@ test('the course list counts the lessons without a steps file', async () => {
 test('/api/courses includes the category, empty when the course has none', async () => {
   assert.equal((await courseOf('boiled-eggs')).category, 'Cooking');
   assert.equal((await courseOf('deep-demo')).category, '');
+});
+
+test('player: POST stop (the leave beacon) ends a running thread turn', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  const turn = act(eid, 'thread', { stepId: 's1', mode: 'ask', message: 'SLOW beacon' }).then((r) => r.text());
+  await sleep(50);
+  assert.equal((await post(`/api/enrollments/${eid}/stop`, {})).status, 200);
+  await turn;
+  const t = (await playerOf(eid)).threads[0];
+  assert.match(t.messages.at(-1).text, /\(stopped\)$/);
+});
+
+// ---------- time on screen ----------
+
+const beat = (eid: string, body: unknown) => post(`/api/enrollments/${eid}/active`, body);
+// pretends the previous beat was `s` seconds ago
+function beatWasAgo(eid: string, s: number) {
+  const f = path.join(enrollmentDir(eid), 'activity.json');
+  const a = JSON.parse(fs.readFileSync(f, 'utf8'));
+  a.lastBeatAt = Date.now() - s * 1000;
+  fs.writeFileSync(f, JSON.stringify(a));
+}
+
+test('active: the first beat adds nothing, later beats add the gap to the lesson and step', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  assert.equal(readActivity(eid), null);
+  assert.equal((await beat(eid, { itemId: 'l1', stepId: 's1' })).status, 200);
+  assert.equal(readActivity(eid)!.total, 0);
+  beatWasAgo(eid, 30);
+  await beat(eid, { itemId: 'l1', stepId: 's1' });
+  beatWasAgo(eid, 20);
+  await beat(eid, { itemId: 'l1', stepId: 's2' });
+  beatWasAgo(eid, 10);
+  await beat(eid, { itemId: 'l1', stepId: null });
+  const a = readActivity(eid)!;
+  assert.ok(Math.abs(a.total - 60) < 1);
+  assert.ok(Math.abs(a.items.l1.total - 60) < 1);
+  assert.ok(Math.abs(a.items.l1.steps.s1 - 30) < 1);
+  assert.ok(Math.abs(a.items.l1.steps.s2 - 20) < 1);   // the chat-mode beat (no step) counts for the lesson only
+});
+
+test('active: a gap over 45 s is a pause and counts nothing; a resume beat counts nothing', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  await beat(eid, { itemId: 'l1', stepId: 's1' });
+  beatWasAgo(eid, 46);
+  await beat(eid, { itemId: 'l1', stepId: 's1' });
+  assert.equal(readActivity(eid)!.total, 0);
+  beatWasAgo(eid, 44);
+  await beat(eid, { itemId: 'l1', stepId: 's1' });
+  assert.ok(Math.abs(readActivity(eid)!.total - 44) < 1);   // just under the cap still counts
+  beatWasAgo(eid, 20);
+  await beat(eid, { itemId: 'l1', stepId: 's1', first: true });
+  assert.ok(Math.abs(readActivity(eid)!.total - 44) < 1);
+});
+
+test('active: attribution is per lesson and step, and bad input is 400', async () => {
+  const eid = (await enroll('steps-demo')).id;
+  await beat(eid, { itemId: 'l1', stepId: 's1' });
+  beatWasAgo(eid, 10);
+  await beat(eid, { itemId: 'l2', stepId: 's9' });
+  const a = readActivity(eid)!;
+  assert.equal(a.items.l1?.total ?? 0, 0);
+  assert.ok(Math.abs(a.items.l2.steps.s9 - 10) < 1);
+  assert.equal((await beat(eid, { stepId: 's1' })).status, 400);
+  assert.equal((await beat(eid, { itemId: 'l1', stepId: 5 })).status, 400);
+  assert.equal((await beat('nope', { itemId: 'l1' })).status, 404);
 });

@@ -76,6 +76,11 @@ async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId:
   const say = (t: string) => o.onEvent({ type: 'text', delta: t });
   o.onEvent({ type: 'session', id: 'fake-1' });
   if (mode === 'interview') {
+    // SLOW in the learner's message pauses the interview turn so a test can stop it
+    if (o.message.includes('SLOW')) {
+      await new Promise((r) => { setTimeout(r, 300); o.signal.addEventListener('abort', r, { once: true }); });
+      if (o.signal.aborted) return { ok: false, sessionId: o.sessionId };
+    }
     if (o.message.includes('OUTLINE')) {
       proposeOutline(bid, { outline: fakeOutline(b.title) });
       o.onEvent({ type: 'tool', name: 'propose_outline' });
