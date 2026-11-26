@@ -316,7 +316,7 @@ async function showConsole(id, startItem = null) {
     setEditorOpen(true);
     const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: ps && !opts.question ? 'Ask about this step here. Enter adds a line.' : 'Write your answer here. Enter adds a line.' });
     // the lesson's "Write answer" editor keeps its own draft, apart from the ask bar
-    const ownKey = opts.question ? `${draftKey}.answer` : null;
+    const ownKey = opts.question ? `${draftKey}.${opts.draft || 'answer'}` : null;
     area.value = ownKey ? (() => { try { return localStorage.getItem(ownKey) || ''; } catch { return ''; } })() : input.value;
     const count = el('span', { class: 'editor-count' });
     const sendBtn = el('button', { class: 'primary', onclick: send }, 'Send', el('span', { class: 'hint' }, 'Ctrl+Enter'));
