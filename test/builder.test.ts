@@ -249,7 +249,7 @@ test('the unit prompts carry the format contract, the outline and the earlier le
   assert.match(course, /## Folder layout/);
   assert.match(course, /"id": "l1"/);
   const l2 = buildSystemPrompt(b, 'unit', 'l2');
-  assert.match(l2, /Earlier lessons[\s\S]*l1: Lesson one\. Key terms: Idea/);
+  assert.match(l2, /Earlier lessons[\s\S]*l1: Lesson one\. Goal: First thing\. Key terms: Idea/);
   assert.match(buildSystemPrompt(b, 'interview'), /propose_outline/);
   assert.match(buildSystemPrompt(b, 'fix'), /Mode: fix/);
   for (const prompt of [buildSystemPrompt(b, 'interview'), course, l2, buildSystemPrompt(b, 'fix')]) assert.match(prompt, /^Category: Gardening$/m);
@@ -314,4 +314,84 @@ test('Fix with AI with only comments runs, resolves them and returns the diff of
   assert.ok(md.after.includes('<!-- fixed: Add a second example -->'));
   assert.ok(!md.before.includes('fixed:'));
   assert.ok(after.lastFix.find((x: any) => x.path === 'course.yaml').after.includes('# fixed: Shorter title'));
+});
+
+// ---- parallel generation ----
+
+const unitsOf = (d: any) => d.build.units as { id: string; status: string }[];
+
+// polls the build until it leaves `generating`, returning every sample of the unit statuses
+async function sampleUntilReview(bid: string, until = ['review']) {
+  const samples: { id: string; status: string }[][] = [];
+  for (let i = 0; i < 400; i++) {
+    const d = await detail(bid);
+    samples.push(unitsOf(d));
+    if (until.includes(d.build.phase)) return { samples, d };
+    await sleep(15);
+  }
+  throw new Error('never finished');
+}
+
+test('lessons are written 3 at a time, after the course unit ran alone; nothing is lost under parallel updates', async () => {
+  const id = await outlined('Parallel Run', 'SLOW LESSONS=4');
+  await post(`/api/builds/${id}/approve`);
+  const { samples, d } = await sampleUntilReview(id);
+  const running = (s: { id: string; status: string }[]) => s.filter((u) => u.status === 'running').length;
+  assert.equal(Math.max(...samples.map(running)), 3);
+  for (const s of samples) {
+    const course = s.find((u) => u.id === 'course')!;
+    const lessonsRunning = s.filter((u) => u.id !== 'course' && u.status === 'running').length;
+    if (lessonsRunning) assert.equal(course.status, 'done');        // lessons only start once course.yaml exists
+    if (course.status === 'running') assert.equal(running(s), 1);
+  }
+  assert.deepEqual(unitsOf(d).map((u) => [u.id, u.status]), [['course', 'done'], ['l1', 'done'], ['l2', 'done'], ['l3', 'done'], ['l4', 'done']]);
+  assert.equal(d.build.usage.output, 5 * 6);                         // outline turn + course + 4 lessons
+  assert.deepEqual(d.validation, { errors: [], warnings: [] });
+});
+
+test('stop aborts every running unit (back to todo, phase stopped); resume finishes the rest', async () => {
+  const id = await outlined('Parallel Stop', 'SLOW LESSONS=4');
+  await post(`/api/builds/${id}/approve`);
+  for (let i = 0; i < 200; i++) {
+    if (unitsOf(await detail(id)).filter((u) => u.status === 'running').length === 3) break;
+    await sleep(15);
+  }
+  assert.equal(unitsOf(await detail(id)).filter((u) => u.status === 'running').length, 3);
+  assert.equal(((await (await post(`/api/builds/${id}/stop`)).json()) as any).phase, 'stopped');
+  const stopped = await detail(id);
+  assert.deepEqual(unitsOf(stopped).map((u) => [u.id, u.status]), [['course', 'done'], ['l1', 'todo'], ['l2', 'todo'], ['l3', 'todo'], ['l4', 'todo']]);
+  await sleep(400);
+  assert.equal((await detail(id)).build.phase, 'stopped');           // nothing kept running or started behind the stop
+  assert.equal((await post(`/api/builds/${id}/resume`)).status, 200);
+  const done = await waitFor(id, ['review']);
+  assert.ok(unitsOf(done).every((u) => u.status === 'done'));
+  assert.equal(done.build.usage.output, 5 * 6);                      // aborted calls reported no usage
+});
+
+test('a lesson prompt lists the outline of all earlier lessons, the terms of the written ones, and what it may assume', async () => {
+  const id = await outlined('Prompt Order', 'LESSONS=3');
+  const b = getBuild(id)!;
+  b.units = [{ id: 'course', status: 'done' }, ...['l1', 'l2', 'l3'].map((u) => ({ id: u, status: 'todo' as const }))];
+  fs.mkdirSync(path.join(process.env.AI_TUTOR_DATA!, 'builds', id, 'draft'), { recursive: true });
+  const { runFake } = await import('../src/engines/fake.ts');
+  const noop = () => {};
+  const call = (unit: string) => runFake({ enrollmentId: id, cwd: '', systemPrompt: buildSystemPrompt(getBuild(id)!, 'unit', unit), message: 'x', model: 'm', sessionId: null, signal: new AbortController().signal, onEvent: noop });
+  await call('course');
+  await call('l1');                                                    // l1 written, l2 not
+  const l3 = buildSystemPrompt(getBuild(id)!, 'unit', 'l3');
+  assert.match(l3, /l1: Lesson one\. Goal: First thing\. Key terms: Idea/);
+  assert.match(l3, /l2: Lesson two\. Goal: Second thing\. Key terms: not written yet/);
+  assert.match(l3, /may assume[\s\S]*goals/i);
+  assert.doesNotMatch(buildSystemPrompt(getBuild(id)!, 'unit', 'l1'), /Earlier lessons/);
+});
+
+test('the prompts carry the sizing rule: smallest course that reaches the outcomes, recommended option first', async () => {
+  const b = await newBuild('Sizing');
+  const rules = fs.readFileSync(path.join(import.meta.dirname, '..', 'platform', 'builder-rules.md'), 'utf8');
+  assert.match(rules, /Size the course to the topic and the learner/);
+  assert.match(rules, /about 8-12 steps/);
+  const interview = buildSystemPrompt(getBuild(b.id)!, 'interview');
+  assert.match(interview, /smallest course that reaches the outcomes/);
+  assert.match(interview, /recommended option first.*\(recommended\)/s);
+  assert.match(interview, /long division/);
 });

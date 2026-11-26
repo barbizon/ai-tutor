@@ -17,10 +17,12 @@ import { lessonInsights, lessonInsightsText } from './insights.ts';
 import { validateCourse } from './validate.ts';
 
 export const BUILD_FIX_ROUNDS = 2;
+export const BUILD_PARALLEL_UNITS = 3;
 
 type Mode = 'interview' | 'unit' | 'fix';
 
 const loops = new Map<string, Promise<void>>();       // the running generation loop of a build
+const runningUnits = new Map<string, Set<string>>();  // build id -> units with a live guard (key `${bid}:${unitId}`)
 
 const now = () => new Date().toISOString();
 const text = (rel: string) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
@@ -44,22 +46,29 @@ function qualityExample(): string {
   return `## Quality example: a finished lesson and its steps file\n\n### Lesson file\n\n${text(base + '.md')}\n\n### Steps file\n\n${text(base + '.steps.yaml')}`;
 }
 
+// the outline titles and goals of all earlier lessons, plus the Key terms of those already written
 function earlierLessons(b: Build, lessonId: string): string {
+  if (!b.outline) return '';
   const course = draftCourse(b);
-  if (!course) return '';
   const lines: string[] = [];
-  for (const item of course.items) {
-    if (item.id === lessonId) break;
-    if (item.kind !== 'lesson') continue;
-    const file = path.join(course.dir, item.file);
-    const terms = fs.existsSync(file) ? keyTerms(fs.readFileSync(file, 'utf8')) : [];
-    lines.push(`- ${item.id}: ${item.title}. Key terms: ${terms.join(', ') || 'none'}`);
+  for (const l of b.outline.modules.flatMap((m) => m.lessons)) {
+    if (l.id === lessonId) break;
+    const item = course?.items.find((i) => i.id === l.id);
+    const file = item && path.join(course!.dir, item.file);
+    const terms = file && fs.existsSync(file) ? keyTerms(fs.readFileSync(file, 'utf8')) : [];
+    lines.push(`- ${l.id}: ${l.title}. Goal: ${l.goal}. Key terms: ${terms.join(', ') || (file && fs.existsSync(file) ? 'none' : 'not written yet')}`);
   }
-  return lines.length ? `## Earlier lessons (do not re-teach their terms)\n${lines.join('\n')}` : '';
+  return lines.length ? `## Earlier lessons (do not re-teach their terms)
+${lines.join('\n')}
+Lessons are written several at a time, so some of them may not be written yet. You may assume the learner knows what the goals of
+the earlier lessons teach, and the Key terms listed for the written ones. Do not use any other term without defining it.` : '';
 }
 
 const INTERVIEW = `## Your task now: interview
 Ask only what changes the course, 1-2 questions per message (audience and level, depth style deep or practical, size, hands-on needs, pass mark).
+Size the course to the topic and the learner. Recommend the smallest course that reaches the outcomes and say why in one line
+(a narrow skill such as long division for kids: about 4-8 short lessons). When you offer size choices, put the recommended option first
+and label it "(recommended)"; never make a much bigger option the default.
 End every message that waits for the owner with one line \`[[choices: A | B | C]]\` (2-4 short options).
 When the domain needs current facts, research with WebSearch and save the findings with \`write_notes\`.
 When you know enough, call \`propose_outline\` (style, pass mark, modules, lessons with one-line goals, an exam per module with its rubricSplit
@@ -202,32 +211,49 @@ function fixWithCommentsMessage(errors: string[], comments: BuildComment[]): str
 }
 
 async function runUnit(bid: string, unitId: string): Promise<void> {
-  setUnit(bid, unitId, { status: 'running', errors: undefined });
-  let message = `Write unit ${unitId} now.`;
-  let session: string | null = null;
-  for (let round = 0; ; round++) {
-    let r!: Call;
-    await runGuarded(bid, async (signal) => {
-      r = await callEngine(getBuild(bid)!, 'unit', unitId, message, session, signal, () => {});
-    });
-    const b = getBuild(bid);
-    if (!b) return;                                     // deleted meanwhile
-    if (b.phase !== 'generating') return setUnit(bid, unitId, { status: 'todo' });      // stopped
-    if (!r.ok) return setUnit(bid, unitId, { status: 'failed', errors: [r.error ?? 'The builder engine failed.'] });
-    session = r.sessionId;
-    const errors = unitErrors(b, unitId);
-    if (!errors.length) return setUnit(bid, unitId, { status: 'done' });
-    if (round === BUILD_FIX_ROUNDS) return setUnit(bid, unitId, { status: 'failed', errors });
-    message = fixMessage(errors);
+  const key = `${bid}:${unitId}`;
+  const live = runningUnits.get(bid) ?? new Set<string>();
+  runningUnits.set(bid, live);
+  live.add(key);
+  try {
+    setUnit(bid, unitId, { status: 'running', errors: undefined });
+    let message = `Write unit ${unitId} now.`;
+    let session: string | null = null;
+    for (let round = 0; ; round++) {
+      if (getBuild(bid)?.phase !== 'generating') return setUnit(bid, unitId, { status: 'todo' });   // stopped
+      let r!: Call;
+      await runGuarded(key, async (signal) => {
+        r = await callEngine(getBuild(bid)!, 'unit', unitId, message, session, signal, () => {});
+      });
+      const b = getBuild(bid);
+      if (!b) return;                                   // deleted meanwhile
+      if (b.phase !== 'generating') return setUnit(bid, unitId, { status: 'todo' });      // stopped
+      if (!r.ok) return setUnit(bid, unitId, { status: 'failed', errors: [r.error ?? 'The builder engine failed.'] });
+      session = r.sessionId;
+      const errors = unitErrors(b, unitId);
+      if (!errors.length) return setUnit(bid, unitId, { status: 'done' });
+      if (round === BUILD_FIX_ROUNDS) return setUnit(bid, unitId, { status: 'failed', errors });
+      message = fixMessage(errors);
+    }
+  } finally {
+    live.delete(key);
+    if (!live.size) runningUnits.delete(bid);
   }
 }
 
+// the course unit alone first (lessons need course.yaml), then the lessons BUILD_PARALLEL_UNITS at a time in outline order
 async function generate(bid: string): Promise<void> {
   const todo = getBuild(bid)!.units.filter((u) => u.status !== 'done').map((u) => u.id);
-  for (const id of todo) {
-    if (getBuild(bid)?.phase !== 'generating') return;
-    await runUnit(bid, id);
-  }
+  const first = todo.filter((id) => id === 'course');
+  const queue = todo.filter((id) => id !== 'course');
+  const worker = async () => {
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+      if (getBuild(bid)?.phase !== 'generating') return;
+      await runUnit(bid, id);
+    }
+  };
+  if (first.length && getBuild(bid)?.phase === 'generating') await runUnit(bid, 'course');
+  await Promise.all(Array.from({ length: BUILD_PARALLEL_UNITS }, worker));
   const b = getBuild(bid);
   if (b?.phase === 'generating') {
     b.phase = 'review';
@@ -235,20 +261,20 @@ async function generate(bid: string): Promise<void> {
   }
 }
 
-// fire and forget: units run one after another in the background, even when nobody is watching
+// fire and forget: units run in the background, even when nobody is watching
 export function startGeneration(bid: string): void {
   if (loops.has(bid)) return;
   loops.set(bid, generate(bid).finally(() => { loops.delete(bid); }));
 }
 
-// generating: pause (the aborted unit goes back to todo); interview/outline: end the running turn
+// generating: pause (every aborted unit goes back to todo); interview/outline: end the running turn
 export async function stopBuild(bid: string): Promise<void> {
   const b = getBuild(bid);
   if (b?.phase === 'generating') {
     b.phase = 'stopped';
     saveBuild(b);
   }
-  await abortRun(bid);
+  await Promise.all([abortRun(bid), ...[...(runningUnits.get(bid) ?? [])].map((key) => abortRun(key))]);
   await loops.get(bid);
 }
 

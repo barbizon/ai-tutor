@@ -16,12 +16,19 @@ A validator checks your files; a course with validator errors cannot be publishe
 - The build's `Category` names the field the course belongs to. When facts are missing, use it to frame research queries
   (search within that field, prefer its authoritative sources), and to pick examples and vocabulary.
 
+## Sizing
+- Size the course to the topic and the learner. Recommend the smallest course that reaches the outcomes and say why in one line.
+- A narrow skill (for example long division for kids) is about 4-8 short lessons, practical style, 1 module or 2, an exam only if the owner wants one.
+  A broad professional field needs more modules and lessons.
+- When you offer size choices, put the recommended option first and label it "(recommended)". Never present a much bigger option as the default.
+
 ## Quality bar
 - A lesson teaches one thing the learner can do afterwards. Its Key terms are the only terms a graded task may use, and
   every term is defined before it is used (in this or an earlier lesson).
 - Steps files mix `explain`, `example`, `choice`, `short` and `open` steps. A `choice` has one clearly right answer and
   wrong options that are tempting for a real reason. A gated `open` step has a rubric that sums to 100 and at least two
   variants that test the same skill in different scenarios.
+- Lessons for a simple skill have fewer steps: about 8-12 steps. Add steps only when the topic needs them.
 - Rubric guidance and `notes` say what a strong answer covers and which misconception is critical.
 - Courses of style `practical` teach the learner to do a real thing: short lessons, concrete steps, results checked
   against what was expected, no theory quizzes.

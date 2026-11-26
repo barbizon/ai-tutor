@@ -24,10 +24,16 @@ function fakeGrade(o: TurnOptions): void {
 
 // ---- course builder mode (system prompt starts with "# Course builder") ----
 
-const fakeOutline = (title: string): Outline => ({
+// "LESSONS=n" in the build description makes n lessons in the one module (default 2)
+const fakeLessons = (description: string) => {
+  const names = ['Lesson one', 'Lesson two'], goals = ['First thing', 'Second thing'];
+  const n = Number(description.match(/LESSONS=(\d+)/)?.[1] ?? 2);
+  return Array.from({ length: n }, (_, i) => ({ id: `l${i + 1}`, title: names[i] ?? `Lesson ${i + 1}`, goal: goals[i] ?? `Thing ${i + 1}`, gate: i === 0 }));
+};
+
+const fakeOutline = (title: string, description: string): Outline => ({
   id: 'x', title, description: 'A fake course.', audience: 'Everyone', category: '', style: 'practical', defaultPassMark: 80, icon: '📘', color: '#336699',
-  modules: [{ id: 'm1', title: 'Module one', goal: 'Learn the basics', lessons: [
-    { id: 'l1', title: 'Lesson one', goal: 'First thing', gate: true }, { id: 'l2', title: 'Lesson two', goal: 'Second thing', gate: false }],
+  modules: [{ id: 'm1', title: 'Module one', goal: 'Learn the basics', lessons: fakeLessons(description),
   exam: { id: 'x1', title: 'Exam one', rubricSplit: { a: 50, b: 50 } } }],
 });
 
@@ -65,7 +71,7 @@ function fakeWriteUnit(bid: string, unit: string, how: 'bad' | 'fixing' | 'plain
   }
   const steps = item.file.replace(/\.md$/, '') + '.steps.yaml';
   if (b.outline) writeFile(bid, { path: item.file, content: `# ${item.title}\n\n## Key terms (teach before asking)\n- **Idea**: a thing. Example: this one.\n` });
-  if (unit === 'l1' || !b.outline || (unit === 'l2' && how === 'fixing')) writeFile(bid, { path: steps, content: goodSteps });
+  if (unit !== 'l2' || !b.outline || how === 'fixing') writeFile(bid, { path: steps, content: goodSteps });
   if (unit === 'l2' && how === 'bad') writeFile(bid, { path: steps, content: badSteps });
 }
 
@@ -82,7 +88,7 @@ async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId:
       if (o.signal.aborted) return { ok: false, sessionId: o.sessionId };
     }
     if (o.message.includes('OUTLINE')) {
-      proposeOutline(bid, { outline: fakeOutline(b.title) });
+      proposeOutline(bid, { outline: fakeOutline(b.title, b.description) });
       o.onEvent({ type: 'tool', name: 'propose_outline' });
       say('Outline: one module, two lessons, one exam.\n\n[[choices: Looks good | Change something]]');
     } else {
