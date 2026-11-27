@@ -311,38 +311,50 @@ const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived
 
 async function showCatalog(screen, courseId, companyId) {
   const courses = await api('/courses');
-  const content = screen === 'admin' ? (companyId ? await showTeam(courses, courseId, companyId) : await showAdmin())
+  const content = screen === 'start' ? await showStart(courses, courseId, companyId)
+    : screen === 'admin' ? (companyId ? await showTeam(courses, courseId, companyId) : await showAdmin())
     : screen === 'team' ? await showTeam(courses, courseId)
     : screen === 'insights' ? await showInsights(courses, courseId)
     : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
-  app.replaceChildren(shell(screen === 'course' ? 'all' : screen, courses, content));
+  app.replaceChildren(shell(screen === 'course' || screen === 'start' ? 'all' : screen, courses, content));
 }
 
-/* setup panel (Start and Settings), shown in a modal */
-// course.enrollment set: settings of that run (PATCH). Otherwise starts a new run. onSave: called after saving settings instead of opening the console.
-function showSetup(course, onSave) {
-  const e = course.enrollment;
-  const passMark = el('input', { type: 'number', min: 1, max: 100, value: e ? e.passMark : course.defaultPassMark });
-  const engine = el('select', {}, el('option', { value: 'claude' }, 'claude'), el('option', { value: 'codex' }, 'codex'));
-  engine.value = e ? e.engine : 'claude';
+/* the start page: one question with a slider, then the course begins. With a run id it changes that run's pass mark. */
+// opens the start page (course.enrollment set: the pass mark of that run). onSave is no longer needed: the page goes back to the run.
+function showSetup(course) {
+  location.hash = course.enrollment ? `#/start/${course.id}/${course.enrollment.id}` : `#/start/${course.id}`;
+}
+
+const passWord = (v) => v >= 90 ? 'Strict: you master each lesson before moving on.'
+  : v >= 75 ? 'Balanced: solid understanding, a little practice.' : 'Relaxed: the main ideas are enough to move on.';
+
+async function showStart(courses, courseId, runId) {
+  const course = courses.find((c) => c.id === courseId);
+  if (!course) throw new Error('course not found');
+  const run = runId ? (await api(`/enrollments/${runId}`)).enrollment : null;
+  const value = el('div', { class: 'start-value' });
+  const word = el('p', { class: 'muted start-word' });
+  const slider = el('input', { type: 'range', min: 50, max: 100, step: 5, value: run ? run.passMark : course.defaultPassMark});
+  slider.setAttribute('aria-label', 'Pass mark');
+  const show = () => { value.textContent = `${slider.value}%`; word.textContent = passWord(Number(slider.value)); };
+  slider.addEventListener('input', show);
+  show();
   const err = el('div', { class: 'error' });
-  const go = el('button', { class: 'primary', onclick: async () => {
+  const go = el('button', { class: 'primary start-go', onclick: async () => {
+    err.textContent = '';
     try {
-      const body = { passMark: Number(passMark.value), engine: engine.value };
-      if (e) {
-        await api(`/enrollments/${e.id}/settings`, 'PATCH', body);
-        close();
-        if (onSave) await onSave(); else location.hash = `#/run/${e.id}`;
-        return;
-      }
-      const run = await api(`/courses/${course.id}/enroll`, 'POST', body);
-      close();
-      location.hash = `#/run/${run.id}`;
+      if (run) { await api(`/enrollments/${run.id}/settings`, 'PATCH', { passMark: Number(slider.value) }); location.hash = `#/run/${run.id}`; return; }
+      const created = await api(`/courses/${course.id}/enroll`, 'POST', { passMark: Number(slider.value) });
+      location.hash = `#/run/${created.id}`;
     } catch (x) { err.textContent = x.message; }
-  } }, e ? 'Save and continue' : 'Start');
-  const close = openModal(el('div', { class: 'setup' },
-    el('h2', {}, `${course.icon} ${course.title}`),
-    el('label', {}, 'Pass mark (1-100)', passMark),
-    el('label', {}, 'Engine', engine),
-    err, el('div', { class: 'modal-actions' }, go)));
+  } }, run ? 'Save and continue' : 'Start course');
+  const card = el('section', { class: 'start-card' },
+    el('div', { class: 'start-icon' }, course.icon),
+    el('p', { class: 'muted start-course' }, course.title),
+    el('h1', {}, 'What score do you need to pass a lesson?'),
+    value, slider,
+    el('div', { class: 'start-scale muted' }, el('span', {}, '50%'), el('span', {}, '100%')),
+    word, err, go);
+  card.style.setProperty('--course', course.color);
+  return [el('a', { class: 'back-link', href: run ? `#/run/${run.id}` : `#/course/${course.id}` }, run ? '← Back to the course' : '← Syllabus'), card];
 }

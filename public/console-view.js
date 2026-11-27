@@ -249,8 +249,8 @@ async function showConsole(id, startItem = null) {
   // header chips: settings, token use, last scores
   function topTools() {
     const { course, enrollment: en, scores } = detail;
-    const settings = el('button', { class: 'tool-chip', title: 'Pass mark and engine',
-      onclick: () => showSetup({ ...course, enrollment: en }, refresh) }, `Pass ${en.passMark} ✎`);
+    const settings = el('button', { class: 'tool-chip', title: 'Change the pass mark',
+      onclick: () => showSetup({ ...course, enrollment: en }) }, `Pass ${en.passMark} ✎`);
     const tokens = el('span', { class: 'tool-chip static', title: 'New = uncached input, cached = input read from the prompt cache; last = new input + output of the last turn' },
       `${compact(sessionNew)} new · ${compact(sessionCached)} cached · last +${compact(lastTurn)}`);
     const sc = el('button', { class: 'tool-chip', title: 'Last scores', 'aria-haspopup': 'true',

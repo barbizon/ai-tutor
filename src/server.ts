@@ -471,7 +471,8 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       const b = await readJson(req);
       for (const k of ['tutorModel', 'gradingModel', 'builderModel'] as const) if (!MODELS.includes(b[k])) throw new HttpError(400, `${k} must be ${MODELS.join(', ')}`);
       if (!Number.isFinite(b.monthlyTokens) || b.monthlyTokens < 0) throw new HttpError(400, 'monthlyTokens must be a number');
-      saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens) });
+      if (b.engine !== 'claude' && b.engine !== 'codex') throw new HttpError(400, 'engine must be claude or codex');
+      saveSettings({ engine: b.engine, tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens) });
       return send(res, 200, getSettings());
     }
   }
@@ -549,7 +550,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (archivedCourses()[course.id]) return send(res, 409, { error: 'archived' });
     const s = validate(await readJson(req));
     if (s.passMark === undefined) throw new HttpError(400, 'passMark is required');
-    const p = createEnrollment(course, s.passMark, s.engine ?? 'claude', getSettings().tutorModel, user.id);
+    const p = createEnrollment(course, s.passMark, getSettings().engine, getSettings().tutorModel, user.id);
     return send(res, 200, { id: p.id, runNumber: runNumber(p) });
   }
 
