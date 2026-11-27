@@ -1,6 +1,7 @@
 /* ---------- screens: my courses, all courses, recycle bin ---------- */
-// archived courses show in All courses only for those who can edit them
-const inCatalog = (c) => !c.archived || c.canEdit;
+// archived courses leave All courses; their editors find them under Archived
+const inCatalog = (c) => !c.archived;
+const archivedMine = (courses) => courses.filter((c) => c.archived && c.canEdit);
 const liveRuns = (c) => c.runs.filter((r) => !r.binnedAt);
 const binRuns = (c) => c.runs.filter((r) => r.binnedAt);   // runs come oldest first
 const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
@@ -8,12 +9,13 @@ const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).t
 // the navigation shared by every catalog-style screen (and the builder's full-height page)
 function navSidebar(active, courses) {
   const insightsId = courses.find((c) => c.canEdit)?.id ?? '';
-  const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.filter(inCatalog).length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
+  const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.filter(inCatalog).length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0), archived: archivedMine(courses).length };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return el('nav', {},
     sidebarHead(el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor')),
     el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
+      counts.archived > 0 && link('archived', '🗄️', 'Archived'),
       insightsId && el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
         el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')),
       el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
@@ -220,7 +222,7 @@ async function showAll(courses, reload) {
   let stepJobs = [];
   try { stepJobs = (await api('/builds')).filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'); } catch { /* the cards still render */ }
   const grid = el('div', { class: 'grid' });
-  const categories = [...new Set(courses.map((c) => c.category).filter(Boolean))].sort();
+  const categories = [...new Set(courses.filter(inCatalog).map((c) => c.category).filter(Boolean))].sort();
   let selected = '';
   try { selected = localStorage.getItem(CATEGORY_KEY) ?? ''; } catch { /* no storage */ }
   if (!categories.includes(selected)) selected = '';
@@ -242,17 +244,13 @@ async function showAll(courses, reload) {
   }
   for (const c of courses.filter(inCatalog)) {
     const live = liveRuns(c), binned = binRuns(c);
-    let badge = null, actions = c.archived ? [] : [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
+    let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
     if (live.length) {
       badge = el('span', { class: 'ribbon' }, '✓ On my list');
-      actions = [continueBtn(live.at(-1).id), !c.archived && iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c))];
+      actions = [continueBtn(live.at(-1).id), iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c))];
     } else if (binned.length) {
       badge = el('span', { class: 'ribbon bin' }, 'In recycle bin');
       actions = [restoreBtn(binned.at(-1).id, reload)];
-    }
-    if (c.archived) {
-      badge = el('span', { class: 'ribbon bin' }, 'Archived');
-      actions.push(el('button', { class: 'primary', onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); reload(); } }, 'Unarchive'));
     }
     actions.push(iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }));
     if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
@@ -290,7 +288,26 @@ async function showBin(courses, reload) {
     binned.length ? grid : empty('🍃', 'The bin is empty', 'Courses you move here keep their progress and can be restored any time.')];
 }
 
-const SCREENS = { my: showMy, all: showAll, bin: showBin };
+// the archived courses the user created (all of them for an admin): nobody new can start them
+async function showArchived(courses, reload) {
+  const list = archivedMine(courses);
+  const grid = el('div', { class: 'grid' });
+  for (const c of list) {
+    grid.append(card(c, {
+      badge: el('span', { class: 'ribbon bin' }, 'Archived'),
+      body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
+        el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(`${c.itemCount} lessons`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
+      actions: [el('button', { class: 'primary', onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); reload(); } }, 'Unarchive'),
+        iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }),
+        iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; })],
+      link: true,
+    }));
+  }
+  return [header('Archived', 'Hidden from All courses. People already taking them can finish.'),
+    list.length ? grid : empty('🗄️', 'Nothing archived', 'Archive a course from its page to hide it from All courses.')];
+}
+
+const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived };
 
 async function showCatalog(screen, courseId, companyId) {
   const courses = await api('/courses');

@@ -83,7 +83,7 @@ async function route() {
   const tm = location.hash.match(/^#\/team(?:\/([\w-]+))?$/);
   const am = location.hash.match(/^#\/admin$/);
   const atm = location.hash.match(/^#\/team\/c\/([\w-]+)(?:\/([\w-]+))?$/);     // a company's Team page, for platform admins
-  const screen = am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
+  const screen = am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived)$/)?.[1] ?? 'my';
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
     catch (x) { showFailure(x); }

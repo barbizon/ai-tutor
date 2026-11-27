@@ -122,5 +122,5 @@ async function showCourse(courses, courseId) {
     m.outcomes.length ? list('syl-outcomes', m.outcomes) : '',
     el('ol', { class: 'syl-list' }, ...m.items.map((i) => i.kind === 'exam' ? examRow(i, states[i.id] ?? '') : lessonRow(i, ++n, states[i.id] ?? '')))));
 
-  return [el('a', { class: 'back-link', href: '#/all' }, '← All courses'), hero, el('div', { class: 'syl' }, ...modules)];
+  return [c.archived ? el('a', { class: 'back-link', href: '#/archived' }, '← Archived') : el('a', { class: 'back-link', href: '#/all' }, '← All courses'), hero, el('div', { class: 'syl' }, ...modules)];
 }
