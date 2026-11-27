@@ -137,7 +137,7 @@ a.rail-item:hover { background: var(--accent-soft); }
 .here strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pin { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .stepper { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.steps { display: flex; list-style: none; margin: 0; padding: 0; gap: 4px; }
+.steps { display: flex; list-style: none; margin: 0; padding: 0; gap: 4px; flex-wrap: wrap; row-gap: 6px; }
 .steps li { padding: 2px 8px; border-radius: 999px; background: #e3e6eb; color: var(--muted); font-size: 12px; font-weight: 500; }
 .steps li + li { position: relative; margin-left: 14px; }
 .steps li + li::before { content: '→'; position: absolute; left: -13px; color: var(--muted); }
@@ -781,3 +781,6 @@ label textarea { resize: vertical; line-height: 1.5; }
   .invite-code { font-size: 24px; }
 }
 .user-pop p { margin: 0; }
+/* keep dashboard cards inside the viewport on phones */
+.dash-list, .dash-card, .dash-card > * { min-width: 0; }
+.dash-head { flex-wrap: wrap; }
