@@ -7,6 +7,7 @@ import type { Activity, AttemptRecord, Cause, Correction, Progress } from './enr
 import { effectiveScores } from './tools.ts';
 import { isKnownExplain } from './player.ts';
 import { loadSteps, stepLabel } from './steps.ts';
+import { commentsOf, ratingOf } from './feedback.ts';
 import type { Step } from './steps.ts';
 
 type Counts = Record<Cause, number>;
@@ -36,7 +37,7 @@ export type StepInsight = {
   evidence: string[]; suggestions: Suggestion[];
 };
 export type LessonInsight = {
-  itemId: string; title: string; kind: Item['kind']; score: number; stepCount: number; quietSteps: number;
+  itemId: string; title: string; kind: Item['kind']; score: number; comments: number; stepCount: number; quietSteps: number;
   steps: StepInsight[]; corrections: CorrectionOut[]; parked: string[]; suggestions: Suggestion[];
 };
 
@@ -239,6 +240,7 @@ export function courseInsights(courseId: string) {
   const lessonCorrections = new Map<string, Correction[]>();
   const parked = new Map<string, string[]>();
   const entries: (Correction & { run: string })[] = [];
+  const comments = commentsOf(courseId).filter((c) => known.has(c.itemId));
 
   for (const p of runs) {
     const attempts = readAttempts(p.id);
@@ -298,8 +300,9 @@ export function courseInsights(courseId: string) {
       ...(questions.length ? [{ rule: 'parked', text: 'Learners keep asking things the lesson does not cover: consider these topics.',
         evidence: [...new Set(questions)].slice(-5).map(quote) }] : [])];
     const score = hot.reduce((n, s) => n + s.score, 0) + causeScore(mine);
-    if (!score && !questions.length) continue;
-    lessons.push({ itemId: item.id, title: item.title, kind: item.kind, score, stepCount: steps.length, quietSteps: all.length - hot.length,
+    const commentCount = comments.filter((c) => c.itemId === item.id).length;
+    if (!score && !questions.length && !commentCount) continue;
+    lessons.push({ itemId: item.id, title: item.title, kind: item.kind, score, comments: commentCount, stepCount: steps.length, quietSteps: all.length - hot.length,
       steps: hot, corrections: mine, parked: [...new Set(questions)].slice(-5), suggestions });
   }
   lessons.sort((a, b) => b.score - a.score);
@@ -332,16 +335,20 @@ export function courseInsights(courseId: string) {
     correction: e.correction, cause: e.cause, run: e.run, at: e.at,
   }));
 
+  const stepNo = (itemId: string, stepId: string | null) => stepId ? (itemSteps.get(itemId)!.findIndex((s) => s.id === stepId) + 1) || null : null;
+  const commentsOut = comments.map((c) => ({ id: c.id, itemId: c.itemId, itemTitle: titleOf.get(c.itemId), stepNumber: stepNo(c.itemId, c.stepId), userName: c.userName, text: c.text, at: c.createdAt }));
+  const { avg, count } = ratingOf(courseId, '');
   const g = summary.gradeTotals;
   return {
     courseId, title: course.title,
     summary: {
       runs: runs.length, firstTryAccuracy: summary.firstTotal ? Math.round((summary.firstRight / summary.firstTotal) * 100) : null,
       avgGrade: g.length ? Math.round(g.reduce((n, x) => n + x, 0) / g.length) : null,
-      activeSeconds: Math.round(summary.activeMs / 1000), onScreen: runs.length > 0 && summary.onScreenRuns === runs.length, tokens: summary.tokens,
+      activeSeconds: Math.round(summary.activeMs / 1000), onScreen: runs.length > 0 && summary.onScreenRuns === runs.length, tokens: summary.tokens, rating: { avg, count },
     },
     lessons,
     corrections: { totals, items, recent },
+    comments: commentsOut,
   };
 }
 

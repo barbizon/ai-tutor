@@ -45,7 +45,7 @@ function lessonCard(course, l, top) {
   return el('article', { class: 'ins-card' },
     el('header', { class: 'ins-head' },
       el('h2', {}, l.title.replace(': ', ' — ')),
-      el('div', { class: 'ins-head-side' }, el('span', { class: 'chip' }, `score ${l.score}`),
+      el('div', { class: 'ins-head-side' }, l.comments > 0 && el('span', { class: 'chip' }, `💬 ${l.comments}`), el('span', { class: 'chip' }, `score ${l.score}`),
         l.kind === 'lesson' && el('button', { class: 'primary', onclick: () => improveDialog(course, l) }, 'Improve with AI'))),
     l.suggestions.length ? el('ul', { class: 'sugs lesson-sugs' }, ...l.suggestions.map(suggestionEl)) : '',
     ...l.steps.map((s) => hotStep(s, top)),
@@ -75,6 +75,7 @@ function summaryTiles(sm) {
     statTile('First-try accuracy', sm.firstTryAccuracy === null ? '—' : sm.firstTryAccuracy + '%', 'checks answered right at once'),
     statTile('Average grade', sm.avgGrade === null ? '—' : String(sm.avgGrade), 'open tasks'),
     statTile('Time on the course', fmtTime(sm.activeSeconds), sm.onScreen ? 'time on screen' : 'breaks over 30 min left out'),
+    statTile('Rating', sm.rating.count ? `★ ${sm.rating.avg}` : '—', sm.rating.count ? `${sm.rating.count} rating${sm.rating.count === 1 ? '' : 's'}` : 'nobody rated yet'),
     statTile('Tokens', compact(tokens), 'all runs'));
 }
 
@@ -101,6 +102,15 @@ function downloadJson(data, name) {
   URL.revokeObjectURL(url);
 }
 
+function commentsSection(list) {
+  return el('section', { class: 'ins-comments' }, el('h2', {}, `Learner comments (${list.length})`),
+    list.length ? el('ul', { class: 'cmt-list' }, ...list.map((c) => el('li', { class: 'cmt' },
+      el('div', { class: 'cmt-where muted' }, `${c.itemTitle.replace(': ', ' · ')}${c.stepNumber ? ` · step ${c.stepNumber}` : ''}`),
+      el('div', {}, c.text),
+      el('div', { class: 'muted ex-meta' }, `${c.userName} · ${timeAgo(c.at)}`))))
+      : el('p', { class: 'muted' }, 'No comments yet.'));
+}
+
 async function showInsights(allCourses, courseId) {
   const courses = allCourses.filter((c) => c.canEdit);      // only the creator (and admins) see a course's insights
   const course = courses.find((c) => c.id === courseId) ?? courses[0];
@@ -122,5 +132,5 @@ async function showInsights(allCourses, courseId) {
     el('summary', {}, `All corrections (${total})`),
     total ? el('div', { class: 'ins-list' }, ...data.corrections.items.map(insightItem))
       : el('p', { class: 'muted' }, 'The tutor has logged no corrections yet.'));
-  return [header('Course insights', sub), tools, summaryTiles(data.summary), el('div', { class: 'ins-list' }, ...lessons), all];
+  return [header('Course insights', sub), tools, summaryTiles(data.summary), el('div', { class: 'ins-list' }, ...lessons), commentsSection(data.comments), all];
 }

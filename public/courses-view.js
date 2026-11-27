@@ -255,7 +255,7 @@ async function showAll(courses, reload) {
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
-        el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))],
+        el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
       actions, link: true,
     }));
     grid.lastChild.dataset.category = c.category;

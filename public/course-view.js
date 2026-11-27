@@ -98,7 +98,8 @@ async function showCourse(courses, courseId) {
       c.owner && el('p', { class: 'hero-by' }, `by ${c.mine ? 'you' : c.owner.name}`),
       el('div', { class: 'chips' }, currentBusiness?.assigned.some((a) => a.courseId === c.id) && chip(`Assigned by ${currentBusiness.name}`),
         syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
-        chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`)),
+        chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
+      run && el('div', { class: 'hero-rate' }, 'Your rating ', starPicker(syllabus.rating.mine, async (n) => { await api(`/courses/${c.id}/rating`, 'POST', { stars: n }); route(); })),
       syllabus.description && el('p', { class: 'hero-desc' }, syllabus.description),
       syllabus.audience && el('p', { class: 'hero-aud' }, el('strong', {}, 'Who it is for: '), syllabus.audience)),
     el('div', { class: 'hero-actions' }, ...actions));

@@ -726,7 +726,9 @@ label textarea { resize: vertical; line-height: 1.5; }
 .member-name { display: flex; align-items: center; gap: 8px; }
 .member-name .chip { font-size: 11px; line-height: 18px; padding: 0 8px; }
 .member-email { max-width: 190px; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; }
-.lesson-cell { display: block; max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lesson-cell { display: block; max-width: 200px; }
+.lesson-cell > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lesson-cell .muted { font-size: 12px; }
 .mini-progress { display: flex; align-items: center; gap: 8px; width: 110px; }
 .mini-progress .bar { flex: 1; }
 .mini-progress strong { font-size: 12.5px; min-width: 34px; text-align: right; }
@@ -772,7 +774,8 @@ label textarea { resize: vertical; line-height: 1.5; }
   .team-table td:first-child { grid-column: 1 / -1; padding-right: 44px; }
   .team-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
   .team-table .actions { position: absolute; top: 10px; right: 10px; width: auto; }
-  .lesson-cell { max-width: none; white-space: normal; }
+  .lesson-cell { max-width: none; }
+  .lesson-cell > * { white-space: normal; }
   .mini-progress { width: auto; }
   .team-table tbody tr:hover { background: transparent; }
 }
@@ -788,3 +791,19 @@ label textarea { resize: vertical; line-height: 1.5; }
 /* Admin page */
 .admin-empty { padding: 8px; }
 @media (max-width: 1180px) { .admin-tabs + .table-panel .team-table td { white-space: normal; overflow-wrap: anywhere; } }
+
+/* ratings and learner comments */
+.stars { display: inline-flex; }
+.star { padding: 0 1px; border: 0; background: none; color: #c3c8d0; font-size: 16px; line-height: 1; cursor: pointer; }
+.star.on, .stars:hover .star { color: #f5b301; }
+.stars .star:hover ~ .star { color: #c3c8d0; }
+.rate { display: inline-flex; align-items: center; }
+.hero-rate { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.hero-rate .star { color: rgba(255, 255, 255, .45); }
+.hero-rate .star.on, .hero-rate .stars:hover .star { color: #ffd54a; }
+.hero-rate .stars .star:hover ~ .star { color: rgba(255, 255, 255, .45); }
+.rating-chip { color: #8a6100; background: #fff4d1; }
+.ins-comments { display: grid; gap: 8px; margin-top: 16px; }
+.cmt-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cmt { display: grid; gap: 2px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.cmt-where { font-size: 12px; font-weight: 600; }

@@ -38,6 +38,18 @@ function positionText(e) {
   return e.moduleNumber ? `Module ${e.moduleNumber} · ${title}` : title;
 }
 
+// "★ 4.5 (3)", empty until somebody rated
+const ratingText = (r) => (r && r.count ? `★ ${r.avg} (${r.count})` : '');
+
+// five stars showing the learner's own rating; onPick(n) saves it
+function starPicker(mine, onPick) {
+  const row = el('span', { class: 'stars', role: 'group', ariaLabel: 'Rate this course' });
+  for (let n = 1; n <= 5; n++) {
+    row.append(el('button', { class: `star${n <= (mine ?? 0) ? ' on' : ''}`, title: `${n} star${n === 1 ? '' : 's'}`, ariaLabel: `${n} star${n === 1 ? '' : 's'}`, onclick: () => onPick(n) }, '★'));
+  }
+  return row;
+}
+
 function chip(text, cls = '') { return el('span', { class: `chip ${cls}` }, text); }
 
 function progressBar(passed, total) {

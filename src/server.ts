@@ -22,6 +22,7 @@ import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
+import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setCourseOwner, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
@@ -122,6 +123,7 @@ function listJson(user: User) {
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
     runs: runsOf(c.id, user.id).map((p) => runJson(c, p)),
+    rating: ratingOf(c.id, user.id),
   }));
 }
 
@@ -138,6 +140,7 @@ function detailJson(eid: string, user: User) {
   return {
     course: {
       id: course.id, title: course.title, icon: course.icon, color: course.color, modules: course.modules,
+      rating: ratingOf(course.id, user.id),
       items: course.items.map((i) => ({ id: i.id, title: i.title, kind: i.kind, gated: i.gated, moduleId: i.moduleId })),
     },
     enrollment: { ...p, runNumber: runNumber(p) },
@@ -473,7 +476,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (!user) return send(res, 401, { error: 'no-user' });
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
-  if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, syllabusJson(courseOr404(id)));
+  if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(courseOr404(id)), rating: ratingOf(id, user.id) });
   if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
   if (kind === 'business') return handleBusiness(req, res, parts, user);
   if (kind === 'admin') return handleAdmin(req, res, parts, user);
@@ -489,6 +492,16 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     courseOr404(id);
     requireOwner(id, user);
     return send(res, 200, courseInsights(id));
+  }
+
+  // one rating per learner, only from those who have a run
+  if (req.method === 'POST' && kind === 'courses' && action === 'rating' && parts.length === 4) {
+    courseOr404(id);
+    const { stars } = await readJson(req);
+    if (!Number.isInteger(stars) || stars < 1 || stars > 5) throw new HttpError(400, 'stars must be an integer 1-5');
+    if (!runsOf(id, user.id).length) throw new HttpError(403, 'no-run');
+    setRating(id, user.id, stars);
+    return send(res, 200, ratingOf(id, user.id));
   }
 
   // a new run of a course, for both "Start" and "Start over"
@@ -536,6 +549,15 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (stepId !== null && stepId !== undefined && typeof stepId !== 'string') throw new HttpError(400, 'stepId must be a string or null');
     recordBeat(id, itemId, stepId ?? null, first === true);
     return send(res, 200, { ok: true });
+  }
+
+  // a learner's note on the lesson (and step) they are on
+  if (req.method === 'POST' && action === 'comments') {
+    const { itemId, stepId, text } = await readJson(req);
+    if (typeof text !== 'string' || !text.trim() || text.trim().length > 2000) throw new HttpError(400, 'text is required, at most 2000 characters');
+    if (typeof itemId !== 'string' || !courseOr404(p.courseId).items.some((i) => i.id === itemId)) throw new HttpError(400, 'itemId must be a lesson of the course');
+    if (stepId !== null && stepId !== undefined && typeof stepId !== 'string') throw new HttpError(400, 'stepId must be a string or null');
+    return send(res, 200, addComment(p.courseId, user.id, itemId, stepId ?? null, text.trim()));
   }
 
   if (req.method === 'POST' && action === 'stop') {

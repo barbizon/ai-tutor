@@ -256,7 +256,32 @@ async function showConsole(id, startItem = null) {
     const sc = el('button', { class: 'tool-chip', title: 'Last scores', 'aria-haspopup': 'true',
       onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openScores(sc); } },
       `Scores ${scores.length}`);
-    return el('div', { class: 'top-tools' }, settings, tokens, sc);
+    const rate = el('span', { class: 'rate', title: 'Rate this course' }, starPicker(course.rating.mine, async (n) => {
+      course.rating = await api(`/courses/${course.id}/rating`, 'POST', { stars: n });
+      renderTop();
+    }));
+    const note = el('button', { class: 'tool-chip', title: 'Leave a comment on this part for the course author', onclick: openComment }, '💬 Comment');
+    return el('div', { class: 'top-tools' }, note, rate, settings, tokens, sc);
+  }
+
+  // a note on the lesson (and step) on screen; the author reads it in the course insights
+  function openComment() {
+    const itemId = viewItem ?? detail.enrollment.position;
+    const item = course_item(itemId);
+    if (!item) return;
+    const stepId = viewItem === null ? ps?.current?.id ?? null : null;
+    const where = `${item.title.replace(': ', ' · ')}${stepId ? ` · step ${ps.index + 1}` : ''}`;
+    const text = el('textarea', { rows: 4, placeholder: 'What worked, what confused you, what is missing…' });
+    const err = el('div', { class: 'error' });
+    const close = openModal(el('div', { class: 'setup' },
+      el('h2', {}, 'Comment'), el('p', { class: 'muted' }, `About: ${where}`), text, err,
+      el('div', { class: 'modal-actions' },
+        el('button', { onclick: () => close() }, 'Cancel'),
+        el('button', { class: 'primary', onclick: async () => {
+          try { await api(`/enrollments/${id}/comments`, 'POST', { itemId, stepId, text: text.value }); close(); }
+          catch (x) { err.textContent = x.message; }
+        } }, 'Send'))));
+    text.focus();
   }
 
   function openScores(anchor) {
