@@ -10,6 +10,7 @@ import { checkShort, loadSteps, stepLabel } from './steps.ts';
 import type { ChoiceStep, OpenStep, ShortStep, Step } from './steps.ts';
 import { createThread, runThreadTurn, threadMessages, threadOpen } from './threads.ts';
 import { isBusy } from './session.ts';
+import { needTokens } from './usage.ts';
 import { advance, effectiveScores, gateStatus, publishRubric } from './tools.ts';
 
 export class PlayerError extends Error {
@@ -245,6 +246,7 @@ export function answer(eid: string, text: unknown):
     return { checked: { correct, why: step.why } };
   }
   if (complete(c, step)) throw new PlayerError(409, 'already-passed');
+  needTokens(c.p.userId);
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const { variant, needsVariant } = variantFor(eid, c, step);
   if (needsVariant) throw new PlayerError(409, 'variant-needed');
@@ -263,6 +265,7 @@ export function newVariant(eid: string): { run: Run } {
   const c = needCtx(eid);
   const step = c.steps[currentIndex(eid, c)];
   if (step.type !== 'open' || !variantFor(eid, c, step).needsVariant) throw new PlayerError(409, 'no-variant-needed');
+  needTokens(c.p.userId);
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const t = createThread(eid, { itemId: c.item.id, stepId: step.id, mode: 'variant' });
   return { run: runThread(eid, t, null, null) };
@@ -276,6 +279,7 @@ export function startThread(eid: string, stepId: unknown, mode: unknown, message
   if (!step) throw new PlayerError(404, 'step not found');
   if (!ASK_MODES.includes(mode as ThreadMode)) throw new PlayerError(400, 'mode must be ask, explain or reason');
   if (typeof message !== 'string' || !message.trim()) throw new PlayerError(400, 'message is required');
+  needTokens(c.p.userId);
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const t = createThread(eid, { itemId: c.item.id, stepId: step.id, mode: mode as ThreadMode });
   return { run: runThread(eid, t, message, currentOpenVariant(eid, c, step)) };
@@ -287,6 +291,7 @@ export function continueThread(eid: string, tid: string, message: unknown): { ru
   if (typeof message !== 'string' || !message.trim()) throw new PlayerError(400, 'message is required');
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const c = needCtx(eid);
+  needTokens(c.p.userId);
   const step = c.steps.find((s) => s.id === t.stepId)!;
   // a grade thread keeps the scenario it was graded on, not the next attempt's
   const graded = c.attempts.find((a): a is Rubric => a.type === 'rubric' && a.assessmentId === t.assessmentId);

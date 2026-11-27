@@ -1,4 +1,4 @@
-/* ---------- platform admin: the Admin page (Users and Companies tabs) ---------- */
+/* ---------- platform admin: the Admin page (Users, Companies and Settings tabs) ---------- */
 const ADMIN_TAB_KEY = 'ai-tutor.admin-tab';
 
 // small modal with one text field: rename a user or a company
@@ -19,6 +19,19 @@ async function adminDo(fn) {
   try { await fn(); currentUser = await api('/session'); route(); } catch (x) { notice('That did not work', x.message); }
 }
 
+// "1.2M / 2M", "unlimited" for admins
+const tokenText = (u) => (u.tokenAllowance === null ? 'unlimited' : `${fmtTokens(u.tokensUsed)} / ${fmtTokens(u.tokenAllowance)}`);
+
+function allowanceModal(u) {
+  const input = el('input', { type: 'number', min: 0, step: 1, value: u.tokenAllowance ?? '' });
+  const err = el('div', { class: 'error' });
+  const save = async (allowance) => { try { await api(`/admin/users/${u.id}/tokens`, 'POST', { allowance }); close(); route(); } catch (x) { err.textContent = x.message; } };
+  const close = openModal(el('form', { onsubmit: (ev) => { ev.preventDefault(); if (input.value !== '') save(Number(input.value)); } },
+    el('h2', {}, `Token allowance: ${u.name}`), el('label', {}, 'Tokens per month', input), err,
+    el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => save(null) }, 'Use default'),
+      el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save'))));
+}
+
 const adminCell = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
 const adminTable = (heads, rows) => el('div', { class: 'table-scroll' }, el('table', { class: 'team-table' },
   el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))), el('tbody', {}, ...rows)));
@@ -26,7 +39,8 @@ const adminTable = (heads, rows) => el('div', { class: 'table-scroll' }, el('tab
 function userRow(u) {
   const self = u.id === currentUser.id;
   const actions = [[u.admin ? 'Remove admin' : 'Make admin', () => adminDo(() => api(`/admin/users/${u.id}/admin`, 'POST', { on: !u.admin }))],
-    ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))]];
+    ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))],
+    ['Token allowance', () => allowanceModal(u)]];
   if (!self && !u.admin) actions.push(u.blocked ? ['Unblock', () => adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: false }))] : ['Block', async () => {
     const ok = await confirmModal({ title: `Block ${u.name}?`, action: 'Block', danger: true,
       text: 'They cannot open the app until you unblock them. Their courses and progress stay.' });
@@ -41,7 +55,7 @@ function userRow(u) {
     adminCell('', el('span', { class: 'member-link' },
       el('span', { class: 'member-name' }, el('strong', {}, u.name), u.admin && chip('Admin', 'role'), u.blocked && chip('Blocked', 'role')),
       el('span', { class: 'muted member-email' }, u.email))),
-    adminCell('Company', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)),
+    adminCell('Company', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)), adminCell('Tokens this month', tokenText(u)),
     adminCell('Last active', when(u.lastActive)), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
   return row;
@@ -63,20 +77,42 @@ function companyRow(c) {
   return row;
 }
 
+// the models and the monthly allowance, chosen once for everyone
+function settingsForm(s) {
+  const err = el('div', { class: 'error' });
+  const pick = (value) => el('select', {}, ...['haiku', 'sonnet', 'opus'].map((m) => el('option', { value: m, selected: m === value }, m)));
+  const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
+  const tokens = el('input', { type: 'number', min: 0, step: 1, value: s.monthlyTokens });
+  const saved = el('span', { class: 'muted' });
+  return el('form', { class: 'bld-form', onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = ''; saved.textContent = '';
+    try {
+      await api('/admin/settings', 'PUT', { tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value, monthlyTokens: Number(tokens.value) });
+      saved.textContent = 'Saved.';
+    } catch (x) { err.textContent = x.message; }
+  } },
+    el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
+    el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
+    el('label', {}, 'Builder model', builder), el('p', { class: 'muted' }, 'Builder: creating and improving courses'),
+    el('label', {}, 'Monthly tokens per user', tokens), err,
+    el('div', { class: 'modal-actions' }, saved, el('button', { class: 'primary', type: 'submit' }, 'Save')));
+}
+
 async function showAdmin() {
-  const [users, companies] = await Promise.all([api('/admin/users'), api('/admin/companies')]);
+  const [users, companies, settings] = await Promise.all([api('/admin/users'), api('/admin/companies'), api('/admin/settings')]);
   let tab = 'users';
-  try { tab = localStorage.getItem(ADMIN_TAB_KEY) === 'companies' ? 'companies' : 'users'; } catch { /* no storage */ }
+  try { const t = localStorage.getItem(ADMIN_TAB_KEY); tab = t === 'companies' || t === 'settings' ? t : 'users'; } catch { /* no storage */ }
   const body = el('section', { class: 'panel table-panel' });
   const tabs = el('div', { class: 'cat-filter admin-tabs' });
   const draw = () => {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
     body.replaceChildren(tab === 'users'
-      ? adminTable(['User', 'Company', 'Courses created', 'Runs', 'Last active', ''], users.map(userRow))
+      ? adminTable(['User', 'Company', 'Courses created', 'Runs', 'Tokens this month', 'Last active', ''], users.map(userRow))
+      : tab === 'settings' ? settingsForm(settings)
       : companies.length ? adminTable(['Company', 'Members', 'Admins', 'Invite code', 'Created', ''], companies.map(companyRow))
         : el('p', { class: 'muted admin-empty' }, 'No companies yet.'));
   };
-  for (const [key, label] of [['users', `Users (${users.length})`], ['companies', `Companies (${companies.length})`]]) {
+  for (const [key, label] of [['users', `Users (${users.length})`], ['companies', `Companies (${companies.length})`], ['settings', 'Settings']]) {
     const b = el('button', { class: 'cat-chip', onclick: () => {
       tab = key;
       try { localStorage.setItem(ADMIN_TAB_KEY, key); } catch { /* no storage */ }

@@ -198,7 +198,6 @@ test('revise: one unit, the lesson insights in its prompt, a diff to review, pub
 
   assert.equal((await post('/api/builds/revise', { courseId: 'nope', itemId: 'l1', model: 'sonnet' })).status, 404);
   assert.equal((await post('/api/builds/revise', { courseId: 'steps-demo', itemId: 'zzz', model: 'sonnet' })).status, 404);
-  assert.equal((await post('/api/builds/revise', { courseId: 'steps-demo', itemId: 'l1', model: ' ' })).status, 400);
   const before = fs.readFileSync(path.join(courses, 'steps-demo', 'l1.md'), 'utf8');
   const stepsBefore = fs.readFileSync(path.join(courses, 'steps-demo', 'l1.steps.yaml'), 'utf8');
 

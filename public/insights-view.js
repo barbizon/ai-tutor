@@ -54,16 +54,15 @@ function lessonCard(course, l, top) {
 
 /* "Improve with AI": a revise build for one lesson, written into a draft; nothing changes until it is published */
 function improveDialog(course, l) {
-  const model = modelSelect();
   const err = el('div', { class: 'error' });
   const close = openModal(el('div', { class: 'setup' },
     el('h2', {}, `Improve “${l.title.replace(': ', ' — ')}”`),
     el('p', { class: 'muted' }, 'The builder rewrites this lesson and its steps to fix what the runs showed, in a draft. You review the changes and publish; nothing changes until then.'),
-    el('label', {}, 'Model', model), err,
+    err,
     el('div', { class: 'modal-actions' },
       el('button', { onclick: () => close() }, 'Cancel'),
       el('button', { class: 'primary', onclick: async () => {
-        try { const b = await api('/builds/revise', 'POST', { courseId: course.courseId, itemId: l.itemId, model: model.value }); close(); location.hash = `#/builder/${b.id}`; }
+        try { const b = await api('/builds/revise', 'POST', { courseId: course.courseId, itemId: l.itemId }); close(); location.hash = `#/builder/${b.id}`; }
         catch (x) { err.textContent = x.message; }
       } }, 'Improve'))));
 }

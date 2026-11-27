@@ -203,7 +203,7 @@ async function showConsole(id, startItem = null) {
 
     side.replaceChildren(
       sidebarHead(el('a', { class: 'back', href: '#/my', title: 'My courses' }, el('span', {}, '←'), el('span', { class: 'back-label' }, ' My courses'))),
-      el('h3', {}, 'Course map'), map, rail, ...laterList());
+      el('h3', {}, 'Course map'), map, rail, ...laterList(), el('div', { class: 'sb-bottom' }, tokenMeter('side')));
     renderTop();
   }
 
@@ -249,7 +249,7 @@ async function showConsole(id, startItem = null) {
   // header chips: settings, token use, last scores
   function topTools() {
     const { course, enrollment: en, scores } = detail;
-    const settings = el('button', { class: 'tool-chip', title: 'Pass mark, engine and model',
+    const settings = el('button', { class: 'tool-chip', title: 'Pass mark and engine',
       onclick: () => showSetup({ ...course, enrollment: en }, refresh) }, `Pass ${en.passMark} ✎`);
     const tokens = el('span', { class: 'tool-chip static', title: 'New = uncached input, cached = input read from the prompt cache; last = new input + output of the last turn' },
       `${compact(sessionNew)} new · ${compact(sessionCached)} cached · last +${compact(lastTurn)}`);
@@ -261,7 +261,7 @@ async function showConsole(id, startItem = null) {
       renderTop();
     }));
     const note = el('button', { class: 'tool-chip', title: 'Leave a comment on this part for the course author', onclick: openComment }, '💬 Comment');
-    return el('div', { class: 'top-tools' }, note, rate, settings, tokens, sc);
+    return el('div', { class: 'top-tools' }, note, rate, settings, tokens, tokenMeter('chip'), sc);
   }
 
   // a note on the lesson (and step) on screen; the author reads it in the course insights
@@ -453,7 +453,7 @@ async function showConsole(id, startItem = null) {
     try {
       const res = await fetch(`/api/enrollments/${id}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
       if (res.status === 409) { addLine('system', 'The tutor is still answering. Wait a moment.'); return; }
-      if (!res.ok) { addLine('system', (await res.json()).error); return; }
+      if (!res.ok) { addLine('system', errText((await res.json()).error)); return; }
       const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
       for (;;) {
         const { done, value } = await reader.read();
@@ -483,6 +483,7 @@ async function showConsole(id, startItem = null) {
       streaming = false; input.disabled = false; syncEditor();
       if (!document.querySelector('.editor-overlay')) input.focus();
       await refresh();
+      refreshTokens();
     }
   }
 

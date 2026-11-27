@@ -23,8 +23,10 @@ import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
 import { addComment, ratingOf, setRating } from './feedback.ts';
-import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
+import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
+import { MODELS, getSettings, saveSettings } from './settings.ts';
+import { needTokens, tokensOf } from './usage.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
 import { companiesJson, companyJson, usersJson } from './admin.ts';
 import type { User } from './users.ts';
@@ -62,10 +64,10 @@ async function readJson(req: http.IncomingMessage): Promise<any> {
   try { return raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, 'invalid JSON'); }
 }
 
-type Settings = { passMark?: unknown; engine?: unknown; model?: unknown };
+type Settings = { passMark?: unknown; engine?: unknown };
 
-function validate(s: Settings): { passMark?: number; engine?: Engine; model?: string } {
-  const out: { passMark?: number; engine?: Engine; model?: string } = {};
+function validate(s: Settings): { passMark?: number; engine?: Engine } {
+  const out: { passMark?: number; engine?: Engine } = {};
   if (s.passMark !== undefined) {
     if (!Number.isInteger(s.passMark) || (s.passMark as number) < 1 || (s.passMark as number) > 100) throw new HttpError(400, 'passMark must be an integer 1-100');
     out.passMark = s.passMark as number;
@@ -73,10 +75,6 @@ function validate(s: Settings): { passMark?: number; engine?: Engine; model?: st
   if (s.engine !== undefined) {
     if (s.engine !== 'claude' && s.engine !== 'codex') throw new HttpError(400, 'engine must be claude or codex');
     out.engine = s.engine;
-  }
-  if (s.model !== undefined) {
-    if (typeof s.model !== 'string' || !s.model.trim()) throw new HttpError(400, 'model is required');
-    out.model = s.model.trim();
   }
   return out;
 }
@@ -254,26 +252,27 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   const [, , bid, action] = parts;
   if (req.method === 'GET' && parts.length === 2) return send(res, 200, listBuilds().filter((b) => b.userId === user.id).map((b) => ({ ...b, progress: progressOf(b) })));
   if (req.method === 'POST' && parts.length === 2) {
-    const { title, description, category, model } = await readJson(req);
-    for (const v of [title, description, category, model]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'title, description, category and model are required');
+    needTokens(user.id);
+    const { title, description, category } = await readJson(req);
+    for (const v of [title, description, category]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'title, description and category are required');
     if (category.trim().length > 60) throw new HttpError(400, 'category must be at most 60 characters');
-    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), model: model.trim(), userId: user.id }));
+    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), model: getSettings().builderModel, userId: user.id }));
   }
   if (req.method === 'POST' && bid === 'fill-steps' && parts.length === 3) {
-    const { courseId, model } = await readJson(req);
-    if (typeof model !== 'string' || !model.trim()) throw new HttpError(400, 'model is required');
+    const { courseId } = await readJson(req);
     const course = courseOr404(courseId);
     requireOwner(course.id, user);
+    needTokens(user.id);
     if (!course.items.some((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i)))) throw new HttpError(400, 'every lesson already has steps');
-    return send(res, 200, startFillSteps(course.id, model.trim(), user.id));
+    return send(res, 200, startFillSteps(course.id, getSettings().builderModel, user.id));
   }
   if (req.method === 'POST' && bid === 'revise' && parts.length === 3) {
-    const { courseId, itemId, model } = await readJson(req);
-    if (typeof model !== 'string' || !model.trim()) throw new HttpError(400, 'model is required');
+    const { courseId, itemId } = await readJson(req);
     const course = courseOr404(courseId);
     requireOwner(course.id, user);
+    needTokens(user.id);
     if (!course.items.some((i) => i.id === itemId && i.kind === 'lesson')) throw new HttpError(404, 'lesson not found');
-    return send(res, 200, startRevise(course.id, itemId, model.trim(), user.id));
+    return send(res, 200, startRevise(course.id, itemId, getSettings().builderModel, user.id));
   }
   if (!bid) throw new HttpError(404, 'not found');
   const b = buildOr404(bid, user);
@@ -307,6 +306,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
     if (b.phase !== 'interview' && b.phase !== 'outline') return send(res, 409, { error: 'phase' });
     if (isBusy(bid)) return send(res, 409, { error: 'busy' });
+    needTokens(user.id);
     return stream(res, bid, (write) => interviewTurn(bid, message, write), () => abortRun(bid));
   }
   if (action === 'comments') {
@@ -321,6 +321,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   if (action === 'fix') {
     if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
     if (isBusy(bid)) return send(res, 409, { error: 'busy' });
+    needTokens(user.id);
     return stream(res, bid, (write) => fixAll(bid, write), () => abortRun(bid));
   }
   if (action === 'approve' || action === 'resume') {
@@ -329,6 +330,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
       if (b.phase !== 'outline' || !b.outline) return send(res, 409, { error: 'phase' });
       b.units = unitsFor(b.outline);
     } else if (b.phase !== 'stopped') return send(res, 409, { error: 'phase' });
+    needTokens(user.id);
     b.phase = 'generating';
     saveBuild(b);
     startGeneration(bid);
@@ -345,7 +347,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
 }
 
 const BLOCKED = { error: 'blocked' };
-const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, ...(u.admin ? { admin: true } : {}) });
+const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, ...(u.admin ? { admin: true } : {}), tokens: tokensOf(u) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -444,6 +446,12 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
   if (sub === 'users') {
     if (parts.length === 3 && method === 'GET') return send(res, 200, usersJson());
     if (!getUser(id)) throw new HttpError(404, 'user not found');
+    if (action === 'tokens' && method === 'POST') {
+      const { allowance } = await readJson(req);
+      if (allowance !== null && (!Number.isFinite(allowance) || allowance < 0)) throw new HttpError(400, 'allowance must be a number or null');
+      setTokenAllowance(id, allowance === null ? null : Math.round(allowance));
+      return send(res, 200, { ok: true });
+    }
     if (action === 'admin' && method === 'POST') {
       const { on } = await readJson(req);
       setAdmin(id, on === true);
@@ -456,6 +464,16 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
     }
     if (action === 'rename' && method === 'POST') { renameUser(id, cleanName((await readJson(req)).name, 'user')); return send(res, 200, { ok: true }); }
     if (!action && method === 'DELETE') { deleteUser(id, user.id); return send(res, 200, { ok: true }); }
+  }
+  if (sub === 'settings' && parts.length === 3) {
+    if (method === 'GET') return send(res, 200, getSettings());
+    if (method === 'PUT') {
+      const b = await readJson(req);
+      for (const k of ['tutorModel', 'gradingModel', 'builderModel'] as const) if (!MODELS.includes(b[k])) throw new HttpError(400, `${k} must be ${MODELS.join(', ')}`);
+      if (!Number.isFinite(b.monthlyTokens) || b.monthlyTokens < 0) throw new HttpError(400, 'monthlyTokens must be a number');
+      saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens) });
+      return send(res, 200, getSettings());
+    }
   }
   if (sub === 'companies') {
     if (parts.length === 3 && method === 'GET') return send(res, 200, companiesJson());
@@ -490,6 +508,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(courseOr404(id)), rating: ratingOf(id, user.id) });
+  if (req.method === 'GET' && kind === 'tokens' && parts.length === 2) return send(res, 200, tokensOf(user));
   if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
   if (kind === 'business') return handleBusiness(req, res, parts, user);
   if (kind === 'admin') return handleAdmin(req, res, parts, user);
@@ -529,8 +548,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const course = courseOr404(id);
     if (archivedCourses()[course.id]) return send(res, 409, { error: 'archived' });
     const s = validate(await readJson(req));
-    if (s.passMark === undefined || !s.model) throw new HttpError(400, 'passMark and model are required');
-    const p = createEnrollment(course, s.passMark, s.engine ?? 'claude', s.model, user.id);
+    if (s.passMark === undefined) throw new HttpError(400, 'passMark is required');
+    const p = createEnrollment(course, s.passMark, s.engine ?? 'claude', getSettings().tutorModel, user.id);
     return send(res, 200, { id: p.id, runNumber: runNumber(p) });
   }
 
@@ -591,6 +610,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
     if (playerCtx(id)) return send(res, 409, { error: 'steps-mode' });   // lessons with steps have no free chat
     if (isBusy(id)) return send(res, 409, { error: 'busy' });
+    needTokens(user.id);
     return stream(res, id, (write) => runTurn(id, message, write));
   }
   throw new HttpError(404, 'not found');

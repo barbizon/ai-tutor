@@ -10,6 +10,8 @@ import type { EngineEvent } from './engines/types.ts';
 import { buildThreadPrompt } from './prompt.ts';
 import { runGuarded } from './session.ts';
 import { loadSteps } from './steps.ts';
+import { getSettings } from './settings.ts';
+import { recordUsage } from './usage.ts';
 
 export function threadMessages(eid: string, tid: string): Message[] {
   return readMessages(eid).filter((m) => m.threadId === tid);
@@ -63,7 +65,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   let usage = { input: 0, cached: 0, output: 0 };
   const result = await getRunner(start.engine)({
     enrollmentId: eid, threadId: tid, cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
-    model: start.model, sessionId: thread.sessionId, signal,
+    model: thread.mode === 'grade' ? getSettings().gradingModel : getSettings().tutorModel, sessionId: thread.sessionId, signal,
     onEvent: (e) => {
       events.push(e);
       if (e.type === 'text') text += e.delta;
@@ -73,6 +75,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
     },
   });
 
+  recordUsage(start.userId, usage);
   const now = new Date().toISOString();
   const tag = { itemId: thread.itemId, threadId: tid };
   if (signal.aborted) {

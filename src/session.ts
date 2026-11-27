@@ -1,10 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCourse } from './courses.ts';
-import { appendMessage, enrollmentDir, getProgress, saveProgress } from './enrollment.ts';
+import { appendMessage, enrollmentDir, getProgress, readAttempts, saveProgress } from './enrollment.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
 import { buildSystemPrompt, buildTurnMessage } from './prompt.ts';
+import { getSettings } from './settings.ts';
+import { recordUsage } from './usage.ts';
+import { stageOf } from './tools.ts';
 
 // a resumed session carries its whole history; past this many input tokens a fresh one built from the digest is cheaper
 export const FRESH_AFTER_CONTEXT_TOKENS = 25000;
@@ -68,7 +71,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
   let error: string | null = null;
   let usage = { input: 0, cached: 0, output: 0 };
   const result = await getRunner(start.engine)({
-    enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt, message, model: start.model,
+    enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt, message, model: stageOf(course, start, readAttempts(eid))?.name === 'exercise' ? getSettings().gradingModel : getSettings().tutorModel,
     sessionId: fresh ? null : s!.id, signal,
     onEvent: (e) => {
       events.push(e);
@@ -79,6 +82,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
     },
   });
 
+  recordUsage(start.userId, usage);
   const now = new Date().toISOString();
   if (signal.aborted) {
     if (text) appendMessage(eid, { role: 'tutor', text: text + ' …(stopped)', at: now });

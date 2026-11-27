@@ -11,7 +11,7 @@ const NOTICES = {
   'no-variant-needed': 'A new scenario is not needed.',
   'nothing-to-answer': 'There is nothing to answer here.',
 };
-const noticeText = (code) => NOTICES[code] || code;
+const noticeText = (code) => NOTICES[code] || errText(code);
 const THREAD_LABELS = { grade: 'Grading', ask: 'Question for the tutor', explain: 'Explained differently', reason: 'Your reason', variant: 'New scenario' };
 const TYPE_LABELS = { explain: 'Explanation', example: 'Example', choice: 'Question', short: 'Question', open: 'Task' };
 const PLAYER_TOOLS = { record_grade: 'grade recorded', publish_rubric: 'rubric published', park_question: 'saved for later', log_correction: 'correction logged' };
@@ -114,6 +114,7 @@ function playerPane(h, initial) {
       }
     } catch (x) { notice = x.message; }
     busy = false; h.setBusy(false);
+    refreshTokens();
     if (advanced) {
       // keep what the learner is reading; the next lesson opens on Continue
       finished = { el: live.el };

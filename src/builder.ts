@@ -9,6 +9,7 @@ import {
   appendBuildMessage, buildDir, createBuild, draftRoot, getBuild, readDraftTexts, saveBuild, saveLastFix,
 } from './builds.ts';
 import type { Build, BuildComment, Unit } from './builds.ts';
+import { recordUsage } from './usage.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
 import { abortRun, runGuarded } from './session.ts';
@@ -157,6 +158,7 @@ async function callEngine(b: Build, mode: Mode, unitId: string | undefined, mess
     },
   });
   addUsage(b.id, usage);
+  recordUsage(b.userId, usage);
   return { ok: r.ok, sessionId: r.sessionId, text: reply, error };
 }
 

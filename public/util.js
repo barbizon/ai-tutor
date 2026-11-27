@@ -16,13 +16,73 @@ let currentBusiness = null;
 
 const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';
 
+const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s tokens. Ask the admin for more.';
+const errText = (code) => (code === 'no-tokens' ? NO_TOKENS_TEXT : code);
+
 async function api(path, method = 'GET', body) {
   const res = await fetch('/api' + path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await res.json();
   if (res.status === 401 && data.error === 'no-user') { currentUser = null; throw Object.assign(new Error('no-user'), { noUser: true }); }
   if (res.status === 403 && data.error === 'blocked') { currentUser = null; throw Object.assign(new Error(BLOCKED_TEXT), { blocked: true }); }
-  if (!res.ok) throw new Error(data.error || res.statusText);
+  if (!res.ok) { if (res.status === 402) refreshTokens(); throw new Error(errText(data.error) || res.statusText); }
   return data;
+}
+
+/* ---------- monthly token allowance: 950 / 12k / 1.4M, the sidebar meter, the run chip, the 30% notice ---------- */
+const fmtTokens = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${Math.round(n / 1000)}k` : `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`);
+const TOKEN_ALERT_KEY = 'ai-tutor.token-alert';
+
+// { left, allowance, pct (0-1), cls } or null for unlimited users
+function tokenLevel() {
+  const t = currentUser?.tokens;
+  if (!t || t.allowance === null) return null;
+  const left = Math.max(0, t.allowance - t.used);
+  const pct = t.allowance ? left / t.allowance : 0;
+  return { left, allowance: t.allowance, pct, cls: left === 0 ? 'out' : pct <= 0.3 ? 'low' : '' };
+}
+
+// kind 'side': "Tokens: 1.4M of 2M left" with a bar (a percent in the thin rail); 'chip': "1.4M left"
+function tokenMeter(kind) {
+  const m = el('div', { class: `tok-meter ${kind}` });
+  m.dataset.kind = kind;
+  setTimeout(paintTokens, 0);
+  return m;
+}
+
+function paintTokens() {
+  const lv = tokenLevel();
+  for (const m of document.querySelectorAll('.tok-meter')) {
+    m.hidden = !lv;
+    if (!lv) continue;
+    m.className = `tok-meter ${m.dataset.kind} ${lv.cls}`;
+    const pct = Math.round(lv.pct * 100);
+    if (m.dataset.kind === 'chip') { m.className += ' tool-chip static'; m.textContent = `${fmtTokens(lv.left)} left`; m.title = `Monthly tokens: ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`; continue; }
+    m.title = `Monthly tokens: ${pct}% left`;
+    m.replaceChildren(el('div', { class: 'tok-text' }, `Tokens: ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`),
+      el('div', { class: 'bar tok-bar' }, el('div', { class: 'bar-fill', style: `width:${pct}%` })), el('div', { class: 'tok-pct' }, `${pct}%`));
+  }
+  tokenNotice(lv);
+}
+
+// the first time in a month the user is at 30% or less: one dismissible banner at the top of the main column
+function tokenNotice(lv) {
+  const month = new Date().toISOString().slice(0, 7);
+  let seen = null;
+  try { seen = localStorage.getItem(TOKEN_ALERT_KEY); } catch { /* no storage */ }
+  const old = document.getElementById('tok-banner');
+  if (!lv || lv.pct > 0.3 || seen === month) { old?.remove(); return; }
+  const col = document.querySelector('.main-col');
+  if (old || !col) return;
+  const close = () => { try { localStorage.setItem(TOKEN_ALERT_KEY, month); } catch { /* no storage */ } document.getElementById('tok-banner')?.remove(); };
+  col.prepend(el('div', { id: 'tok-banner', class: 'tok-banner' },
+    el('span', {}, lv.left === 0 ? NO_TOKENS_TEXT : '30% of your monthly tokens left.'),
+    el('button', { onclick: close, ariaLabel: 'Dismiss' }, '\u2715')));
+}
+
+// reload the numbers (after a tutor reply or a build turn)
+async function refreshTokens() {
+  if (!currentUser) return;
+  try { currentUser.tokens = await api('/tokens'); paintTokens(); } catch { /* the meter keeps its last numbers */ }
 }
 
 function timeAgo(iso) {

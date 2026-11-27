@@ -1,10 +1,8 @@
 /* ---------- course builder: #/builder (list + new course) and #/builder/<bid> ---------- */
-const BUILD_MODELS = ['sonnet', 'opus', 'haiku'];
 const PHASE_LABEL = { interview: 'Interview', outline: 'Outline ready', generating: 'Generating', stopped: 'Stopped', review: 'Ready to review', published: 'Published' };
 const BUILDER_TOOLS = { propose_outline: 'outline proposed', write_file: 'file written', read_file: 'file read', list_files: 'files listed', write_notes: 'notes saved', validate: 'draft checked' };
 
 const phaseChip = (phase) => el('span', { class: `chip phase ${phase}` }, PHASE_LABEL[phase] ?? phase);
-const modelSelect = () => el('select', {}, ...BUILD_MODELS.map((m) => el('option', { value: m }, m)));
 
 // reads a server-sent-event response, one parsed event at a time
 async function readEvents(res, onEvent) {
@@ -20,14 +18,13 @@ async function readEvents(res, onEvent) {
 
 /* the "Add missing steps" action on All courses */
 function fillStepsDialog(c) {
-  const model = modelSelect();
   const err = el('div', { class: 'error' });
   const close = openModal(el('div', { class: 'setup' },
     el('h2', {}, `${c.icon} ${c.title}`),
     el('p', { class: 'muted' }, `${c.missingSteps} lesson${c.missingSteps === 1 ? ' has' : 's have'} no steps yet. The builder writes them into a draft; nothing changes until you publish it.`),
-    el('label', {}, 'Model', model), err,
+    err,
     el('div', { class: 'modal-actions' }, el('button', { class: 'primary', onclick: async () => {
-      try { const b = await api('/builds/fill-steps', 'POST', { courseId: c.id, model: model.value }); close(); location.hash = `#/builder/${b.id}`; }
+      try { const b = await api('/builds/fill-steps', 'POST', { courseId: c.id }); close(); location.hash = `#/builder/${b.id}`; }
       catch (x) { err.textContent = x.message; }
     } }, 'Add steps'))));
 }
@@ -76,18 +73,16 @@ async function showNewCourse(courses) {
   const options = el('datalist', { id: 'category-options' },
     ...[...new Set(courses.map((c) => c.category).filter(Boolean))].sort().map((name) => el('option', { value: name })));
   const desc = el('textarea', { rows: 10, placeholder: 'Who is it for, what should they be able to do afterwards, how deep, anything the course must cover or skip.' });
-  const model = modelSelect();
   const err = el('div', { class: 'error' });
   const start = el('button', { class: 'primary', onclick: async () => {
     err.textContent = '';
-    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value, model: model.value }); location.hash = `#/builder/${b.id}`; }
+    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value }); location.hash = `#/builder/${b.id}`; }
     catch (x) { err.textContent = x.message; }
   } }, 'Start interview');
   const form = el('section', { class: 'bld-form bld-form-wide' },
     el('label', {}, 'Title', title),
     el('label', {}, 'Category', category, options),
     el('label', {}, 'Description', desc),
-    el('label', { class: 'bld-model' }, 'Model', model),
     el('ol', { class: 'bld-steps muted' },
       el('li', {}, 'The AI asks only what it still needs.'),
       el('li', {}, 'It proposes an outline for you to approve.'),
@@ -302,7 +297,7 @@ async function showBuild(courses, bid) {
     try {
       const res = await fetch(`/api/builds/${bid}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
       if (res.status === 409) { scroll.append(lineEl('system', 'The AI is still answering. Wait a moment.')); return; }
-      if (!res.ok) { scroll.append(lineEl('system', (await res.json()).error)); return; }
+      if (!res.ok) { scroll.append(lineEl('system', errText((await res.json()).error))); return; }
       await readEvents(res, (e) => {
         if (e.type === 'text') {
           raw += e.delta;
@@ -318,6 +313,7 @@ async function showBuild(courses, bid) {
       scroll.append(lineEl('system', x.message));
     } finally {
       streaming = false;
+      refreshTokens();
       if (!left) {
         input.disabled = false; input.focus();
         data = await api(`/builds/${bid}`);
@@ -465,7 +461,7 @@ async function showBuild(courses, bid) {
     if (log) { log.hidden = false; log.textContent = 'Asking the AI to fix the errors and comments…'; }
     try {
       const res = await fetch(`/api/builds/${bid}/fix`, { method: 'POST' });
-      if (!res.ok) { fixText = (await res.json()).error; return; }
+      if (!res.ok) { fixText = errText((await res.json()).error); return; }
       await readEvents(res, (e) => {
         if (e.type === 'text') { fixText += e.delta; }
         else if (e.type === 'tool') fixText += `\n· ${BUILDER_TOOLS[e.name.replace(/^mcp__builder__/, '')] ?? e.name}\n`;
@@ -476,6 +472,7 @@ async function showBuild(courses, bid) {
     } catch (x) { fixText = x.message; }
     finally {
       streaming = false;
+      refreshTokens();
       if (!left) { data = await api(`/builds/${bid}`); showFix = data.lastFix.length > 0; renderAll(); }
     }
   }

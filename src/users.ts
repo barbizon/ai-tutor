@@ -8,7 +8,7 @@ import { listBuilds, saveBuild } from './builds.ts';
 import { dropFromBusiness } from './business.ts';
 
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
-export type User = { id: string; name: string; email: string; createdAt: string; admin?: true; blocked?: true };
+export type User = { id: string; name: string; email: string; createdAt: string; admin?: true; blocked?: true; tokenAllowance?: number };
 
 export class UserError extends Error {
   status: number;
@@ -80,6 +80,15 @@ export function setBlocked(userId: string, on: boolean): void {
     if (u.id !== userId) return u;
     const { blocked: _, ...rest } = u;
     return on ? { ...rest, blocked: true as const } : rest;
+  }));
+}
+
+// a number overrides the default monthly allowance, null goes back to the default
+export function setTokenAllowance(userId: string, allowance: number | null): void {
+  saveUsers(listUsers().map((u) => {
+    if (u.id !== userId) return u;
+    const { tokenAllowance: _, ...rest } = u;
+    return allowance === null ? rest : { ...rest, tokenAllowance: allowance };
   }));
 }
 

@@ -120,7 +120,11 @@ async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId:
   return { ok: true, sessionId: 'fake-1' };
 }
 
+// the model of every call, so a test can see which one a turn asked for
+export const fakeModels: (string | undefined)[] = [];
+
 export const runFake: EngineRunner = async (o) => {
+  fakeModels.push(o.model);
   if (o.systemPrompt.startsWith('# Course builder')) return runFakeBuilder(o);
   o.onEvent({ type: 'session', id: 'fake-1' });
   if (o.message.includes('FAIL')) {

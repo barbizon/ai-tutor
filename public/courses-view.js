@@ -23,7 +23,7 @@ function navSidebar(active, courses) {
       currentBusiness?.role === 'admin' && teamLink(active === 'team'),
       currentUser.admin && el('a', { class: 'nav-link' + (active === 'admin' ? ' active' : ''), href: '#/admin', title: 'Admin' },
         el('span', { class: 'nav-icon' }, '🛡️'), el('span', { class: 'nav-label' }, 'Admin'))),
-    userBlock());
+    el('div', { class: 'sb-bottom' }, tokenMeter('side'), userBlock()));
 }
 
 function teamLink(active) {
@@ -161,7 +161,7 @@ function dashCard(c, full, reload) {
       el('div', { class: 'chips' }, chip(`Pass mark ${c.passMark}`), chip(`${c.passed} of ${c.gated} gates`), chip(`Active ${timeAgo(c.lastActivityAt)}`))),
     ring(c.percent, c.color),
     el('div', { class: 'dash-actions' }, continueBtn(c.id), menu([
-      ['Settings', () => showSetup({ ...course, enrollment: { id: c.id, passMark: c.passMark, engine: c.engine, model: c.model } })],
+      ['Settings', () => showSetup({ ...course, enrollment: { id: c.id, passMark: c.passMark, engine: c.engine } })],
       ['Move to recycle bin', async () => { await api(`/enrollments/${c.id}/bin`, 'POST'); reload(); }],
     ])));
   const node = el('article', { class: 'dash-card' }, head, where,
@@ -325,12 +325,10 @@ function showSetup(course, onSave) {
   const passMark = el('input', { type: 'number', min: 1, max: 100, value: e ? e.passMark : course.defaultPassMark });
   const engine = el('select', {}, el('option', { value: 'claude' }, 'claude'), el('option', { value: 'codex' }, 'codex'));
   engine.value = e ? e.engine : 'claude';
-  const model = el('input', { type: 'text', value: e ? e.model : 'sonnet' });
-  engine.addEventListener('change', () => { if (!e) model.value = engine.value === 'claude' ? 'sonnet' : ''; });
   const err = el('div', { class: 'error' });
   const go = el('button', { class: 'primary', onclick: async () => {
     try {
-      const body = { passMark: Number(passMark.value), engine: engine.value, model: model.value };
+      const body = { passMark: Number(passMark.value), engine: engine.value };
       if (e) {
         await api(`/enrollments/${e.id}/settings`, 'PATCH', body);
         close();
@@ -346,6 +344,5 @@ function showSetup(course, onSave) {
     el('h2', {}, `${course.icon} ${course.title}`),
     el('label', {}, 'Pass mark (1-100)', passMark),
     el('label', {}, 'Engine', engine),
-    el('label', {}, 'Model', model),
     err, el('div', { class: 'modal-actions' }, go)));
 }
