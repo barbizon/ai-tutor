@@ -1,0 +1,243 @@
+steps:
+  - id: s1
+    type: explain
+    title: C4 context view
+    term: C4 context view
+    body: |
+      A **C4 context view** shows your system as one box, surrounded by its users and the external systems it talks to. No internals.
+
+      Example, library: members, librarians, the email provider and the payment gateway around one "Library system" box.
+
+      Use it to answer "who and what touches this system?" A new teammate or a manager should understand it in 30 seconds.
+
+  - id: s2
+    type: explain
+    title: C4 container view
+    term: C4 container view
+    body: |
+      A **C4 container view** opens the box. It shows the deployable pieces (web app, API, database, queue) and the protocol on each arrow.
+
+      Example, library: browser -> HTTPS -> API -> SQL -> database; API -> queue -> email worker.
+
+      A "container" here is anything that runs or stores data on its own, not only a Docker container. Label every arrow with a protocol, or the reader has to guess. A third level, the component view, opens one container. Draw it only where it clarifies a risk.
+
+  - id: s3
+    type: choice
+    title: Check - which view?
+    question: Your diagram shows a browser, an API, a SQL database and a queue, with HTTPS and SQL written on the arrows. Which view is it?
+    options:
+      - { key: A, text: "Context view" }
+      - { key: B, text: "Container view" }
+      - { key: C, text: "Neither; the protocols make it a component view" }
+    answer: B
+    why: |
+      Deployable pieces plus protocols on arrows is a container view. A context view has only one box for your system and shows no internals.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Mermaid (text diagram)
+    term: Mermaid (text diagram)
+    body: |
+      **Mermaid** lets you write a diagram as text that renders as a picture. You need no drawing tool, and the diagram can live in the same repository as the code.
+
+      Example: `graph LR; Member-->API; API-->DB` draws two arrows.
+
+      With protocols on arrows: `graph LR; Browser-->|HTTPS| API; API-->|SQL| DB`.
+
+      Rules for any diagram: one purpose per diagram, under about 12 boxes, and a legend for arrows and protocols.
+
+  - id: s5
+    type: explain
+    title: Critical path
+    term: Critical path
+    body: |
+      The **critical path** is the chain of steps whose speed or failure decides what the user experiences.
+
+      Example, library: search -> pick book -> borrow. If borrow fails the visit failed. If the newsletter fails, nobody notices.
+
+      Mark each synchronous hop (the caller waits) and its timeout. Anything off the path can fail more gently, for example by being retried from a queue later.
+
+  - id: s6
+    type: explain
+    title: Single point of failure
+    term: Single point of failure
+    body: |
+      A **single point of failure** is one component whose failure takes down the whole path, because there is no second copy.
+
+      Example, library: one database server with no standby.
+
+      Walk along the critical path and ask at every box: "if this dies, what does the user see?" A single point of failure off the critical path is a smaller worry than one on it.
+
+  - id: s7
+    type: choice
+    title: Check - spot the weak point
+    question: |
+      Checkout path: 3 API servers behind a load balancer -> 1 payment service instance -> payment gateway. Which is a single point of failure on the critical path?
+    options:
+      - { key: A, text: "The 3 API servers" }
+      - { key: B, text: "The single payment service instance" }
+      - { key: C, text: "The payment gateway, because it is external" }
+    answer: B
+    why: |
+      One instance means no second copy: if it dies, nobody can pay. The API servers are three copies. The gateway is external and a real risk, but the question is about the one component with no copy that you run yourself. Its fix is also different: a fallback or clear error message, not a second instance.
+    reason: true
+
+  - id: s8
+    type: explain
+    title: Peak requests per second estimate
+    term: Peak requests per second estimate
+    body: |
+      A **peak requests per second estimate** goes in two steps:
+      1. Average = users x actions per user per day / 86,400 seconds.
+      2. Peak = average x a peak factor (often 3-10; state which one you assume).
+
+      Example, library: 10,000 members x 5 actions per day = 50,000 / 86,400 = 0.6 req/s average. With a peak factor of 10: about 6 req/s.
+
+      Write the assumptions on the page (how many actions, which factor) so a reviewer can challenge them.
+
+  - id: s9
+    type: short
+    title: Check - average load
+    question: "50,000 users x 17.28 actions per user per day. How many requests per second on average? (86,400 seconds in a day)"
+    accept:
+      - { number: 10, tolerance: 0.1 }
+    why: |
+      50,000 x 17.28 = 864,000 requests per day. 864,000 / 86,400 = 10 req/s. With a peak factor of 5, the peak is 50 req/s.
+    
+  - id: s10
+    type: explain
+    title: Bottleneck and headroom
+    term: Bottleneck and headroom
+    body: |
+      The **bottleneck** is the hop with the least spare capacity. **Headroom** = (capacity - load) / capacity, as a percentage.
+
+      Example, library: the API handles 200 req/s at 100 req/s load: 50% headroom. The database handles 120 req/s at 100 load: (120 - 100) / 120 = 17%. The database is first to break.
+
+      Do the estimate for every hop on the critical path, using the peak load. Do not guess the bottleneck. The lowest headroom is the first limit.
+
+  - id: s11
+    type: short
+    title: Check - headroom
+    question: "A database hop has capacity 150 req/s and a peak load of 120 req/s. What is the headroom, in percent?"
+    accept:
+      - { number: 20, tolerance: 0 }
+    why: |
+      (150 - 120) / 150 = 30 / 150 = 20%.
+
+  - id: s12
+    type: choice
+    title: Check - find the first limit
+    question: |
+      Peak load is 80 req/s at every hop. Capacities: API 400 req/s, cache 1,000 req/s, database 100 req/s, payment gateway 160 req/s. Which breaks first?
+    options:
+      - { key: A, text: "API: it handles the most logic" }
+      - { key: B, text: "Database: headroom (100 - 80) / 100 = 20%" }
+      - { key: C, text: "Payment gateway: it is external" }
+    answer: B
+    why: |
+      Headroom: API 80%, cache 92%, database 20%, gateway 50%. The lowest headroom is the first limit, so the database. Being external or complex does not decide it, the numbers do.
+    reason: false
+
+  - id: s13
+    type: explain
+    title: Risk ranking
+    term: Risk ranking
+    body: |
+      In a **risk ranking** each risk gets an impact and a likelihood estimate, each with a reason. Rank by the product, then add one mitigation.
+
+      Example, library: "database dies" (impact high, likelihood medium) outranks "typo in a banner" (impact low, likelihood high).
+
+      A rank with no estimate behind it is only an opinion. Write the reason in a few words: "likelihood medium: single node, no standby, disk is 4 years old". The mitigation must be concrete: "add a standby database with automatic failover", not "improve reliability".
+
+  - id: s14
+    type: explain
+    title: Design review
+    body: |
+      A focused design review has a simple order:
+      1. Read the requirements first, so you know what the design must meet.
+      2. Check the design against them: critical path, numbers, single points of failure.
+      3. Record each finding with a severity and an owner.
+
+      The author helps by writing assumptions and open questions on the page. Reviewers then attack the right things instead of guessing what you meant. Also draw a failure path: what the user sees when each dependency fails.
+
+  - id: s15
+    type: example
+    title: Worked example - online ordering at 100,000 users
+    body: |
+      1. **Context**: customers, restaurant staff, payment gateway, SMS provider around one "Ordering platform" box.
+      2. **Container**: `graph LR; Browser-->|HTTPS| API; API-->|SQL| DB; API-->|HTTPS, 3 s timeout| Payment; API-->|AMQP| Queue; Queue-->|AMQP| Notifier`.
+      3. **Critical path** (sync hops marked): browse -> cart -> checkout -> payment. The notifier is off the path.
+      4. **Estimate** (assumptions first): 100,000 users x 5 actions/day / 86,400 = 5.8 req/s average. Peak factor 10 (dinner rush): about 58 req/s. Say the database handles 80 req/s: headroom (80 - 58) / 80 = 27.5%. API: 200 req/s, headroom 71%. The database is the first limit.
+      5. **Top risks**: payment gateway down (impact high, likelihood medium: external, 3 s timeout) -> show a retry message and keep the cart; single database (impact high, likelihood medium) -> standby; dinner peak above 10x (impact medium, likelihood medium) -> read cache; notifier backlog (impact low) -> retry from the queue; wrong menu price cached (impact medium, likelihood low) -> short cache lifetime.
+
+      Point out: each diagram has one purpose, the bottleneck came from numbers, and each rank has a reason.
+
+  - id: s16
+    type: open
+    kind: practice
+    title: Practice - design pack for a ticketing site
+    task: |
+      Idea to work on: an online-ordering system at 100,000 users.
+
+      Deliverable: a short design pack for an online-ordering system at 100,000 users.
+
+      Format and size: (a) one context diagram and one container diagram in Mermaid or plain text, each under 12 boxes, with protocols on arrows; (b) a critical path as 4-6 numbered hops, each with peak req/s, capacity and headroom (state assumptions first); (c) the top five risks as a table: risk | impact | likelihood | mitigation.
+
+      Format example (different topic): "Hop 2: API -> database | peak 120 req/s | capacity 150 | headroom 20% | first limit" or "Risk | impact high | likelihood medium | add a standby database".
+
+      Judged on: diagrams are readable alone; the bottleneck is found by numbers; risks are ranked with a reason.
+    rubric:
+      - name: Diagrams
+        max: 35
+        guidance: Context and container views at the right level, under 12 boxes, protocols and data stores labeled.
+      - name: Critical path and bottleneck
+        max: 35
+        guidance: 4-6 hops, assumptions first, peak req/s, capacity and headroom per hop; the bottleneck is found by the lowest headroom.
+      - name: Risks
+        max: 30
+        guidance: Five risks ranked by impact and likelihood with a reason, each with a concrete mitigation.
+    notes: |
+      Practice only, not gated. If diagrams are cluttered, have the learner redraw one view with a single message. Do not penalize notation style. If bottlenecks are guessed, ask for req/s at each hop.
+
+  - id: s17
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - communicate and review a design
+    task: |
+      Work on the system described in your scenario.
+
+      Deliverable: a short design pack for the system, then a defense of it.
+
+      Format and size: (a) one context diagram and one container diagram in Mermaid or plain text, each under 12 boxes, with protocols on arrows; (b) a critical path as 4-6 numbered hops, each with peak req/s, capacity and headroom (state assumptions first, mark sync hops and timeouts); (c) the top five risks as a table: risk | impact | likelihood | mitigation, ranked with a short reason. Finish with 4-6 lines: two tradeoffs you made and one failure mode with what the user sees.
+
+      Format example (different topic): "Hop 2: API -> database | peak 120 req/s | capacity 150 | headroom 20% | first limit" or "Risk | impact high | likelihood medium | add a standby database".
+
+      Judged on: diagrams are readable alone; the bottleneck is found by numbers; no unnoticed single point of failure on the critical path; risks are ranked with a reason; tradeoffs and a failure mode are defended.
+    rubric:
+      - name: Diagrams
+        max: 25
+        guidance: Context and container views at the right level, readable alone, protocols and data stores labeled, under 12 boxes each.
+      - name: Critical path and bottleneck
+        max: 30
+        guidance: Assumptions stated first; peak req/s estimate is correct; capacity and headroom per hop; sync hops and timeouts marked; the bottleneck is the lowest headroom. Any single point of failure on the path is noticed.
+      - name: Risk ranking
+        max: 25
+        guidance: Five risks with impact and likelihood each backed by a reason, ranked by their product, each with a concrete mitigation.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs defended (gain vs give up) and one failure mode with what the user sees and how it recovers.
+    variants:
+      - id: v1
+        scenario: |
+          Ride-sharing dispatch. 200,000 riders, 20,000 drivers. Riders request a ride; the system matches a nearby driver, shows the price and tracks the trip. Drivers send a location update every 5 seconds while online (assume 8,000 online at peak). Constraints: team of 6, one cloud region, payments by an external provider.
+      - id: v2
+        scenario: |
+          Concert ticketing site. 500,000 registered users. When a popular show goes on sale, 50,000 people arrive within 5 minutes and each makes about 10 requests (browse, pick seats, hold, pay). Seats must never be sold twice. Constraints: team of 4, external payment provider, a seat hold lasts 10 minutes.
+    notes: |
+      Tutor only. Strong answer: assumptions first, peak factor stated, headroom computed as (capacity - load) / capacity, bottleneck named from numbers, sync hops with timeouts, failure path (what the user sees when a dependency fails), and risks ranked with reasons. Accept any sensible assumed capacities if stated.
+      v1: driver updates 8,000 / 5 s = 1,600 req/s, a heavy write hop; the location store or matching service is a likely bottleneck. Rider requests are small by comparison.
+      v2: sale peak 50,000 x 10 / 300 s = about 1,667 req/s against a seat database; the seat-hold step is the likely bottleneck, and a single database instance is a single point of failure. Average load is tiny, so peak vs average must be separated.
+      Critical misconceptions (fail the gate): presenting a design with a single point of failure on the critical path and not noticing it; ranking risks without any estimate behind the ranking.
+      Do not penalize notation. If bottlenecks are guessed, ask for req/s at each hop and the capacity of the weakest. Retest with a different system.

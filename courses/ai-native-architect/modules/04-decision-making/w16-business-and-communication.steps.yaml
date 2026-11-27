@@ -1,0 +1,240 @@
+steps:
+  - id: s1
+    type: explain
+    title: Unit economics
+    term: Unit economics
+    body: |
+      **Unit economics** is the cost (or revenue) per unit of business value, for example per order or per tenant.
+
+      Example, library: hosting costs $0.002 per loan.
+
+      Leaders rarely care that the bill is $12,000 a month. They care whether it is $0.002 or $0.20 per loan, and what happens to that number when loans grow 10x. Look for the parts that grow non-linearly: data transfer, per-seat licenses, a database that needs a bigger tier.
+
+      A cost model lists compute, storage, data transfer, licenses and people, then divides by the unit.
+
+  - id: s2
+    type: short
+    title: Check - cost per unit
+    question: "A service costs $18,000 per month in total (compute, storage, licenses, people share). It handles 900,000 orders per month. What is the cost per order in dollars?"
+    accept:
+      - { number: 0.02, tolerance: 0.0001 }
+    why: |
+      $18,000 / 900,000 = $0.02 per order. If orders double and the cost only rises to $24,000, the unit cost falls to about $0.013, which is the story a leader wants to hear.
+
+  - id: s3
+    type: explain
+    title: Opportunity cost
+    term: Opportunity cost
+    body: |
+      **Opportunity cost** is what you give up by spending time or money on this option instead of the next best one.
+
+      Example, library: three developers on a rewrite means no new features for a quarter.
+
+      Build, buy and run costs must be counted over a time horizon (say 3 years), including migration. Then add the opportunity cost: the option that looks cheap in dollars may be the most expensive in lost features.
+
+  - id: s4
+    type: choice
+    title: Check - spot the opportunity cost
+    question: A team proposes to rebuild the checkout in a new framework. It needs 4 developers for 5 months. Which statement names the opportunity cost?
+    options:
+      - { key: A, text: "The new framework license costs $8,000 per year." }
+      - { key: B, text: "For 5 months, those 4 developers will not build the loyalty feature that sales expects to lift repeat orders." }
+      - { key: C, text: "The rebuild may introduce bugs in checkout." }
+    answer: B
+    why: |
+      Opportunity cost is the value of the next best use of the same time or money. A is a direct cost. C is a risk. B is what you give up.
+    reason: false
+
+  - id: s5
+    type: explain
+    title: Conway's law
+    term: Conway's law
+    body: |
+      **Conway's law**: a system ends up mirroring the communication structure of the teams that build it.
+
+      Example, library: three teams produce three separate apps.
+
+      So team structure is an architecture decision. If you want one smooth checkout but four teams each own a piece and rarely talk, you will get four pieces with seams between them. Change the team layout and the design follows, or fight the structure and lose.
+
+  - id: s6
+    type: explain
+    title: Stream-aligned vs platform team
+    term: Stream-aligned vs platform team
+    body: |
+      A **stream-aligned team** owns a product flow end to end. A **platform team** provides shared tools that make those teams faster.
+
+      Example, library: a Lending team ships features; a Platform team runs deployment.
+
+      A third type, an enabling team, helps others learn a skill for a while and then moves on. Platform teams should treat stream-aligned teams as their customers: if nobody uses the platform, it is not working.
+
+  - id: s7
+    type: explain
+    title: Cognitive load
+    term: Cognitive load
+    body: |
+      **Cognitive load** is how much a team can hold in its heads. Ownership should fit it.
+
+      Example, library: one team owning 12 services cannot know them all.
+
+      When a team owns too much, reviews slow down, incidents last longer and people avoid touching code. A modernization plan must say who owns what afterwards, and whether they can carry it.
+
+  - id: s8
+    type: choice
+    title: Check - fit ownership to the team
+    question: |
+      A team of 6 owns 14 services after a split into microservices. Deploys got slower and on-call is painful. What does the architecture-and-team view say?
+    options:
+      - { key: A, text: "The team is too slow. Hire a project manager to chase them." }
+      - { key: B, text: "Cognitive load is too high. Merge some services or move ownership of some to another team or a platform." }
+      - { key: C, text: "Add more services so each one is smaller and easier to understand." }
+    answer: B
+    why: |
+      The limit is what the team can hold in its heads. Reduce what they own, or give shared parts to a platform team. C makes the load worse. A treats a structural problem as a people problem.
+    reason: true
+
+  - id: s9
+    type: explain
+    title: Technical strategy
+    term: Technical strategy
+    body: |
+      A **technical strategy** has three parts: a diagnosis of the problem, guiding policies, and coherent actions. It also says what you will *not* do.
+
+      Example, library: slow deploys -> policy "one pipeline for all" -> action "migrate apps"; not doing: rewriting the catalog.
+
+      A list of wishes is not a strategy. The "not doing" line is what makes it real, because it shows you made a choice.
+
+  - id: s10
+    type: explain
+    title: Roadmap phase and checkpoint
+    term: Roadmap phase and checkpoint
+    body: |
+      A **roadmap phase** is a time slice that delivers value on its own. It ends in a **checkpoint**, a go/no-go check.
+
+      Example, library: month 2 checkpoint - deploy time under 1 day, else stop and review.
+
+      Why: a skeptical leader asks "what do I get in month two?" If the answer is "nothing until month six", the plan is fragile. Order phases by dependency, but make each one pay back something. Checkpoints let leaders stop early at a known cost.
+
+  - id: s11
+    type: choice
+    title: Check - a good phase
+    question: Which phase description is best for a plan to cut deploy time from days to hours?
+    options:
+      - { key: A, text: "Phase 1 (months 1-3): build the new platform. Value arrives in phase 3." }
+      - { key: B, text: "Phase 1 (months 1-2): automate the build and tests for the two busiest services. Checkpoint: their deploy time under 1 day, else stop and review." }
+      - { key: C, text: "Phase 1: modernize everything in parallel to save time." }
+    answer: B
+    why: |
+      B delivers value alone, is small, and ends in a measurable go/no-go. A and C delay value and hide the risk until late.
+    reason: false
+
+  - id: s12
+    type: example
+    title: Worked example - the six-month deploy plan
+    body: |
+      Problem: releases take 3 days of manual steps. Goal: hours.
+
+      1. **Cost of the status quo.** Assume 8 releases per quarter, 5 people x 3 days each = 120 person-days per quarter, about 480 a year. At $400 per person-day that is $192,000 a year, plus delayed features (opportunity cost).
+      2. **Three options.** (a) Do nothing: $192,000 a year continues. (b) Automate the pipeline in-house: 6 dev-months (about $120,000), cuts a release to 4 hours. (c) Buy a release platform: $60,000 a year plus 3 dev-months to integrate, but it does not cover our approval step.
+      3. **Recommendation.** Option (b). Payback is about 8 months. Ask: staff 2 developers for 6 months, decide this month.
+      4. **Phases.** Month 2: build and test automated for 2 services; checkpoint deploy time under 1 day. Month 4: all services; checkpoint under 8 hours. Month 6: approvals automated; checkpoint under 4 hours.
+      5. **Team impact.** A small platform team of 2 owns the pipeline; stream-aligned teams own their services and use it.
+      6. **Risks.** Approvals may block automation (known, raised now). One service has no tests, so phase 2 may slip.
+      7. **Strategy line.** Not doing: moving to microservices.
+
+      Point out: every claim has a number or assumption, the leaders get one clear ask, and the biggest risk is stated up front.
+
+  - id: s13
+    type: explain
+    title: Presenting and handling pushback
+    body: |
+      **Start from their goals:** revenue, risk, time to market. Restate the technical point in those words. "Automated deploys" becomes "we ship a fix the same day, not in 3 days".
+
+      **Lead with the decision**, then options, numbers, risks and the ask. Offer options with a recommendation, not one fixed answer.
+
+      **Pushback:** split facts from preferences. Concede points that are right. For disagreements about the future ("it will not scale"), propose a time-boxed experiment with a number that decides it.
+
+      Never hide a known critical risk. If it surfaces later, you lose trust in the whole plan.
+
+  - id: s14
+    type: choice
+    title: Check - answer the hostile question
+    question: |
+      A product leader says: "Why not do nothing? We have shipped fine for years." Which answer is best?
+    options:
+      - { key: A, text: "Because the current process is technical debt and everyone knows it is bad." }
+      - { key: B, text: "Doing nothing costs about $192,000 a year in release effort and delays each fix by 3 days. The plan costs $120,000 once and pays back in 8 months. If you doubt the estimate, we run the first phase for 2 months and check it." }
+      - { key: C, text: "You are not technical, so you should trust the team's judgment." }
+    answer: B
+    why: |
+      B uses the leader's goals, gives numbers, and offers a time-boxed experiment. A is a preference with no number. C dismisses the person.
+    reason: true
+
+  - id: s15
+    type: open
+    kind: practice
+    title: Practice - a short plan for a leader
+    task: |
+      Scenario: your team of 8 builds an e-commerce back office. Reports take up to 40 seconds and a monthly data export fails about once a quarter. You want to spend 3 months fixing it.
+
+      Deliverable: a one-page summary and talking points for the product leader.
+
+      Format and size: problem with the cost of the status quo (numbers and assumptions), 2 options with costs, a recommendation and the ask, 2 phases with checkpoints, 2-3 lines of team impact, 2 risks, and one hostile question with a 2-line answer.
+
+      Format example (different topic): "Recommendation: automate deploys first (cost 2 dev-months, saves 6 hours per release). Hostile question: why not buy a tool? Answer: it does not cover our approvals, and exit costs are high".
+
+      Judged on: numbers support the recommendation; options are compared fairly; the answer separates facts from preferences.
+    rubric:
+      - name: Cost and business link
+        max: 50
+        guidance: Status quo cost with stated assumptions, option costs, and a link to revenue, risk or time. Recommendation and ask are clear.
+      - name: Phases, risks and pushback
+        max: 50
+        guidance: Phases deliver value with a checkpoint; risks are honest; the hostile answer separates fact from preference.
+    notes: |
+      Practice only. If the learner speaks only in technology, ask them to restate in revenue, risk or time. Play the skeptical leader: "what do I get in month two?"
+
+  - id: s16
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - a modernization plan and how to defend it
+    task: |
+      Work on the initiative in your scenario.
+
+      Deliverable: a six-month modernization plan with talking points, ready to present to leaders, plus a defense of two tradeoffs and one failure mode.
+
+      Format and size: 1-2 pages. Problem with the cost of the status quo (numbers and assumptions); 3 options with costs; a recommendation and the ask; 3 phases with checkpoints; team impact (2-3 lines, including ownership); 3 risks; two hostile questions with 2-line answers each. Finish with 3-5 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
+
+      Format example (different topic): "Recommendation: automate deploys first (cost 2 dev-months, saves 6 hours per release). Hostile question: why not buy a tool? Answer: it does not cover our approvals, and exit costs are high".
+
+      Judged on: numbers support the recommendation; options are compared fairly; team and risks are honest; answers separate facts from preferences.
+    rubric:
+      - name: Cost model and business link
+        max: 30
+        guidance: Status quo and option costs with stated assumptions over a time horizon, including opportunity cost; tied to revenue, risk or time. No plan without cost or business justification.
+      - name: Recommendation and audience framing
+        max: 20
+        guidance: Leads with the decision, compares 3 options fairly, gives a clear ask, and phrases it in leaders' terms rather than only technology.
+      - name: Phases, team and risks
+        max: 30
+        guidance: Three phases that each deliver value with a go/no-go checkpoint; ownership fits the teams' cognitive load; 3 honest risks including any known critical one.
+      - name: Pushback and tradeoffs
+        max: 20
+        guidance: Hostile answers separate facts from preferences, concede correct points, propose a time-boxed experiment where fitting; two tradeoffs defended; one concrete failure mode with recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Data platform consolidation. Four teams each run their own data pipeline and warehouse. Together they cost $35,000 per month, and three different numbers exist for "monthly active customers". Analysts spend about 30% of their time reconciling data (6 analysts). Leadership wants one trusted number within six months. Constraints: no hiring, one regulatory audit in month 5.
+      - id: v2
+        scenario: |
+          Observability rollout. The company has 40 services and 3 monitoring tools. Incidents take an average of 90 minutes to diagnose, with 6 incidents a month. Each incident costs roughly $5,000 in lost sales and staff time. A vendor offers a unified tool for $90,000 a year. Constraints: 12 engineers on two teams, a peak sales season starts in month 5.
+    notes: |
+      Tutor only. Play the skeptical product leader: "what do I get in month two?"
+
+      Strong answer: costs with assumptions (v1: status quo $420,000 a year plus analyst time; v2: 6 x $5,000 x 12 = $360,000 a year, so cutting diagnosis time in half could save about $180,000 vs a $90,000 tool, plus migration effort). Three real options including do nothing. Phases with checkpoints (v1: one shared customer definition first; v2: top 5 services first, done before peak season). Team impact: a small platform team and stream-aligned owners, matching cognitive load (Conway's law). Risks are named, including the audit (v1) or the peak season freeze (v2).
+
+      Critical misconceptions (fail the gate):
+      - Presenting a plan with no cost or business justification.
+      - Hiding a known critical risk from the decision makers.
+
+      If the learner speaks only in technology, ask them to restate the point in revenue, risk or time. Do not require specific tools; equivalent plans are fine. On a retest use a different initiative.

@@ -1,0 +1,234 @@
+steps:
+  - id: s1
+    type: explain
+    title: Authentication vs authorization
+    term: Authentication vs authorization
+    body: |
+      **Authentication** answers "who are you?" **Authorization** answers "what are you allowed to do?"
+
+      Example, library: logging in with a card is authentication. "Only librarians can waive fines" is authorization.
+
+      Being logged in proves identity only. It does not give permission for everything. Authorization must be checked on the server for every request, and for the specific object being touched. Never trust the browser to enforce it.
+
+  - id: s2
+    type: choice
+    title: Check - which layer failed?
+    question: |
+      A logged-in customer calls DELETE /admin/users/5 and it works. Login is working correctly. What is missing?
+    options:
+      - { key: A, text: "Authentication: the system does not know who the caller is." }
+      - { key: B, text: "Authorization: the server never checked that this caller may use an admin action." }
+      - { key: C, text: "Encryption: the request was not protected in transit." }
+    answer: B
+    why: |
+      The caller was identified (authentication works). The server did not check permission for the action. Hiding the admin button in the UI does not help, because the API can be called directly.
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Multi-tenancy
+    term: Multi-tenancy
+    body: |
+      **Multi-tenancy** means one deployment serves many customer organizations (tenants), and their data must stay invisible to each other.
+
+      Example, library software shared by 50 libraries: library A never sees library B's members.
+
+      The tenant must be enforced where the data is read, in the data layer: a tenant ID in every query, or row-level security in the database. A check only in the UI or gateway fails the first time someone forgets it in one code path.
+
+  - id: s4
+    type: explain
+    title: Trust boundary and data flow diagram
+    term: Trust boundary and data flow diagram
+    body: |
+      A **trust boundary** is a line where data passes between zones of different trust. A **data flow diagram** shows who sends what to whom, with those lines drawn.
+
+      Example, library: browser (untrusted) | API | database (trusted). The line between browser and API is a trust boundary.
+
+      Everything that crosses a boundary must be validated and authorized again. Input handling matters here: injection, SSRF (making your server fetch an attacker's URL) and unsafe deserialization all enter at boundaries.
+
+  - id: s5
+    type: explain
+    title: Threat model and STRIDE
+    term: Threat model and STRIDE
+    body: |
+      A **threat model** is a list of what could go wrong at each boundary. **STRIDE** gives six questions to find the threats:
+
+      - **S**poofing: pretending to be someone else
+      - **T**ampering: changing data
+      - **R**epudiation: denying an action with no proof either way
+      - **I**nformation disclosure: leaking data
+      - **D**enial of service: making it unavailable
+      - **E**levation of privilege: gaining rights you should not have
+
+      Example, library: tampering - a member edits the due date in the request.
+
+      STRIDE is a checklist, not the goal. Rank the threats by how much they would hurt this business, and say why.
+
+  - id: s6
+    type: choice
+    title: Check - name the STRIDE letter
+    question: |
+      A user of tenant A changes the invoice number in a URL and sees tenant B's invoice. Which STRIDE category fits best?
+    options:
+      - { key: A, text: "Spoofing" }
+      - { key: B, text: "Information disclosure" }
+      - { key: C, text: "Repudiation" }
+    answer: B
+    why: |
+      Data is seen by someone who must not see it: information disclosure (and also elevation of privilege, since the user reached beyond their rights). The user did not pretend to be anyone, so it is not spoofing.
+    reason: false
+
+  - id: s7
+    type: explain
+    title: Broken object-level authorization
+    term: Broken object-level authorization
+    body: |
+      **Broken object-level authorization** happens when the server checks you are logged in but not that the object (invoice, loan) belongs to you.
+
+      Example, library: GET /loans/123 returns someone else's loan after you change the number.
+
+      Fix: query by object ID **and** the caller's identity, for example `WHERE id = 123 AND member_id = :caller`. Take the caller and the tenant from the verified token or session, never from a field the client sends. Return "not found" when nothing matches.
+
+  - id: s8
+    type: choice
+    title: Check - the right fix
+    question: |
+      GET /invoices/{id} returns any invoice to any logged-in user. Which fix is correct?
+    options:
+      - { key: A, text: "Use random UUIDs for invoice IDs so nobody can guess them." }
+      - { key: B, text: "Query with the invoice ID and the tenant ID taken from the verified token; return 404 if no row matches." }
+      - { key: C, text: "Have the client send its tenant ID in a header and filter by it." }
+    answer: B
+    why: |
+      The check must use identity the server verified. UUIDs make guessing harder but do not check ownership (a leaked link still works). Option C trusts a client-supplied tenant ID, which an attacker simply changes.
+    reason: true
+
+  - id: s9
+    type: explain
+    title: Least privilege
+    term: Least privilege
+    body: |
+      **Least privilege** means giving each user, service or build job only the access it needs, for only as long as it needs it.
+
+      Example, library: the email service can read member emails and nothing else.
+
+      Apply it to people, services and CI pipelines. Prefer short-lived credentials. If a service is breached, the damage is limited to what it could reach.
+
+  - id: s10
+    type: explain
+    title: Secret and key rotation
+    term: Secret and key rotation
+    body: |
+      A **secret** is a password, token or key. It lives in a secret store, never in code, images or client-side code, and it is replaced regularly (**rotation**).
+
+      Example, library: the database password is fetched at start-up and rotated every 90 days.
+
+      A secret committed to source control must be treated as leaked: rotate it, since deleting the commit does not help. Encryption (TLS in transit, at rest on disk) protects against eavesdropping and stolen disks, but not against a user the app wrongly authorizes. Keys need their own management and rotation.
+
+  - id: s11
+    type: choice
+    title: Check - a leaked key
+    question: |
+      A developer finds an API key committed to the repository six months ago. What is the right response?
+    options:
+      - { key: A, text: "Delete the file and rewrite the history; the problem is gone." }
+      - { key: B, text: "Rotate the key now, move it to the secret store, and check the logs for misuse." }
+      - { key: C, text: "Nothing, the repository is private." }
+    answer: B
+    why: |
+      Anyone who cloned, forked or cached the repo may have the key. Only rotation makes the old key useless. Removing history is a good extra step but not a fix.
+    reason: false
+
+  - id: s12
+    type: explain
+    title: Audit log
+    term: Audit log
+    body: |
+      An **audit log** is a tamper-resistant record of who did what and when, for security-relevant actions.
+
+      Example, library: "librarian L waived fine F at 10:02".
+
+      Log logins, permission changes, exports, deletions and other sensitive actions. Store it where the people being logged cannot edit it. It answers repudiation threats and powers detection: for example, an alert on a spike of 403 responses.
+
+      Supply chain basics also belong here: pin dependencies, scan them, sign build artifacts and use minimal images.
+
+  - id: s13
+    type: example
+    title: Worked example - multi-tenant invoicing API
+    body: |
+      Boundaries: browser | API gateway | invoice service | database, plus a third-party payment provider.
+
+      1. Browser to API (untrusted): spoofing a login, tampering with request fields. Mitigation: verified tokens with short expiry, validate input.
+      2. API to database: injection. Mitigation: parameterized queries, a database user with least privilege.
+      3. Broken authorization: user changes `/invoices/881` to `/invoices/882`, which belongs to another tenant. Fix: `SELECT ... WHERE id = 882 AND tenant_id = :tenant_from_token`, plus row-level security as a second layer. A forgotten WHERE clause then returns nothing instead of leaking.
+      4. Secrets: the payment key sits in a secret store, rotated, scoped to the invoice service only.
+      5. Detection: audit log of invoice exports, alert on many 404/403 from one user.
+
+      Notice: each threat has a mitigation, an owner and a way to detect it. Tenant isolation does not rely on the client.
+
+  - id: s14
+    type: open
+    kind: practice
+    title: Practice - threat model of a multi-tenant API
+    task: |
+      System: a multi-tenant project-management API where each company is a tenant (projects, tasks, file attachments, a billing integration).
+
+      Deliverable: a threat model of this API.
+
+      Format and size: (a) a data flow in 5-8 lines or a small diagram with trust boundaries marked; (b) a table of 5-8 ranked threats: threat (with its STRIDE letter) | boundary | mitigation | owner | how it is detected.
+
+      Format example (different topic): "Threat: member edits loan ID in the URL (E) | browser/API | query by loan and member ID | API team | audit-log alert on 403 spikes".
+
+      Judged on: threats are ranked with a reason; every row has mitigation, owner and detection; tenant isolation is enforced on the server.
+    rubric:
+      - name: Data flow and boundaries
+        max: 30
+        guidance: Boundaries are marked in the right places (browser/API, API/database, external provider).
+      - name: Threats and ranking
+        max: 40
+        guidance: 5-8 threats with STRIDE letters, ranked with a reason tied to business impact; mitigations match the threat.
+      - name: Owner and detection
+        max: 30
+        guidance: Every row names an owner and a concrete detection; tenant isolation enforced on the server from verified identity.
+    notes: |
+      Practice only, not gated. If STRIDE is used mechanically, ask which threat would hurt this business most and why. Ask: what stops tenant A reading tenant B's row if a developer forgets one WHERE clause?
+
+  - id: s15
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - security architecture
+    task: |
+      Work on the system described in your scenario.
+
+      Deliverable: a threat model of the system, with a short note on secrets, encryption and dependencies.
+
+      Format and size: (a) a data flow in 5-8 lines or a small diagram with trust boundaries marked; (b) a table of 5-8 ranked threats: threat (with its STRIDE letter) | boundary | mitigation | owner | how it is detected; (c) 3-5 lines on authentication vs authorization, secrets, encryption and dependency handling; (d) 3-5 lines defending two tradeoffs and explaining one failure mode with its recovery.
+
+      Format example (different topic): "Threat: member edits loan ID in the URL (E) | browser/API | query by loan and member ID | API team | audit-log alert on 403 spikes".
+
+      Judged on: authentication and authorization separated with server-side object checks; tenant or user isolation enforced at the data layer; threats ranked with reasons; secrets, encryption and dependencies handled; audit logging for sensitive actions.
+    rubric:
+      - name: Authentication and authorization
+        max: 25
+        guidance: Separates the two; object-level checks on the server using verified identity; no trust in client-supplied tenant or user IDs.
+      - name: Threats and mitigations
+        max: 30
+        guidance: 5-8 threats with STRIDE letters, ranked with a business reason; each row has a matching mitigation, owner and detection.
+      - name: Isolation, secrets and supply chain
+        max: 25
+        guidance: Isolation enforced at the data layer; secrets in a store with rotation and scoped access; encryption in transit and at rest with key handling; dependency pinning or scanning; audit log for sensitive actions.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs defended with reasons (for example security vs usability, row-level security cost vs risk); one concrete failure mode with recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Document-sharing app for companies. Users upload files, share them by link or with named colleagues, and admins manage users. Each company is a tenant. Files are stored in an object store. A mobile app and a web app both use the same API. Some customers are law firms with strict confidentiality.
+      - id: v2
+        scenario: |
+          Admin console for a payments company. Support staff look up customers, issue refunds and reset passwords. It calls internal services and a card processor. About 200 staff use it. Refunds above a limit need a second approval. Auditors review it every year.
+    notes: |
+      Tutor only. Strong answer: boundaries drawn; threats ranked with reasons (for v1 cross-tenant file access and public-link leaks; for v2 privilege abuse, refund fraud, repudiation); server-side object checks from verified token; row-level security or equivalent as a second layer; secrets in a store with rotation; TLS and at-rest encryption with key management; dependency scanning; audit log tied to named actors.
+      Critical misconceptions (fail the gate): trusting client-supplied tenant or user IDs for access decisions; secrets in source control or client-side code; treating authentication as sufficient for authorization.
+      Do not require exact tool names. Equivalent mechanisms are fine. If STRIDE is used mechanically, ask which threat hurts most. For retest use a different system (for example a healthcare booking app).

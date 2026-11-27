@@ -1,0 +1,268 @@
+steps:
+  - id: s1
+    type: explain
+    title: Table, primary key, foreign key
+    term: Table, primary key, foreign key
+    body: |
+      A **table** holds rows of one entity. The **primary key** identifies one row. A **foreign key** points at a row in another table.
+
+      Example, library: `books(id PK)`, `loans(id PK, book_id FK, member_id FK)`.
+
+      The database can refuse a loan whose `book_id` does not exist. That is a rule the data enforces for you.
+
+  - id: s2
+    type: explain
+    title: Normalization vs denormalization
+    term: Normalization vs denormalization
+    body: |
+      **Normalization** stores each fact once, so the data cannot contradict itself. **Denormalizing** copies data on purpose to read faster.
+
+      Example, library: the member name lives once in `members`. A report table may copy it, only for speed.
+
+      Default to normalized. Denormalize when a measured read is too slow, and accept that you must keep the copies in sync.
+
+  - id: s3
+    type: choice
+    title: Check - where does the fact live?
+    question: A customer changes their email. The email is stored in `customers`, and also copied into every row of `orders`. What is the problem?
+    options:
+      - { key: A, text: "Nothing: copies make reads faster, so this is always good." }
+      - { key: B, text: "The same fact is stored in many places, so some copies can be left with the old email." }
+      - { key: C, text: "The orders table needs a foreign key to itself." }
+    answer: B
+    why: |
+      Storing a fact in many places is what normalization avoids. After an update, some copies can be stale. A copy is fine only as a deliberate, measured choice.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Index
+    term: Index
+    body: |
+      An **index** is an extra sorted structure that makes lookups on a column fast. The cost: every write is a little slower and it uses space. A **composite index** covers several columns in order.
+
+      Example, library: an index on `loans(member_id, due_date)` serves "my loans by due date". Every insert into `loans` now updates it too.
+
+      Column order matters. This index helps "member X, sorted by due date", but not "all loans due tomorrow" on its own, because `member_id` comes first.
+
+      To check, read the query plan: it shows whether the database used the index or scanned the whole table.
+
+  - id: s5
+    type: choice
+    title: Check - which index fits?
+    question: The hot query is "orders of one customer in the last 30 days, newest first". Which index fits best?
+    options:
+      - { key: A, text: "orders(created_at, customer_id)" }
+      - { key: B, text: "orders(customer_id, created_at)" }
+      - { key: C, text: "An index on every column of orders" }
+    answer: B
+    why: |
+      The query filters on one customer first, then on a date range in order. So `customer_id` goes first, then `created_at`. A has the wrong order. C slows every insert and still is not designed for this query.
+    reason: true
+
+  - id: s6
+    type: explain
+    title: Access pattern
+    term: Access pattern
+    body: |
+      An **access pattern** is the exact questions and writes the app makes most often. You choose storage from it, not from fashion.
+
+      Example, library: "find by ISBN" is a key lookup. "Search by any word" needs a search engine.
+
+      Rough guide:
+      - Key-value: read and write by ID, no joins (sessions).
+      - Relational: related data, joins, transactions (orders).
+      - Document: whole records read together, flexible shape.
+      - Wide-column: huge write volume, queries known in advance.
+      - Search: free text, filters, ranking.
+
+      Choose NoSQL or sharding only for a reason you can name from the workload. "It scales" is not a reason.
+
+  - id: s7
+    type: choice
+    title: Check - pick the store
+    question: A shop's catalog needs "search by any word in the title or description, with filters". Which store fits that access pattern?
+    options:
+      - { key: A, text: "A key-value store keyed by product ID" }
+      - { key: B, text: "A search engine index, with the relational database as the source of truth" }
+      - { key: C, text: "A sharded wide-column store" }
+    answer: B
+    why: |
+      Free-text search with filters and ranking is what a search engine does. Key-value only finds by ID. Wide-column needs queries known in advance. Keeping the relational database as the source of truth keeps prices and stock correct.
+    reason: false
+
+  - id: s8
+    type: explain
+    title: Transaction and ACID
+    term: Transaction and ACID
+    body: |
+      A **transaction** groups changes so all happen or none. ACID in one line each:
+      - **Atomic**: all or nothing.
+      - **Consistent**: the data ends valid (keys, constraints hold).
+      - **Isolated**: other sessions in flight do not disturb it.
+      - **Durable**: once committed, it survives a crash.
+
+      Example, bank transfer: debit and credit commit together or not at all.
+
+      Keep transactions short. Never hold one open across a network call (payment provider, email): the locks stay held while you wait, and a slow call blocks everyone else.
+
+  - id: s9
+    type: explain
+    title: Lost update
+    term: Lost update
+    body: |
+      A **lost update** happens when two sessions read the same value, both write, and one write silently disappears.
+
+      Timeline, library with `copies = 1`:
+
+      | Clerk A | Clerk B |
+      |---|---|
+      | reads copies = 1 | |
+      | | reads copies = 1 |
+      | writes copies = 0, lends | |
+      | | writes copies = 0, lends |
+
+      One book, two loans. The invariant "never lend a book that is not there" broke.
+
+      Fixes:
+      - Conditional update: `UPDATE books SET copies = copies - 1 WHERE id = 7 AND copies >= 1`, then check the row count. 1 means you got it, 0 means sold out.
+      - Optimistic version column: `WHERE id = 7 AND version = 5`.
+      - `SELECT ... FOR UPDATE` to lock the row.
+      - A unique constraint.
+
+      Higher isolation levels (repeatable read, serializable) also stop some anomalies, such as write skew and phantom reads, but at a cost. A conditional update is usually simplest.
+
+  - id: s10
+    type: example
+    title: Worked example - stock decrement for an order
+    body: |
+      Stock for product 7 is 1. Two customers each order 1.
+
+      **Broken:** both run `SELECT stock` and see 1. Both run `UPDATE ... SET stock = 0`. Two orders are accepted, one item exists.
+
+      **Fixed:**
+      1. Begin the transaction.
+      2. `UPDATE products SET stock = stock - 1 WHERE id = 7 AND stock >= 1`.
+      3. Check the affected rows. Customer A sees 1 and continues. Customer B sees 0 and is told "sold out".
+      4. Insert the order and its lines.
+      5. Commit.
+
+      The payment call goes outside this transaction (before it as an authorization, or after it as a separate step), so no lock waits on the network.
+
+      Point out: the check and the write are one statement, so there is no gap for the other session to slip into.
+
+  - id: s11
+    type: choice
+    title: Check - which is safe?
+    question: Two requests may buy the last ticket at the same moment. Which approach prevents selling it twice?
+    options:
+      - { key: A, text: "SELECT the count; if it is above 0, UPDATE count to count - 1 in application code." }
+      - { key: B, text: "UPDATE tickets SET left = left - 1 WHERE event_id = 3 AND left >= 1, then check that 1 row changed." }
+      - { key: C, text: "Keep the transaction open while the card payment is processed, to be sure." }
+    answer: B
+    why: |
+      B checks and writes in one atomic statement. A is read-then-write, which is a lost update waiting to happen. C holds locks across an external call, which blocks others and can hang if the provider is slow.
+    reason: true
+
+  - id: s12
+    type: explain
+    title: Replica and replication lag
+    term: Replica and replication lag
+    body: |
+      A **replica** is a follower copy of the database used for reads. **Replication lag** is the short delay by which it trails the leader, so a read right after a write may miss it.
+
+      Example, chat app: you post, refresh, and your post is missing because the read hit a lagging replica.
+
+      Fixes: read your own recent writes from the leader, or pin a user to the leader for a few seconds after they write. Never use a replica to check stock before a write: it may be stale.
+
+  - id: s13
+    type: explain
+    title: Sharding and shard key
+    term: Sharding and shard key
+    body: |
+      **Sharding** splits data across servers by a **shard key**. A poor key makes a **hot shard** that gets most of the traffic.
+
+      Example, chat app: sharding by user ID spreads the load. Sharding by country puts one big country on one server.
+
+      Consequences: queries across shards are slow and complex, and transactions across shards are hard. Shard only when a single node, even with replicas and good indexes, cannot cope.
+
+  - id: s14
+    type: choice
+    title: Check - shard or not?
+    question: An app has 40 GB of data and 200 queries per second, and one database server is at 15% CPU. A teammate proposes sharding "for scale". What do you say?
+    options:
+      - { key: A, text: "Agree: sharding early is cheap insurance." }
+      - { key: B, text: "Not yet: one node copes easily. Add indexes and read replicas if needed, and shard only when a single node cannot cope." }
+      - { key: C, text: "Shard by country, because it is easy to explain." }
+    answer: B
+    why: |
+      Sharding adds cross-shard queries and hard transactions. With 15% CPU there is no workload reason. C also risks a hot shard.
+    reason: false
+
+  - id: s15
+    type: open
+    kind: practice
+    title: Practice - orders, catalog and sessions
+    task: |
+      Idea: a small online shop with a product catalog, customer orders and login sessions.
+
+      Deliverable: storage choices, a schema, indexes and an order-placement transaction for orders, catalog and sessions.
+
+      Format and size: (a) one line per data set: store type | why from its access pattern | alternative rejected; (b) 3-5 tables with columns and keys; (c) one index per hot query (3), each with the query it serves and its write cost; (d) the order-placement transaction as 4-6 numbered steps showing how stock is protected from lost updates.
+
+      Format example (different topic): "Data: user sessions | key-value store | read and written by ID on every request, no joins | rejected: SQL (needless overhead)" or "Index: loans(member_id, due_date) | serves 'my loans by due date' | cost: slower inserts".
+
+      Judged on: stores follow access patterns; indexes match queries; the transaction is short and handles concurrency.
+    rubric:
+      - name: Storage choices
+        max: 30
+        guidance: Each store follows from an access pattern, with a rejected alternative.
+      - name: Schema and indexes
+        max: 35
+        guidance: Keys are sound; indexes match queries with column order right; write cost noted.
+      - name: Transaction
+        max: 35
+        guidance: Conditional update with row-count check, short scope, no external call inside.
+    notes: |
+      Practice only, not gated. If indexes are over-applied, ask what each costs on every insert. Accept any equivalent mechanism and any database product.
+
+  - id: s16
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - storage and transaction design
+    task: |
+      Work on the system in your scenario.
+
+      Deliverable: storage choices, a schema, indexes and a concurrency-safe transaction for the system, plus a defended tradeoff and a failure mode.
+
+      Format and size: (a) one line per data set (3 data sets): store type | why from its access pattern | alternative rejected; (b) 3-5 tables with columns and keys; (c) 3 indexes, each with the query it serves and its write cost; (d) the key transaction as 4-6 numbered steps showing how the invariant is protected from lost updates; (e) 3-5 lines: two tradeoffs you defend and one failure mode (for example replica lag or a hot shard) with its recovery.
+
+      Format example (different topic): "Data: user sessions | key-value store | read and written by ID on every request, no joins | rejected: SQL (needless overhead)" or "Index: loans(member_id, due_date) | serves 'my loans by due date' | cost: slower inserts".
+
+      Judged on: stores follow access patterns; indexes match queries; the transaction is short, protects the invariant and handles concurrency; tradeoffs and failure mode are concrete.
+    rubric:
+      - name: Storage choices
+        max: 25
+        guidance: Each store is chosen from an access pattern and consistency need, with an alternative compared. No NoSQL or sharding by default.
+      - name: Schema and indexes
+        max: 25
+        guidance: Sound keys and normalization; each index matches a query, column order is right, write cost is stated honestly.
+      - name: Transaction and concurrency
+        max: 30
+        guidance: Short transaction, invariant protected by a conditional update, version column, row lock or unique constraint, with the row count or conflict checked. No external call inside the transaction.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs defended with reasons; one concrete failure mode (replica lag, hot shard, deadlock or similar) with a recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Seat reservation for concerts. Data: events and seats (50,000 seats per event, up to 20,000 buyers in the first minute), tickets bought, and user sessions. Invariant: a seat is never sold twice. Hot queries: "free seats for event X in section Y", "my tickets", "session by token". Payment is by an external provider.
+      - id: v2
+        scenario: |
+          Wallet app. Data: user wallets with balances, transfers between wallets, and a daily statement search by merchant name. Invariant: a balance never goes below 0 and money is neither created nor lost. Hot queries: "balance of wallet X", "last 50 transfers of wallet X", "find transfers by merchant text". Some reads are served from replicas.
+    notes: |
+      Tutor only. Strong answer: stores follow access patterns (sessions key-value, core data relational, text search in a search engine or index); indexes match queries with right column order; the key transaction uses a conditional update (v1: UPDATE seats SET status='SOLD' WHERE id=? AND status='FREE', check 1 row; v2: UPDATE wallets SET balance = balance - :amt WHERE id=? AND balance >= :amt, with debit and credit in one transaction, ordered locking or consistent order to avoid deadlock), short, with the payment call outside it (v1 uses a hold with expiry, then confirm).
+      Failure modes: replica lag showing a seat as free or a stale balance (read from leader for checks); hot shard by event or wallet.
+      Critical misconceptions (fail the gate): read-then-write on shared state with no concurrency control; holding a transaction open across an external call; sharding or choosing NoSQL by default without a workload reason.
+      Do not require a specific database product or exact SQL. If weak, use a two-column timeline of two sessions. On retest use a different domain.

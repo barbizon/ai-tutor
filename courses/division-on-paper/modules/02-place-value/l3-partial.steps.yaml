@@ -1,0 +1,164 @@
+steps:
+  - id: s1
+    type: explain
+    title: Easy part
+    term: Easy part
+    body: |
+      Sometimes you can divide a big number faster if you cut it up first.
+
+      An **easy part** is a part of the dividend that you can divide at once with the times table (or the times table times 10).
+
+      Example: 78 ÷ 6. The number 60 is an easy part, because 6 x 10 = 60.
+
+      Ask: "Is it in the times table of the divisor?" If yes, it is easy.
+
+  - id: s2
+    type: explain
+    title: Split into easy parts
+    term: Split into easy parts
+    body: |
+      To **split into easy parts**, break the dividend into two numbers that add up to it. Each number must divide exactly by the divisor.
+
+      Example: 78 ÷ 6.
+      - Take the easy part 60.
+      - The other part is 78 - 60 = 18.
+      - 18 is in the 6 times table (6 x 3), so it is easy too.
+
+      So 78 = 60 + 18.
+
+  - id: s3
+    type: explain
+    title: Part answer
+    term: Part answer
+    body: |
+      Divide each easy part. Each result is a **part answer**.
+
+      Example: 60 ÷ 6 = 10 is one part answer, and 18 ÷ 6 = 3 is the other.
+
+      Why this works: sharing 78 is the same as sharing 60 and then sharing 18. Every share gets something from both. The total is still 78, nothing is lost.
+
+  - id: s4
+    type: explain
+    title: Add the part answers
+    term: Add the part answers
+    body: |
+      The quotient is the **sum** of the part answers. Do not multiply them. Do not write them side by side.
+
+      10 and 3 give 10 + 3 = 13. So 78 ÷ 6 = 13.
+
+      You can check it with the times table: 6 x 13 = 78.
+
+  - id: s5
+    type: example
+    title: Worked example - 84 ÷ 7
+    body: |
+      Dividend 84, divisor 7. The 7 table: 7, 14, 21, 28, 35, 42, 49, 56, 63, 70, 77, 84.
+
+      1. 70 is an easy part, because 7 x 10 = 70.
+      2. The other part: 84 - 70 = 14. And 14 = 7 x 2, so it is easy too.
+      3. Part answers: 70 ÷ 7 = 10 and 14 ÷ 7 = 2.
+      4. Add: 10 + 2 = 12.
+
+      So 84 ÷ 7 = 12. Check: 7 x 12 = 84.
+
+      A bad split would be 80 + 4. The number 80 is not in the 7 table and 4 is smaller than 7. Choose parts by the times table, not by the digits.
+
+  - id: s6
+    type: choice
+    title: Check - choose the split
+    question: "You want to divide 91 ÷ 7. Which split gives two easy parts?"
+    options:
+      - { key: A, text: "70 + 21" }
+      - { key: B, text: "80 + 11" }
+      - { key: C, text: "60 + 31" }
+    answer: A
+    why: |
+      70 = 7 x 10 and 21 = 7 x 3, so both are in the 7 table. In B and C the parts (80, 11, 60, 31) are not in the 7 table.
+    reason: false
+
+  - id: s7
+    type: short
+    title: Check - first part answer
+    question: "Divide 96 ÷ 4 with the split 80 + 16. What is 80 ÷ 4?"
+    accept:
+      - { number: 20, tolerance: 0 }
+    why: |
+      4 x 2 = 8, so 4 x 20 = 80. 80 ÷ 4 = 20.
+
+  - id: s8
+    type: short
+    title: Check - second part answer
+    question: "Same problem, 96 ÷ 4 with 80 + 16. What is 16 ÷ 4?"
+    accept:
+      - { number: 4, tolerance: 0 }
+    why: |
+      4 x 4 = 16, so 16 ÷ 4 = 4.
+
+  - id: s9
+    type: short
+    title: Check - add the part answers
+    question: "The part answers are 20 and 4. What is 96 ÷ 4?"
+    accept:
+      - { number: 24, tolerance: 0 }
+    why: |
+      Add the part answers: 20 + 4 = 24. Check: 4 x 24 = 96.
+
+  - id: s10
+    type: choice
+    title: Check - why does it work?
+    question: "Why can we divide the parts and then add the part answers?"
+    options:
+      - { key: A, text: "Because the two parts add up to the dividend, so sharing both parts shares the whole number." }
+      - { key: B, text: "Because the digits of the number are always the easy parts." }
+      - { key: C, text: "Because we multiply the part answers to get the quotient." }
+    answer: A
+    why: |
+      The parts add up to the dividend, so nothing is lost. B is wrong: 78 as 70 + 8 does not work for 6. C is wrong: we add the part answers.
+    reason: true
+
+  - id: s11
+    type: example
+    title: Same idea as the exchange
+    body: |
+      In the last lesson you divided 52 ÷ 4 with an exchange: 5 tens share into 1 ten each with 1 ten left, and 1 ten = 10 ones, so 12 ones.
+
+      That is the split 52 = 40 + 12.
+      - 40 ÷ 4 = 10
+      - 12 ÷ 4 = 3
+      - 10 + 3 = 13
+
+      Same answer. The exchange is one way to find easy parts. Now you can choose parts yourself.
+
+  - id: s12
+    type: open
+    kind: practice
+    title: Practice - split and divide
+    task: |
+      Divide the number in your scenario by splitting the dividend into two easy parts.
+
+      Deliverable: the division of your number, done by splitting it into two easy parts.
+
+      Format and size: four short lines: (1) the split of the dividend into two easy parts, (2) the part answers, (3) the sum of the part answers as the quotient, (4) one sentence saying why each part divides exactly.
+
+      Format example (different topic): for 72 ÷ 6: "72 = 60 + 12. 60 ÷ 6 = 10 and 12 ÷ 6 = 2. 10 + 2 = 12, so 72 ÷ 6 = 12. 60 is 6 x 10 and 12 is 6 x 2, both in the 6 times table."
+
+      Judged on: the two parts add up to the dividend, each part divides exactly, and the part answers are added correctly.
+    rubric:
+      - name: Split
+        max: 40
+        guidance: The two parts add up to the dividend and each is a times-table fact of the divisor (for 85 ÷ 5, for example 50 + 35, 80 + 5 or 40 + 45).
+      - name: Part answers and sum
+        max: 40
+        guidance: Both part answers are correct and they are added to give the quotient (17 for 85 ÷ 5 and for 68 ÷ 4).
+      - name: Reason
+        max: 20
+        guidance: The sentence links each part to the times table of the divisor.
+    variants:
+      - id: v1
+        scenario: |
+          Your number: 85 ÷ 5.
+      - id: v2
+        scenario: |
+          Your number: 68 ÷ 4.
+    notes: |
+      Practice only, not gated. 85 ÷ 5 = 17 and 68 ÷ 4 = 17. Accept any correct split: for 68 ÷ 4, 40 + 28 or 60 + 8 both work (15 + 2 = 17). Accept three parts. Critical: parts that do not add up to the dividend, multiplying the part answers, or parts that do not divide exactly. If weak, drill: "What is 5 x 10? 5 x 7? Which parts of 85 are easy?" No remainders.

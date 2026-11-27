@@ -1,0 +1,202 @@
+steps:
+  - id: s1
+    type: explain
+    title: Choreography
+    term: Choreography
+    body: |
+      In **choreography**, services react to each other's events. No one is in charge. Each service listens, does its part, and announces what it did.
+
+      Example, pizza kitchen: the oven team starts when the dough team announces "dough ready".
+
+      Good: low coupling, and services can change on their own. Bad: nobody can see the whole flow in one place. To find where one order is stuck, you must follow events across many services.
+
+  - id: s2
+    type: explain
+    title: Orchestration (workflow engine)
+    term: Orchestration (workflow engine)
+    body: |
+      In **orchestration**, one coordinator holds the state of the flow and tells each service what to do next.
+
+      Example, pizza kitchen: a head chef calls each step: "dough", then "oven", then "box".
+
+      Good: the flow is easy to read, monitor and change. Bad: the coordinator is a central component you must run, scale and keep safe.
+
+      Rule of thumb: few steps and clear ownership suggest choreography. Many steps, branches, timeouts and compensation suggest orchestration.
+
+  - id: s3
+    type: choice
+    title: Check - choose a style
+    question: A refund flow has 7 steps, a branch for fraud review, a 48-hour timeout and compensation if the bank call fails. Which style fits best?
+    options:
+      - { key: A, text: "Choreography, because services stay loosely coupled." }
+      - { key: B, text: "Orchestration, because branching, timeouts and compensation need one place that holds the state." }
+      - { key: C, text: "Either one; the choice has no effect on how you find a stuck refund." }
+    answer: B
+    why: |
+      Many steps, branches, timeouts and compensation are the signs of orchestration. With choreography, an operator would have to piece together events from many services to see where one refund is stuck. C is wrong: it changes this a lot.
+    reason: true
+
+  - id: s4
+    type: explain
+    title: Durable workflow state
+    term: Durable workflow state
+    body: |
+      **Durable workflow state** is what the flow saves persistently: step results, retry counters and deadlines. After a crash, the flow reads it and carries on.
+
+      Example, parcel flow: the database row says "step 3 of 5 done, step 4 retry count 1, deadline 14:00".
+
+      If the state lives only in memory, a crash loses it, and nobody knows what was already done. That is how customers get charged twice or never shipped.
+
+  - id: s5
+    type: explain
+    title: Step contract
+    term: Step contract
+    body: |
+      A **step contract** says, for each step: input, output, timeout, retry rule, whether it is idempotent, and its compensation.
+
+      Example: "Charge card | input order ID | timeout 10 s | retry 3 with the same key | compensation: refund".
+
+      The "same key" matters. A retry of a side-effecting step needs a stable operation ID (for example order ID + step name), so the provider can see it is the same request and not charge again. Also note: if a call times out, the outcome is *unknown*, not failed. Look it up by key, or replay with the same key, or escalate to a person.
+
+  - id: s6
+    type: choice
+    title: Check - the timeout
+    question: The "charge card" call times out after 10 s. No answer came back. What is the safest next action?
+    options:
+      - { key: A, text: "Treat it as failed and start a new charge with a new random key." }
+      - { key: B, text: "Treat it as success and issue the tickets." }
+      - { key: C, text: "Look up the charge by its stable key, or replay with the same key, and escalate if still unknown." }
+    answer: C
+    why: |
+      A timeout means unknown outcome. A new random key can charge the customer twice (A). Assuming success can ship goods that were never paid for (B). A lookup or a same-key replay is safe because the provider recognizes the key.
+    reason: false
+
+  - id: s7
+    type: explain
+    title: Reserve first, charge last
+    term: Reserve first, charge last
+    body: |
+      **Reserve first, charge last** means: put the steps that can be undone first, and the step that cannot be undone (charging, shipping) at the end.
+
+      Example: hold the hotel room, then charge. If the hold fails, nothing needs undoing.
+
+      In a saga (ordered local transactions, each with a compensation), you undo finished steps in reverse order. Two warnings:
+      - Compensation must be idempotent ("cancel reservation" twice is fine).
+      - Compensation can fail too. Never assume it succeeds. A failed compensation goes to a person.
+
+  - id: s8
+    type: explain
+    title: Manual repair queue (human task)
+    term: Manual repair queue (human task)
+    body: |
+      A **manual repair queue** (human task) is where stuck or failed items go for a person. Each item has a deadline and an escalation.
+
+      Example: a support list of orders stuck for over 1 hour, with the state, the last error and the safe next actions.
+
+      A workflow with no way to find and repair a stuck instance is not finished. Add a status per instance, a stuck-workflow alert and a timeline of what happened.
+
+  - id: s9
+    type: example
+    title: Worked example - travel booking
+    body: |
+      Steps: reserve flight, reserve hotel, charge, issue tickets. An orchestrator keeps durable state per booking.
+      1. Reserve flight (key = booking ID + "flight"). State saved: FLIGHT_HELD. Compensation: cancel hold.
+      2. Reserve hotel (key = booking ID + "hotel"). State: HOTEL_HELD. Compensation: cancel hold.
+      3. Charge (key = booking ID + "charge"). Last, because it cannot be cleanly undone. Compensation: refund.
+      4. Issue tickets. If it fails, retry with the same key; after 3 tries, start compensation.
+
+      Now the hotel hold succeeds, but the charge is declined. The orchestrator cancels the hotel, then the flight, in reverse order. Say the hotel cancel call fails: it is retried (idempotent). After the retries run out, the booking moves to COMPENSATION_FAILED and appears in the manual repair queue with a deadline. A stuck-workflow alert fires, and an operator sees the timeline and decides what to do.
+
+      Point out: what is saved after each step, the stable keys, and where a person gets involved.
+
+  - id: s10
+    type: explain
+    title: Webhook signature and replay safety
+    term: Webhook signature and replay safety
+    body: |
+      External systems often call you back with a **webhook**. Two protections:
+      - **Signature**: you verify a signature proving the sender is who it claims to be. Reject bad ones.
+      - **Replay safety**: you remember processed event IDs and ignore a repeat.
+
+      Example, parcel tracking: reject calls with a bad signature; ignore event ID 55 on the second delivery.
+
+      For other unreliable integrations, add contract tests, an anti-corruption layer (a thin adapter that keeps the provider's model out of yours) and rate-limit handling.
+
+  - id: s11
+    type: choice
+    title: Check - webhook handling
+    question: A payment provider sends the webhook "payment 91 succeeded" twice. Your handler verified the signature both times. What should the second call do?
+    options:
+      - { key: A, text: "Run the 'mark paid and issue tickets' logic again; the signature is valid." }
+      - { key: B, text: "Recognize event 91 as already processed and ignore it, returning success." }
+      - { key: C, text: "Return an error so the provider stops sending." }
+    answer: B
+    why: |
+      A valid signature proves the sender, not that the event is new. Delivery is at-least-once, so you need replay safety. Re-running (A) could issue tickets twice. An error (C) makes the provider retry more.
+    reason: false
+
+  - id: s12
+    type: open
+    kind: practice
+    title: Practice - design an order refund workflow
+    task: |
+      Design a workflow for a marketplace order cancellation: stop shipment, refund the customer, take back the seller's payout, send a notice.
+
+      Deliverable: a multi-step workflow design.
+
+      Format and size: 1-2 pages: a states table with each state's next safe action; a step table for 4-6 steps (input, timeout, retry rule with key, idempotent or not, compensation); 4-6 lines on crash recovery and on what happens when a compensation fails; 2-3 monitoring alerts; one line: orchestrated or choreographed and why.
+
+      Format example (different topic): "Step: reserve hotel | timeout 5 s | retry 3, key = booking ID | compensation: cancel (idempotent) | on failure: manual repair queue".
+
+      Judged on: every step has a contract; recovery knows the next safe action; compensation failure is handled.
+    rubric:
+      - name: Step contracts
+        max: 50
+        guidance: Each step has input, timeout, retry rule with a stable key, idempotency and compensation. Irreversible step placed last.
+      - name: Recovery and failure handling
+        max: 50
+        guidance: Durable states with a next safe action, crash recovery, compensation failure path to a manual queue, alerts for stuck instances.
+    notes: |
+      Practice only, not gated. If the learner puts all logic in events, ask how an operator would see where one order is stuck. Accept equivalent mechanisms. Do not require specific engine names.
+
+  - id: s13
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - design a complex workflow
+    task: |
+      Work on the workflow in your scenario.
+
+      Deliverable: a multi-step workflow design.
+
+      Format and size: 1-2 pages: a states table with each state's next safe action; a step table for 4-6 steps (input, output, timeout, retry rule with key, idempotent or not, compensation); 4-6 lines on crash recovery, unknown outcomes, and what happens when a compensation fails; 2-3 monitoring alerts; one line: orchestrated or choreographed and why. Then 3-5 lines defending two tradeoffs and explaining one failure mode with its recovery.
+
+      Format example (different topic): "Step: reserve hotel | timeout 5 s | retry 3, key = booking ID | compensation: cancel (idempotent) | on failure: manual repair queue".
+
+      Judged on: every step has a contract; recovery knows the next safe action; compensation failure is handled; stuck workflows can be found and repaired.
+    rubric:
+      - name: Style choice and state
+        max: 20
+        guidance: Orchestration or choreography chosen with reasons that fit the scenario; durable state and a states table with next safe actions.
+      - name: Step contracts and identity
+        max: 30
+        guidance: Every step has input, output, timeout, retry rule, stable operation ID, idempotency and compensation; atomic claim or lease with owner token; irreversible step last.
+      - name: Compensation and unknown outcomes
+        max: 30
+        guidance: Compensation is idempotent and its failure goes to a manual repair queue; unknown outcomes are handled by lookup, same-key replay or escalation; webhooks verified and replay safe if used.
+      - name: Monitoring, tradeoffs and failure mode
+        max: 20
+        guidance: Alerts for stuck instances and a way to see a timeline; two tradeoffs defended with reasons; one concrete failure mode with recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Employee onboarding. When HR confirms a hire, the system creates an email account, orders a laptop from an outside vendor (slow API, sometimes times out), grants access to 3 internal tools, and books an orientation session. The vendor sends a webhook when the laptop ships. Day one is in 10 days.
+      - id: v2
+        scenario: |
+          Marketplace payouts. At month end, for each seller the system checks for open disputes, calculates the payout, transfers money through an external bank API with a rate limit of 10 calls per second, and sends a statement. 30,000 sellers. A seller must never be paid twice for a month, and the bank sometimes returns an unknown result.
+    notes: |
+      Tutor only. Strong answer: a justified style choice; persisted state; stable operation ID per step; atomic claim or lease with an owner token; idempotent compensation with a manual path when it fails; unknown outcomes resolved by lookup, same-key replay or escalation; stuck-instance alerts.
+      v1: irreversible/costly step is the laptop order (place it after cheap reversible steps if possible); webhook needs signature check and event ID dedupe; vendor timeout is unknown, so look up the order by reference before reordering.
+      v2: invariant is one payout per seller per month: unique key (seller, month) as the bank idempotency key; 30,000 / 10 per second = 3,000 s (50 min) at the rate limit; unknown bank result is looked up, not retried with a new key.
+      Critical misconceptions (fail the gate): assuming compensation always succeeds; retrying a side-effecting step with no stable identity or provider guarantee; no way to find or repair a stuck workflow.
+      Equivalent designs are fine (choreography with a strong tracing/status view can be accepted if justified). Do not require engine names. Retest with a different workflow, never the same scenario.

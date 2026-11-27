@@ -1,0 +1,173 @@
+steps:
+  - id: s1
+    type: explain
+    title: Dividend
+    term: Dividend
+    body: |
+      Every division has three numbers, and each has a name.
+
+      The **dividend** is the number that is divided: the total you start with.
+
+      Example: 12 cookies to share. In 12 ÷ 3 = 4, the dividend is 12.
+
+  - id: s2
+    type: explain
+    title: Divisor
+    term: Divisor
+    body: |
+      The **divisor** is the number you divide by. It tells you how many shares, or how big each group is.
+
+      Example: in 12 ÷ 3 = 4, the divisor is 3.
+
+      Hook: the dividend is the one being divided. The divisor is the one that divides.
+
+  - id: s3
+    type: explain
+    title: Quotient
+    term: Quotient
+    body: |
+      The **quotient** is the answer to a division.
+
+      Example: in 12 ÷ 3 = 4, the quotient is 4.
+
+  - id: s4
+    type: explain
+    title: The division sign
+    term: Division sign (÷)
+    body: |
+      The **division sign** ÷ is read "divided by". The order is always:
+
+      **dividend ÷ divisor = quotient**
+
+      Example: 20 ÷ 5 = 4 is read "twenty divided by five equals four". Here 20 is the dividend, 5 is the divisor, 4 is the quotient.
+
+  - id: s5
+    type: choice
+    title: Check - find the dividend
+    question: In 15 ÷ 3 = 5, which number is the dividend?
+    options:
+      - { key: A, text: "3" }
+      - { key: B, text: "5" }
+      - { key: C, text: "15" }
+    answer: C
+    why: |
+      The dividend is the total you start with, and it comes first: 15. The 3 is the divisor and the 5 is the quotient.
+    reason: false
+
+  - id: s6
+    type: choice
+    title: Check - find the divisor
+    question: In 24 ÷ 6 = 4, which number is the divisor?
+    options:
+      - { key: A, text: "6" }
+      - { key: B, text: "4" }
+      - { key: C, text: "24" }
+    answer: A
+    why: |
+      The divisor is the number you divide by, right after the ÷ sign: 6. The 4 is the quotient, the answer. Many people pick 4 because it is the smallest number, but size does not decide the name. Position does.
+    reason: false
+
+  - id: s7
+    type: short
+    title: Check - find the quotient
+    question: "In 28 ÷ 4 = 7, what is the quotient? Type the number."
+    accept:
+      - { number: 7, tolerance: 0 }
+    why: |
+      The quotient is the answer to the division: 7.
+
+  - id: s8
+    type: explain
+    title: Bracket form
+    term: Bracket form
+    body: |
+      On paper we often write division in **bracket form**. The divisor goes on the left, the dividend goes under the bracket, and the quotient is written above the line.
+
+      12 ÷ 3 = 4 looks like this:
+
+      ```
+        4
+      3)12
+      ```
+
+      Both ways say the same thing. The bracket form is the one we will use for short division later.
+
+  - id: s9
+    type: example
+    title: Worked example - 18 stickers
+    body: |
+      18 stickers are shared equally among 3 friends.
+      1. Each friend gets 6. As a sentence: 18 ÷ 3 = 6.
+      2. Name the parts: 18 is the dividend, 3 is the divisor, 6 is the quotient.
+      3. In bracket form:
+
+      ```
+        6
+      3)18
+      ```
+
+      4. Change the story: 18 stickers are put in bags of 3, and you get 6 bags. It is the same sentence and the same names. Now the divisor is the size of a group.
+      5. Fact family: 3 x 6 = 18 also gives 18 ÷ 6 = 3. Now 6 is the divisor and 3 is the quotient.
+
+      The names follow the position of the number, not the story and not the size.
+
+  - id: s10
+    type: choice
+    title: Check - read the bracket form
+    question: |
+      ```
+        5
+      4)20
+      ```
+      Which division sentence is this?
+    options:
+      - { key: A, text: "4 ÷ 20 = 5" }
+      - { key: B, text: "20 ÷ 4 = 5" }
+      - { key: C, text: "5 ÷ 4 = 20" }
+    answer: B
+    why: |
+      The dividend 20 is under the bracket, the divisor 4 is on the left, and the quotient 5 is on top. As a sentence: 20 ÷ 4 = 5.
+    reason: false
+
+  - id: s11
+    type: short
+    title: Check - which number goes outside?
+    question: "In bracket form for 35 ÷ 7 = 5, which number is written on the left, outside the bracket?"
+    accept:
+      - { number: 7, tolerance: 0 }
+    why: |
+      The divisor goes on the left: 7. The dividend 35 goes under the bracket and the quotient 5 goes above it.
+
+  - id: s12
+    type: open
+    kind: practice
+    title: Practice - names and both forms
+    task: |
+      Use the multiplication fact 4 x 6 = 24.
+
+      Deliverable: write the two division sentences this fact gives, label the parts of the first one, and write that first division in bracket form.
+
+      Format and size: three short lines: (1) the two sentences in ÷ form, (2) the dividend, divisor and quotient of the first sentence, (3) the bracket form of the first sentence.
+
+      Format example (different topic): for 2 x 7 = 14: "14 ÷ 2 = 7 and 14 ÷ 7 = 2. Dividend 14, divisor 2, quotient 7. Bracket: 2)14 with 7 written above the line."
+
+      Judged on: correct sentences, correct names for each number, and the bracket form with the numbers in the right places.
+    rubric:
+      - name: Division sentences
+        max: 35
+        guidance: Both sentences are right (24 ÷ 4 = 6 and 24 ÷ 6 = 4) with the product first.
+      - name: Names of the parts
+        max: 35
+        guidance: Dividend, divisor and quotient are named correctly for the first sentence they chose.
+      - name: Bracket form
+        max: 30
+        guidance: Divisor on the left, dividend under the bracket, quotient above. Any tidy way of showing this in text is fine.
+    variants:
+      - id: v1
+        scenario: |
+          Use the multiplication fact 4 x 6 = 24.
+      - id: v2
+        scenario: |
+          Use the multiplication fact 5 x 8 = 40.
+    notes: |
+      Practice only, not gated. Common errors: calling the small number the dividend, writing the divisor inside the bracket, putting the quotient below. If names are swapped, ask "which number is the total?" first. Do not mention remainders.

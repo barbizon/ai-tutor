@@ -1,0 +1,273 @@
+steps:
+  - id: s1
+    type: explain
+    title: Network partition
+    term: Network partition
+    body: |
+      A **network partition** is a failure where two parts of a system are both running but cannot talk to each other.
+
+      Example, chat app: servers in two data centers lose the link between them. Both keep running and both have users.
+
+      A partition is not a crash. Nobody is down, so each side may think it is the only one alive. That is what makes it dangerous.
+
+  - id: s2
+    type: explain
+    title: CAP (consistency vs availability)
+    term: CAP (consistency vs availability)
+    body: |
+      **CAP** says: during a partition you must choose. Either refuse some requests to stay correct (consistency), or keep answering and risk stale or conflicting data (availability).
+
+      Example, chat app: during a partition, show possibly old messages (available) or show an error (consistent).
+
+      Scope matters. CAP is about the partition only. It is not "pick two of three" for normal operation, and it says nothing about how fast or how consistent the system is when the network is healthy.
+
+  - id: s3
+    type: choice
+    title: Check - CAP in scope
+    question: A learner says, "Our system is CP, so it is always consistent and never available." What is wrong with that?
+    options:
+      - { key: A, text: "Nothing: CP means consistency and partition tolerance, and availability is always given up." }
+      - { key: B, text: "CAP only describes the choice during a partition. When the network is healthy, the system can be both consistent and available." }
+      - { key: C, text: "CP systems are always eventually consistent, so they are available." }
+    answer: B
+    why: |
+      The trade-off exists only while nodes cannot talk to each other. In normal operation a CP system answers requests and is correct. "Pick two of three" applied to normal operation is a critical misconception.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Strong vs eventual consistency
+    term: Strong vs eventual consistency
+    body: |
+      **Strong** (linearizable) consistency: every read sees the latest write. **Eventual** consistency: replicas agree only after a delay.
+
+      Example, chat app: strong = everyone sees a deleted message vanish at once. Eventual = it disappears from some phones a few seconds later.
+
+      Strong costs latency and availability during a partition. Eventual is cheap and fast but readers may see old data. Choose per piece of data, not per system.
+
+  - id: s5
+    type: explain
+    title: Read-your-writes
+    term: Read-your-writes
+    body: |
+      **Read-your-writes** is a middle ground: you always see your own recent changes, even if others see them later.
+
+      Example, chat app: you rename your profile and never see the old name yourself, while a friend may see it for a few seconds.
+
+      It is cheap and fixes the most visible complaint ("I saved it and it is gone"). Related middle grounds: monotonic reads (you never go back in time) and causal ordering (a reply never appears before its question).
+
+  - id: s6
+    type: explain
+    title: Invariants decide the consistency
+    body: |
+      Start with the **invariant**: a fact that must never be false. Examples: no oversell, balance never negative, one active subscription per user.
+
+      Then ask per invariant: what does a violation cost?
+      - Money, stock, uniqueness: strong consistency, one owner decides.
+      - Counters, feeds, "likes": staleness is fine.
+
+      Strong consistency used everywhere is slow and fragile. Used nowhere, you sell the same item twice.
+
+  - id: s7
+    type: choice
+    title: Check - which needs strong consistency?
+    question: In a shop, which data most needs strong consistency?
+    options:
+      - { key: A, text: "The count of product page views." }
+      - { key: B, text: "The remaining stock of a product with 1 unit left." }
+      - { key: C, text: "The list of recommended products." }
+    answer: B
+    why: |
+      Two buyers reading a stale "1 left" can both buy it, and the invariant "no oversell" breaks. View counts and recommendations tolerate staleness.
+    reason: true
+
+  - id: s8
+    type: explain
+    title: Quorum
+    term: Quorum
+    body: |
+      A **quorum** is a majority of nodes (for example 3 of 5) that must agree. The system tolerates a minority failing, and two sides of a partition cannot both decide, because only one side can hold a majority.
+
+      Example, chat app: a message counts as saved once 3 of 5 servers store it.
+
+      Leader election works the same way: a node becomes leader only with majority votes. Raft and Paxos are the well-known protocols for this. At concept level, that is enough: majority means one decision at a time.
+
+  - id: s9
+    type: choice
+    title: Check - partition with a majority
+    question: A 5-node cluster splits into 3 nodes and 2 nodes. It needs a majority quorum to accept writes. What happens?
+    options:
+      - { key: A, text: "Both sides accept writes, and they merge later." }
+      - { key: B, text: "The 3-node side accepts writes; the 2-node side refuses them." }
+      - { key: C, text: "Both sides refuse writes, because the cluster is split." }
+    answer: B
+    why: |
+      3 of 5 is a majority, 2 of 5 is not. Only one side can decide, so there is no conflicting history. The 2-node side gives up availability to stay correct. This is the CAP choice in action.
+    reason: false
+
+  - id: s10
+    type: explain
+    title: Locks, leases and fencing tokens
+    term: Fencing token
+    body: |
+      A distributed lock or lease gives one worker the right to act for a while. The danger: the holder pauses (a long garbage collection, a slow network), the lease expires, a second worker takes over, then the first wakes up and still acts.
+
+      A **fencing token** fixes this. It is a number that rises with each lock grant, and the resource rejects actions with an older number.
+
+      Example, print queue: worker A (token 7) freezes, B takes over (token 8). A wakes and its write with 7 is refused.
+
+      So a lock alone does not protect an external effect. The resource itself must check the token (or a version number).
+
+  - id: s11
+    type: choice
+    title: Check - lease expiry
+    question: Worker A holds a lease, pauses for 30 seconds, and the lease expires. Worker B gets the lease and writes. Then A wakes up and writes. What stops A's write?
+    options:
+      - { key: A, text: "Nothing needs to: A will check its own lease first and see it is gone." }
+      - { key: B, text: "The storage checks the fencing token: A's token is older than B's, so A's write is rejected." }
+      - { key: C, text: "A longer lease time, such as 10 minutes." }
+    answer: B
+    why: |
+      A does not know it paused, so its own check (A) can pass just before the pause. A longer lease (C) only makes the problem rarer. The resource must reject the older token.
+    reason: true
+
+  - id: s12
+    type: explain
+    title: Clocks cannot order writes
+    body: |
+      Clocks on different machines drift, so "this write has a later timestamp" does not mean it happened later.
+
+      Where correctness depends on order, use logical ordering or a version assigned by the database (an incrementing number, a compare-and-set on the version).
+
+      Wall-clock time is fine for logs, display and expiry hints. It is not fine for deciding which of two concurrent writes wins.
+
+  - id: s13
+    type: explain
+    title: Two-phase commit (2PC)
+    term: Two-phase commit (2PC)
+    body: |
+      **Two-phase commit** lets several databases commit together. A coordinator asks all participants to prepare, then, if all say yes, to commit. It is all-or-nothing.
+
+      Example, two banks: both say "ready", then both commit. If the coordinator vanishes between the phases, both wait holding locks.
+
+      That blocking is the cost: locks held, latency added, and every participant must support it. Many systems avoid it and use a Saga: a chain of local transactions, each with a compensation (an undo step, such as "refund the payment") if a later step fails.
+
+  - id: s14
+    type: explain
+    title: Reservation with expiry
+    term: Reservation with expiry
+    body: |
+      A **reservation with expiry** holds a resource for a short time instead of taking it forever, and releases it automatically if not confirmed.
+
+      Example, cinema: a seat is held for 10 minutes during checkout, then freed.
+
+      It avoids long locks across services. Combined with a Saga: reserve stock, charge payment, confirm the reservation. If the payment fails, release the stock (compensation). If the system crashes, expiry releases it anyway.
+
+      Choosing a mechanism:
+      - Invariant inside one service: a local transaction. Cheapest, strongest.
+      - Spans services, the resource can be held briefly: reservation with expiry.
+      - Spans services, steps can be undone: Saga with compensation.
+      - Rarely, all-or-nothing is a must and all parties support it: 2PC.
+
+  - id: s15
+    type: choice
+    title: Check - pick the mechanism
+    question: |
+      An order needs stock reserved in Inventory and payment taken in Payments. Two separate services, two databases. Payment sometimes fails. Which is the best fit?
+    options:
+      - { key: A, text: "A Saga: reserve stock with an expiry, charge payment, and release the stock if payment fails." }
+      - { key: B, text: "One local transaction, as if both databases were one." }
+      - { key: C, text: "Use timestamps to decide which service wrote last." }
+    answer: A
+    why: |
+      The steps can be undone and the stock can be held briefly, so a reservation plus compensation fits. A local transaction cannot span two databases. Timestamps cannot order writes where correctness depends on it.
+    reason: false
+
+  - id: s16
+    type: example
+    title: Worked example - marketplace
+    body: |
+      Services: Orders, Inventory, Payments.
+      1. "Stock never goes below 0" lives in Inventory only. Strong consistency, a single-owner transaction (`UPDATE ... SET stock = stock - 1 WHERE stock > 0`). During a partition, Inventory refuses sales if its primary is unreachable.
+      2. "A paid order has reserved stock" spans Orders, Inventory and Payments. Use a Saga: reserve stock with a 10-minute expiry, charge payment, confirm. On payment failure, release the stock. Each step has an idempotency key. During a partition the order stays PENDING and expiry frees the stock.
+      3. "An order is charged at most once" lives in Payments. Strong, with a unique key per order. Partition: refuse, do not guess.
+      4. "The order-history list shows recent orders" is eventual, with read-your-writes so the buyer sees their new order. Partition: serve possibly old data.
+
+      Point out: each invariant gets its own level, strong only where money or stock is at stake, and each states what happens in a partition.
+
+  - id: s17
+    type: open
+    kind: practice
+    title: Practice - invariants for a ticketing system
+    task: |
+      Work on a ticketing platform with three services: Events, Seats and Payments.
+
+      Deliverable: an invariant table for this three-service system with partition behavior.
+
+      Format and size: a table with 4-6 rows: invariant | which services it spans | consistency needed (strong or eventual, one line why) | mechanism (single-owner transaction, reservation, or saga) | what happens during a network partition.
+
+      Format example (different topic): "No seat sold twice | Booking only | strong | single database transaction | refuse sales if the leader is unreachable".
+
+      Judged on: each invariant has a justified consistency level and a stated partition behavior; strong consistency is used only where it matters.
+    rubric:
+      - name: Invariants
+        max: 40
+        guidance: Invariants are stated precisely as facts that must never be false, and the services they span are right.
+      - name: Consistency and mechanism
+        max: 30
+        guidance: Strong only where it matters, each with a reason; the mechanism fits the cost and the failure mode.
+      - name: Partition behavior
+        max: 30
+        guidance: Each row says what is refused and what is served stale during a partition. CAP is applied only to the partition.
+    notes: |
+      Practice only, not gated. If CAP is garbled, ask: "what does your system do on a request while the nodes cannot talk to each other?" Equivalent designs are fine.
+
+  - id: s18
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - consistency and coordination design
+    task: |
+      Work on the three-service system in your scenario.
+
+      Deliverable: an invariant table for the system with partition behavior, plus a defense of two tradeoffs and one failure mode.
+
+      Format and size: a table with 4-6 rows: invariant | which services it spans | consistency needed (strong or eventual, one line why) | mechanism (single-owner transaction, reservation, or saga) | what happens during a network partition. Then 4-8 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery. If you use a lock or lease, say how a fencing token or version check protects the external effect.
+
+      Format example (different topic): "No seat sold twice | Booking only | strong | single database transaction | refuse sales if the leader is unreachable".
+
+      Judged on: invariants stated precisely, a justified consistency level per invariant, partition behavior stated, a coordination choice matched to cost and failure modes, and fencing wherever a lock or lease is used.
+    rubric:
+      - name: Invariants
+        max: 20
+        guidance: Precise, stated before any mechanism, with the services each one spans.
+      - name: Consistency levels
+        max: 25
+        guidance: Different levels for different data with reasons; strong only where money, stock or uniqueness is at stake.
+      - name: Partition behavior and CAP
+        max: 20
+        guidance: Each row states what is refused or served stale during a partition. CAP is not applied to normal operation.
+      - name: Coordination choice and fencing
+        max: 20
+        guidance: Single owner, reservation, Saga or 2PC matched to cost and failure modes; compensation defined; fencing token or version check wherever a lock or lease guards an external effect.
+      - name: Tradeoffs and failure mode
+        max: 15
+        guidance: Two tradeoffs defended with reasons and one concrete failure mode with its recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Hotel booking platform with three services: Rooms (availability), Bookings, and Payments. Guests hold a room during checkout. Two data centers serve users, and the link between them sometimes fails. A room must never be double-booked, and a guest must never be charged for a booking that failed.
+      - id: v2
+        scenario: |
+          Shared-wallet app with three services: Wallets (balances), Transfers, and Notifications. Users move money between wallets and get a push message. A balance must never go negative, a transfer must apply exactly once in effect, and a background worker holds a lease to run the nightly interest job.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer: invariants first (v1: no double-booked room, no charge without a confirmed booking; v2: balance never negative, one effect per transfer, interest applied once per night). Strong consistency only for rooms, money and balances; eventual for notifications, search and listings, ideally with read-your-writes. Mechanisms: single-owner transaction inside Rooms or Wallets; v1 reservation with expiry plus Saga (release the room if payment fails); v2 a transfer inside one wallet service or a Saga with compensation and idempotency keys. Partition behavior: refuse writes on the side without the majority or the owner, serve stale reads for non-critical data. For the interest job lease, a fencing token or version check at the database.
+
+      Critical misconceptions (fail the gate):
+      - "Pick two of three" CAP reasoning applied to normal operation.
+      - Trusting a lock or lease alone to protect an external effect.
+      - Using wall-clock time to order concurrent writes where correctness depends on it.
+
+      Do not require quorum math; the concept is enough unless the learner raises it. Equivalent designs are fine. Retest with a different domain, for example booking with holds or a shared wallet.

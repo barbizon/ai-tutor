@@ -1,0 +1,262 @@
+steps:
+  - id: s1
+    type: explain
+    title: Modular monolith vs microservices
+    term: Modular monolith vs microservices
+    body: |
+      A **monolith** is one deployable program. It is a **modular monolith** when it is split into strict internal modules. **Microservices** are many separately deployed programs that talk over the network.
+
+      Example, bookshop: catalog, cart and billing as three modules in one app, versus three apps with their own servers.
+
+      Rule of thumb: a small team with modest load does well with a modular monolith. Microservices add network failures, deployments and monitoring to run. Do not extract a service just because of a bottleneck. Check indexes, caching, background jobs, replicas, team and deployment needs first.
+
+  - id: s2
+    type: choice
+    title: Check - pick a style
+    question: A team of 4 builds a subscription product. Expected load is 20 requests per second at peak. One page is slow. What is the best first move?
+    options:
+      - { key: A, text: "Split the app into six microservices so each part scales alone." }
+      - { key: B, text: "Keep a modular monolith; check the slow page's queries, indexes and caching first." }
+      - { key: C, text: "Rewrite the slow page as a separate service right away." }
+    answer: B
+    why: |
+      With a small team and modest load, the cheapest fix comes first. A and C add operational cost (network calls, deployments, monitoring) before the cause of the slowness is known.
+    reason: true
+
+  - id: s3
+    type: explain
+    title: Coupling vs cohesion
+    term: Coupling vs cohesion
+    body: |
+      **Coupling** is how much one part depends on another's insides. High coupling is bad. **Cohesion** is how well one part's contents belong together. High cohesion is good.
+
+      Example, library: a "fines" module that reads the "loans" tables directly is tightly coupled. One that asks Loans for "overdue days" is not.
+
+      Aim for high cohesion inside a module and low coupling between modules. Dependencies should point one way, and each module hides its internals.
+
+  - id: s4
+    type: explain
+    title: Data ownership
+    term: Data ownership
+    body: |
+      With **data ownership**, every piece of data is written by exactly one module. That module exposes behavior (calls), never its tables.
+
+      Example, library: only Loans writes the loans table. Reports must ask Loans, or keep its own copy fed by Loans' events.
+
+      Cross-module facts travel as explicit calls or events. For example, Billing emits PaymentSucceeded, Subscriptions activates and emits SubscriptionActivated, and Notifications consumes it. A side concern failing (email) must not roll back the core action.
+
+  - id: s5
+    type: choice
+    title: Check - spot the violation
+    question: Which design breaks data ownership?
+    options:
+      - { key: A, text: "Reports calls Billing's API to get monthly totals." }
+      - { key: B, text: "Reports runs SQL joins directly on Billing's invoices table." }
+      - { key: C, text: "Reports keeps its own table, updated from Billing's PaymentSucceeded events." }
+    answer: B
+    why: |
+      B reaches into tables another module owns, so Billing can never change its schema safely. A and C use a call or an event; C also keeps its own copy, which is fine.
+    reason: false
+
+  - id: s6
+    type: explain
+    title: Sync vs async and freshness
+    term: Freshness target
+    body: |
+      Use **synchronous** calls when the caller needs the answer now (login). Use **asynchronous** work when it can finish later (welcome email, reporting).
+
+      Async needs a **freshness target**: how old data may be when read, as a number. Example, library: "the overdue report may lag loans by up to 30 seconds."
+
+      Backlog = (arrival rate - processing rate) x time. If rates are equal, the backlog never drains. Catching up needs spare capacity.
+
+  - id: s7
+    type: short
+    title: Check - backlog after an outage
+    question: "Events arrive at 100 per second. Your worker is down for 120 seconds. How many events are waiting when it restarts?"
+    accept:
+      - { number: 12000, tolerance: 0 }
+    why: |
+      While the worker is down, nothing is processed: 100 x 120 = 12,000. If the worker handles 100 per second it only keeps pace and never drains this backlog. It needs spare capacity, for example 150 per second drains it at 50 per second, so 240 seconds.
+
+  - id: s8
+    type: short
+    title: Check - drain time
+    question: "Backlog is 12,000. Arrivals continue at 100 per second. The worker now processes 150 per second. How many seconds to drain it?"
+    accept:
+      - { number: 240, tolerance: 0 }
+    why: |
+      Net drain rate is 150 - 100 = 50 per second. 12,000 / 50 = 240 seconds. Compare this with the freshness target to see if it is met.
+
+  - id: s9
+    type: explain
+    title: Transactional outbox
+    term: Transactional outbox
+    body: |
+      With a **transactional outbox**, you write the business change and an "event to send" row in one local transaction (an all-or-nothing database change). A relay publishes the row later and marks it sent. An event is a fact that already happened, such as "BookBorrowed".
+
+      Example, library: borrowing a book saves the loan and a BookBorrowed outbox row together. A relay sends it to the email module.
+
+      Why: saving first and publishing second can lose the event if you crash between them. Relay retries mean duplicates, so consumers must be idempotent. The price is eventual consistency.
+
+  - id: s10
+    type: choice
+    title: Check - why the outbox
+    question: The app saves a loan, then publishes BookBorrowed, and crashes between the two. What does an outbox fix?
+    options:
+      - { key: A, text: "The event is saved with the loan, so the relay still publishes it after restart." }
+      - { key: B, text: "The event is guaranteed to be delivered exactly once." }
+      - { key: C, text: "Consumers no longer need to handle duplicates." }
+    answer: A
+    why: |
+      The outbox makes the handoff durable. The relay may publish twice (crash after publish, before marking sent), so consumers must still be idempotent. B and C are the tempting mistake.
+    reason: false
+
+  - id: s11
+    type: explain
+    title: Idempotency key
+    term: Idempotency key
+    body: |
+      An **idempotency key** is a unique ID sent with a request so the receiver recognises a repeat and returns the first result instead of acting again.
+
+      Example, library kiosk: a borrow request with key K1 sent twice (network retry) creates one loan.
+
+      Use a stable ID for the logical operation (one purchase, one refund), saved before the first call. A provider reference is not automatically an idempotency key. The contract must say so, and keys are usually honored only within a time window.
+
+  - id: s12
+    type: explain
+    title: Lease
+    term: Lease
+    body: |
+      A **lease** is a time-limited claim on a job. If the owner stalls past expiry, another worker may take over.
+
+      Example, print queue: a worker holds job 7 for 60 s. With no heartbeat the lease expires and another worker takes it.
+
+      Take it with an atomic conditional update and check the affected rows, for example:
+      `UPDATE refunds SET status='PROCESSING', owner=:tok, claimed_at=now() WHERE refund_id=:id AND status='REFUND_PENDING'`
+
+      Warning: a lease does not stop a stale worker. If it froze past expiry and wakes up, it may still call the provider. An ownership token guards local writes. Provider idempotency protects the external effect.
+
+  - id: s13
+    type: choice
+    title: Check - the frozen worker
+    question: Worker A claims a refund with a lease, calls the payment provider, then freezes past its lease. Worker B takes over. What protects the customer from two refunds?
+    options:
+      - { key: A, text: "A stricter database lock on the refund row." }
+      - { key: B, text: "Both workers use the same idempotency key for that refund, so the provider acts once." }
+      - { key: C, text: "A shorter lease, so B starts sooner." }
+    answer: B
+    why: |
+      The duplicate happens outside your database, so a local lock or lease cannot stop it. A stable key the provider honors does. A shorter lease makes overlap more likely.
+    reason: true
+
+  - id: s14
+    type: explain
+    title: Saga and compensation
+    term: Saga and compensation
+    body: |
+      A **saga** is a multi-step workflow made of local steps. If a later step fails permanently, a **compensation** (a new step) undoes an earlier one, such as a refund.
+
+      Example, trip booking: flight booked, hotel fails permanently, so the flight is cancelled by a compensating step.
+
+      A database transaction cannot roll back an external charge or email. So a saga is a durable workflow: retries for temporary failures, compensation for permanent ones. A refund is itself an operation that can fail or be unknown.
+
+  - id: s15
+    type: explain
+    title: Money movement and unknown outcomes
+    body: |
+      Rules for any step that moves money:
+      - Persist the logical purchase, payment and refund IDs before any external call.
+      - Separate confirmed success, confirmed failure and **unknown**. A timeout is unknown, not failed.
+      - Retry unknown with the same verified idempotency key, or reconcile through status lookup, webhooks or safe replay.
+      - With no reliable guarantee, never blindly retry an ambiguous money movement. Use bounded backoff, monitoring and escalation to a person.
+      - Refund only after a confirmed charge and a permanent activation failure under the stated policy. Track the refund to a confirmed outcome.
+      - Tell the customer the truth about unresolved money.
+
+  - id: s16
+    type: example
+    title: Worked example - subscription purchase
+    body: |
+      Billing charges, Subscriptions activates, Notifications emails.
+      1. **Happy path.** Save purchase P1 and payment ID (state PAYMENT_PENDING). Charge with key P1-pay. Confirmed: state PAID_PENDING_ACTIVATION. Activate; write COMPLETED plus an outbox row in one transaction. Notifications gets the event later.
+      2. **Crash after the charge.** On restart, state is PAYMENT_PENDING. The next safe action is to retry the charge with the same key P1-pay. The provider returns the first result, so there is no double charge.
+      3. **Activation fails permanently.** State becomes ACTIVATION_FAILED. Under policy, create refund R1 (REFUND_PENDING). A worker claims it atomically with a lease and token.
+      4. **Refund times out.** State REFUND_UNKNOWN. Next safe action: retry with key R1-refund, or look up its status. Never create a second refund ID.
+      5. **Still unresolved.** After bounded retries, MANUAL_INTERVENTION. The customer is told the refund is being processed, not that it is done.
+
+      Point out at each step: what is persisted, what is known, and the next safe action.
+
+  - id: s17
+    type: open
+    kind: practice
+    title: Practice - state model for a ticket booking
+    task: |
+      Scenario: a ticket shop charges a card, then reserves a seat with a partner system. If the seat can never be reserved, the customer is refunded.
+
+      Deliverable: a state table for the purchase-to-reservation workflow with a refund path.
+
+      Format and size: 6-9 rows, each with state, what is known, and next safe action; then 4-6 numbered steps for claim, lease and duplicate-charge protection.
+
+      Format example (different topic): "State: ORDER_PAID_PENDING_SHIPMENT -> next safe action: retry shipping with the same operation ID".
+
+      Judged on: timeouts are treated as unknown; every state has a next safe action; operation IDs are saved before external calls.
+    rubric:
+      - name: States and next actions
+        max: 60
+        guidance: Distinguishes unknown from failed for charge and refund; every state has a next safe action; refund only after confirmed charge and permanent failure.
+      - name: Duplicate protection
+        max: 40
+        guidance: Operation IDs saved first; stable idempotency key; atomic claim with lease and ownership token.
+    notes: |
+      Practice only. Accept equivalent models. If the learner says an atomic claim is enough, ask what happens if the worker freezes after calling the provider.
+
+  - id: s18
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - boundaries and a reliable workflow
+    task: |
+      Work on the product in your scenario.
+
+      Deliverable: a design packet with four parts: (1) style choice, (2) two alternative decompositions, (3) four interactions with a backlog calculation, (4) a workflow with a state model and a compensation path.
+
+      Format and size: (1) 3-5 sentences naming the style, tied to team, load and ops cost. (2) Two lists of modules with the data each owns, plus 3-4 lines comparing operational tradeoffs. (3) Four interactions tagged sync or async with a freshness number, plus one backlog calculation after a two-minute worker outage showing rates and arithmetic. (4) A table of states with next safe action, and 5-8 numbered steps covering claim, lease, duplicate protection, unknown outcomes, crash recovery and compensation.
+
+      Format example (different topic): "Interaction: cart total shown at checkout | sync | needs answer now, < 300 ms" or "State: ORDER_PAID_PENDING_SHIPMENT -> next safe action: retry shipping with the same operation ID".
+
+      Judged on: each choice is justified by team, load and failure behavior; timeouts are treated as unknown; every state has a next safe action.
+    rubric:
+      - name: Style and decomposition
+        max: 25
+        guidance: Style tied to team, load and ops cost with an alternative compared; each module owns its data; no cross-module table access; side effects cannot roll back the core action.
+      - name: Sync/async and arithmetic
+        max: 20
+        guidance: Each interaction justified, with a freshness number; backlog arithmetic correct; notes spare capacity is needed to recover.
+      - name: Workflow and state model
+        max: 40
+        guidance: Operation IDs persisted first; timeouts unknown; verified idempotency key; atomic claim with lease and ownership token; outbox or equivalent with idempotent consumers; compensation with its own recovery; every state has a next safe action.
+      - name: Tradeoffs and failure mode
+        max: 15
+        guidance: At least two tradeoffs defended with reasons; one concrete failure mode with its recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Marketplace payouts. Sellers complete orders; the platform pays each seller through an external payout provider. Team of 5, about 30 payouts per minute at peak, 8 per minute average. The payout worker processes 40 per minute. If the seller's bank account is permanently invalid, the money returns to the platform and the buyer-facing order is marked "payout failed" for manual handling. Sellers must see payout status within 1 minute.
+      - id: v2
+        scenario: |
+          Concert ticket booking. A customer pays by card; the system then reserves seats with a venue partner's API and emails the tickets. Team of 6, 50 bookings per minute average, 400 per minute when sales open. If seats can never be reserved, the customer is refunded through the card provider. The provider supports idempotency keys valid for 24 hours. Tickets must show in the account within 30 seconds of payment.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer: modular monolith justified by small team and modest load; compared with a services split on operational cost. Each module owns its data; others use calls or events. Email or notification failure never rolls back the core action.
+
+      Arithmetic: v1 outage of 2 min at 30/min arrival is 60 events if arrivals are at peak; recovery uses spare capacity 40 - 30 = 10 per minute, so 6 minutes. Equal rates never drain. v2: 2 min at 400/min = 800 backlog; check against the 30 s target, which an outage breaks, so state it or add capacity. Accept stated assumptions about rates.
+
+      Workflow: persist purchase, payment and refund IDs first; charge/payout confirmed, failed or unknown; a timeout is unknown. Atomic conditional claim with affected-row check; lease with takeover; ownership token for local writes; provider idempotency protects the external call from a stale worker. Compensation (refund or payout recovery) is itself tracked to a confirmed outcome, with manual intervention after bounded retries. Accept equivalent models (separate tables, one workflow row, persisted step outputs). A different safe policy such as manual review is fine if justified. Do not add unannounced requirements. A retry with a stable key can be safe without querying first when the contract is verified.
+
+      Critical misconceptions (fail the gate):
+      - Believing a database transaction can undo an external charge or email.
+      - Blindly retrying an ambiguous money movement with no provider guarantee or reconciliation.
+      - Assuming an atomic claim or lease alone prevents every duplicate external call.
+      - Refunding before the charge is confirmed, or losing track of an unconfirmed refund.
+
+      Retest with a fresh scenario (for example a ticket marketplace or a ride-share payout), never the same one.

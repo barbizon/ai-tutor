@@ -1,0 +1,183 @@
+steps:
+  - id: s1
+    type: explain
+    title: Multiplication fact
+    term: Multiplication fact
+    body: |
+      A **multiplication fact** is a times table fact: *number of groups times size of one group equals total*.
+
+      Example: 4 x 3 = 12. That means 4 groups of 3 make 12.
+
+      You already know many of these from your times tables. Today they help you divide.
+
+  - id: s2
+    type: explain
+    title: Division fact
+    term: Division fact
+    body: |
+      A **division fact** is a division written with the sign **÷**. It means "divided by".
+
+      Example: 12 ÷ 3 = 4. That means 12 split into groups of 3 gives 4 groups. It also means 12 shared between 3 children gives 4 each.
+
+      The total always comes first: 12 ÷ 3, not 3 ÷ 12. The total is what we start with and split up.
+
+  - id: s3
+    type: choice
+    title: Check - which number comes first?
+    question: 20 stickers are put in packs of 5. Which division fact matches the story?
+    options:
+      - { key: A, text: "5 ÷ 20 = 4" }
+      - { key: B, text: "20 ÷ 5 = 4" }
+      - { key: C, text: "4 ÷ 20 = 5" }
+    answer: B
+    why: |
+      We start with 20 stickers and split them into packs of 5, so 20 comes first: 20 ÷ 5 = 4 packs. A and C start with a small number, but you cannot split 5 stickers into packs of 20 and get 4.
+    reason: false
+
+  - id: s4
+    type: example
+    title: Worked example - divide with a times table
+    body: |
+      28 apples are put in bags of 4. How many bags? We write 28 ÷ 4.
+
+      Trick: turn it into a question about times. **4 times what makes 28?**
+      1. Count up the 4 table: 4, 8, 12, 16, 20, 24, 28. That is the 7th number.
+      2. So 4 x 7 = 28.
+      3. So 28 ÷ 4 = 7. Seven bags.
+
+      Division undoes multiplication. 7 groups of 4 make 28, so 28 split into groups of 4 gives 7 groups.
+
+  - id: s5
+    type: short
+    title: Check - use the times table
+    question: "35 ÷ 5 = ? (Hint: 5 times what makes 35?)"
+    accept:
+      - { number: 7, tolerance: 0 }
+    why: |
+      5 x 7 = 35, so 35 ÷ 5 = 7.
+
+  - id: s6
+    type: short
+    title: Check - one more
+    question: "54 ÷ 6 = ?"
+    accept:
+      - { number: 9, tolerance: 0 }
+    why: |
+      6 x 9 = 54, so 54 ÷ 6 = 9. If you did not know it, count up in sixes: 6, 12, 18, 24, 30, 36, 42, 48, 54. That is the 9th number.
+
+  - id: s7
+    type: explain
+    title: Fact family
+    term: Fact family
+    body: |
+      A **fact family** is all the multiplication facts and division facts that use the same three numbers.
+
+      Example with 3, 4 and 12:
+      - 3 x 4 = 12
+      - 4 x 3 = 12
+      - 12 ÷ 3 = 4
+      - 12 ÷ 4 = 3
+
+      The biggest number is the total. It is the answer of the multiplications and the first number of the divisions. One multiplication fact gives you all four.
+
+      Same story in two ways: 12 cookies shared between 3 children is 4 each (12 ÷ 3 = 4). 12 cookies with 4 on each plate is 3 plates (12 ÷ 4 = 3).
+
+  - id: s8
+    type: choice
+    title: Check - which fact is in the family?
+    question: The fact family of 6, 7 and 42 has 6 x 7 = 42, 7 x 6 = 42 and 42 ÷ 6 = 7. Which fact is the fourth?
+    options:
+      - { key: A, text: "6 ÷ 42 = 7" }
+      - { key: B, text: "42 ÷ 7 = 6" }
+      - { key: C, text: "7 ÷ 6 = 42" }
+    answer: B
+    why: |
+      The two divisions divide the total 42 by each small number: 42 ÷ 6 = 7 and 42 ÷ 7 = 6. A and C put a small number first, so they are not true.
+    reason: true
+
+  - id: s9
+    type: example
+    title: Worked example - a family with a repeat
+    body: |
+      Take 3, 3 and 9. Both small numbers are the same.
+      - 3 x 3 = 9
+      - 9 ÷ 3 = 3
+
+      There are only two facts, because swapping the 3s changes nothing. This happens with 4, 4, 16 and 5, 5, 25 too.
+
+  - id: s10
+    type: short
+    title: Check - complete the family
+    question: "The family of 8, 9 and 72 has 8 x 9 = 72, 9 x 8 = 72, 72 ÷ 8 = ?  What is the answer to 72 ÷ 8?"
+    accept:
+      - { number: 9, tolerance: 0 }
+    why: |
+      8 x 9 = 72, so 72 ÷ 8 = 9. The other division is 72 ÷ 9 = 8.
+
+  - id: s11
+    type: open
+    kind: practice
+    title: Practice - a fact family
+    task: |
+      Numbers to use: 4, 7 and 28. Then solve 36 ÷ 4.
+
+      Deliverable: write a full fact family for three given numbers and solve one division question with a times table fact.
+
+      Format and size: 4 lines for the fact family (two multiplication facts, two division facts), then 2 lines for the division question: the question "? times the divider makes the total", and the answer. Add one sentence saying what the story could be.
+
+      Format example (different topic): "Numbers 2, 9, 18: 2 x 9 = 18, 9 x 2 = 18, 18 ÷ 2 = 9, 18 ÷ 9 = 2."
+
+      Judged on: all four facts are correct and use the same three numbers, the total comes first in the division facts, and the division answer is found with a times table fact.
+    rubric:
+      - name: Fact family
+        max: 60
+        guidance: Four correct facts from 4, 7 and 28, with 28 first in both divisions.
+      - name: Division with times table
+        max: 40
+        guidance: Asks "4 times what makes 36?", finds 4 x 9 = 36, answers 9; adds a sensible story.
+    notes: |
+      Practice only, not gated. If the learner puts a small number first, go back to the story (28 things are split up). Counting up in steps is fine.
+
+  - id: s12
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - fact families and division
+    task: |
+      Work with the numbers and the story in your scenario.
+
+      Deliverable: a fact family for the three numbers, one division question solved with a times table fact, and a short explanation of why multiplication helps you divide.
+
+      Format and size: 4 lines for the fact family (two multiplication facts, two division facts). Then 3 lines for the division question: the question "? times the divider makes the total", the times table fact, and the answer. Then 2-3 sentences of explanation that use your story.
+
+      Format example (different topic): "Numbers 2, 9, 18: 2 x 9 = 18, 9 x 2 = 18, 18 ÷ 2 = 9, 18 ÷ 9 = 2. Question 40 ÷ 5: 5 times what makes 40? 5 x 8 = 40, so the answer is 8. Explanation: 8 groups of 5 make 40, so 40 split into groups of 5 gives 8 groups."
+
+      Judged on: a correct fact family with the total first in each division fact; a division answer found with a correct times table fact; an explanation that links groups and total in the story.
+    rubric:
+      - name: Fact family
+        max: 40
+        guidance: Two correct multiplications and two correct divisions from the same three numbers; the total comes first in each division fact. A same-number family may have two facts if the learner notices it.
+      - name: Division with times table
+        max: 35
+        guidance: Turns the division into "what times the divider makes the total", gives a correct multiplication fact and the correct answer.
+      - name: Explanation
+        max: 25
+        guidance: Says that groups times size makes the total and that division goes back to the groups or the size; uses the story. Plain words are fine; the names dividend, divisor and quotient are not needed.
+    variants:
+      - id: v1
+        scenario: |
+          Numbers: 6, 7 and 42. Story: 42 chairs are set in rows of 6. Division question: 56 ÷ 8 (56 stickers in packs of 8).
+      - id: v2
+        scenario: |
+          Numbers: 8, 9 and 72. Story: 72 pencils are shared between 9 children. Division question: 48 ÷ 6 (48 eggs in boxes of 6).
+    notes: |
+      Tutor only. Strong answer: four correct facts, total first in both divisions, division solved by asking "what times the divider makes the total", and an explanation linking groups and total.
+
+      v1: 6 x 7 = 42, 7 x 6 = 42, 42 ÷ 6 = 7, 42 ÷ 7 = 6; 56 ÷ 8 = 7 because 8 x 7 = 56.
+      v2: 8 x 9 = 72, 9 x 8 = 72, 72 ÷ 8 = 9, 72 ÷ 9 = 8; 48 ÷ 6 = 8 because 6 x 8 = 48.
+
+      Critical misconceptions (fail the gate):
+      - A small number first in a division fact, or numbers from different families in one family.
+      - Guessing a division answer with no link to multiplication, or thinking 12 ÷ 3 and 3 ÷ 12 are the same.
+
+      If the learner does not know a times table fact, let them count up in steps; that is fine. Do not require the words dividend, divisor, quotient. Retest with different numbers and a different story, for example 54 stickers in packs of 6, or 35 chairs in rows of 5.

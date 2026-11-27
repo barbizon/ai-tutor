@@ -1,0 +1,252 @@
+steps:
+  - id: s1
+    type: explain
+    title: Region
+    term: Region
+    body: |
+      A **region** is a geographic cluster of data centers. Regions fail independently, so a fire or network cut in one does not take down another.
+
+      Example, cloud: "eu-west" and "us-east".
+
+      Why go multi-region: lower latency for far-away users, availability beyond one region, and legal rules about where data may live. The price is extra cost and much harder state management.
+
+  - id: s2
+    type: explain
+    title: Active-passive
+    term: Active-passive
+    body: |
+      **Active-passive**: one region serves traffic, another is a standby that takes over on failure.
+
+      Example, chat app: Europe serves everyone, a copy sits idle in the US.
+
+      It is simpler, because only one region writes. But failover takes time (that is your RTO), and with asynchronous replication recent writes may be lost (RPO above zero).
+
+  - id: s3
+    type: explain
+    title: Active-active
+    term: Active-active
+    body: |
+      **Active-active**: several regions serve at the same time. State must be partitioned, or conflicts must be resolved.
+
+      Example, chat app: EU users go to the EU region, US users go to the US region.
+
+      Users get low latency and a failure affects less traffic. The hard part is state: two regions must never write the same data without a plan.
+
+  - id: s4
+    type: choice
+    title: Check - which topology?
+    question: A team needs a simple design. One region is enough for latency, but they want to survive a regional outage with a few minutes of downtime. Which topology fits best?
+    options:
+      - { key: A, text: "Active-active with every region writing all data." }
+      - { key: B, text: "Active-passive with a standby region." }
+      - { key: C, text: "A single region with more servers." }
+    answer: B
+    why: |
+      A standby region survives a regional outage with one writer, which keeps state simple. A adds conflict problems they do not need. C does not survive a region failure, because more servers in the same region fail together.
+    reason: false
+
+  - id: s5
+    type: explain
+    title: Synchronous vs asynchronous replication
+    term: Synchronous vs asynchronous replication
+    body: |
+      **Synchronous** replication waits for the copy before confirming a write. No data is lost, but every write is slower (it waits for the distant region).
+
+      **Asynchronous** replication confirms first and copies later. Writes are fast, but recent writes can be lost if the primary dies before copying.
+
+      Example, chat app: the async copy lags 2 seconds, so a crash loses up to 2 seconds of messages.
+
+      So "zero data loss" with async replication is a false claim. RPO is about the replication lag.
+
+  - id: s6
+    type: choice
+    title: Check - replication and loss
+    question: A design uses asynchronous replication to a second region with a typical lag of 5 seconds. The primary region is destroyed. What is the realistic RPO?
+    options:
+      - { key: A, text: "Zero, because the data is replicated." }
+      - { key: B, text: "Up to about 5 seconds of writes, possibly more if the lag was higher." }
+      - { key: C, text: "Exactly the RTO." }
+    answer: B
+    why: |
+      Async copies trail the primary, so writes in the lag window are lost. RPO is how much data you can lose; RTO is how long you are down. They are different numbers.
+    reason: true
+
+  - id: s7
+    type: explain
+    title: Conflict resolution
+    term: Conflict resolution
+    body: |
+      **Conflict resolution** is what you do when two regions change the same data. Options:
+      - **Last-write-wins**: simple, but one change is silently lost.
+      - **Versions or CRDTs**: track versions or use data types that merge automatically (concept level: counters and sets can merge without loss).
+
+      Example: two phones rename a contact; last-write-wins keeps one name and drops the other.
+
+      Active-active with concurrent writes to the same data and no conflict strategy is a critical mistake.
+
+  - id: s8
+    type: explain
+    title: Home region
+    term: Home region
+    body: |
+      A **home region** is the one region that takes the writes for a given user or tenant.
+
+      Example, chat app: a French user's home region is EU, so all their writes go to the EU.
+
+      This avoids conflicts, because each record has a single writer. Reads can be served near the user, but may be stale. For read-your-writes, use sticky routing: after a write, send that user's reads to the home region.
+
+  - id: s9
+    type: choice
+    title: Check - avoid conflicts
+    question: An active-active SaaS lets any region write any customer's data. Two regions edit the same invoice at the same time. What is the cleanest fix?
+    options:
+      - { key: A, text: "Give each customer a home region that takes all writes for that customer." }
+      - { key: B, text: "Use last-write-wins everywhere and accept it." }
+      - { key: C, text: "Switch to asynchronous replication." }
+    answer: A
+    why: |
+      A single writer per record removes the conflict. B hides it by losing one edit silently (acceptable only for low-value data). C changes timing, not the fact that two writers exist.
+    reason: false
+
+  - id: s10
+    type: explain
+    title: Split-brain
+    term: Split-brain
+    body: |
+      **Split-brain** happens when two regions both think they are the primary and both accept writes. Data diverges and is hard to merge.
+
+      Example: during a network cut, both regions accept the same username for different people.
+
+      Prevention: a single writer, and **fencing**: before promoting the standby, make sure the old primary can no longer write (cut its access, revoke its lease). Failover sequence: detect, fence the old primary, promote the standby, switch traffic (DNS or traffic manager), later fail back carefully.
+
+  - id: s11
+    type: choice
+    title: Check - safe failover order
+    question: The primary region looks unreachable. What should happen first?
+    options:
+      - { key: A, text: "Promote the standby and switch DNS right away." }
+      - { key: B, text: "Fence the old primary so it cannot accept writes, then promote the standby." }
+      - { key: C, text: "Let both regions accept writes until the network recovers." }
+    answer: B
+    why: |
+      "Unreachable" may only mean a network cut; the old primary could still be writing. Fence first, then promote. A risks split-brain, and C creates it on purpose.
+    reason: false
+
+  - id: s12
+    type: explain
+    title: Data residency
+    term: Data residency
+    body: |
+      **Data residency** means legal or contractual rules on where data may be stored or processed. It includes backups, logs and analytics, not only the main database.
+
+      Example: "EU customer data stays in the EU."
+
+      Design for it: pin each tenant to a region, list which data classes may cross regions, and check what leaves by side doors. A backup copied to a US region or logs with personal data shipped to a US tool breaks the rule.
+
+  - id: s13
+    type: choice
+    title: Check - residency leak
+    question: A team stores EU customers' database only in the EU. Backups go to a US region for cheaper storage and application logs with emails go to a global logging service. Is residency respected?
+    options:
+      - { key: A, text: "Yes, the main database is the data that matters." }
+      - { key: B, text: "No, backups and logs holding personal data also fall under the rule." }
+      - { key: C, text: "Yes, if the backups are encrypted, the location never matters." }
+    answer: B
+    why: |
+      Residency covers every copy of personal data. Encryption may help with risk, but it does not by itself satisfy a location rule; check the actual legal terms.
+    reason: true
+
+  - id: s14
+    type: explain
+    title: Disaster recovery
+    body: |
+      **Disaster recovery** only counts if it is tested.
+      - Set **RTO** (how long you can be down) and **RPO** (how much data you can lose) per system.
+      - Keep backups, and run restore drills: a backup you never restored is a hope, not a backup.
+      - Write runbooks, and rehearse failover and failback.
+      - Check for shared global dependencies (one DNS, identity or config service) that fail every region at once.
+      - Count the cost: duplicated capacity and cross-region transfer fees.
+
+  - id: s15
+    type: example
+    title: Worked example - SaaS with EU and US customers
+    body: |
+      Goals: EU data stays in the EU, RTO 15 min, RPO 1 min, EU users under 100 ms.
+
+      Option 1, active-passive per region pair: EU primary with an EU standby in another EU region; same for the US. Async replication, lag about 5 s, so RPO about 5 s. Failover: detect, fence, promote, switch DNS, about 10 min. Cost: idle standby capacity.
+
+      Option 2, active-active by tenant home region: each tenant is pinned to EU or US and writes only there. No cross-region conflicts. Cheaper per tenant but a regional outage needs a standby anyway for those tenants.
+
+      Regional outage trace: EU primary fails, fence it, promote the EU standby, up to 5 s of writes lost, US untouched.
+      Stale-read trace: a user updates a profile in the EU home region; a read from a nearby replica 2 s later shows the old value. Fix: sticky routing to the home region after a write.
+
+      Point out where the single writer is, what RPO is, and that backups stay in the EU.
+
+  - id: s16
+    type: open
+    kind: practice
+    title: Practice - compare two topologies
+    task: |
+      Scenario: a B2B invoicing SaaS with customers in the EU and the US. EU customer data must stay in the EU. Goals: RTO 15 minutes, RPO 1 minute, p95 latency under 150 ms for users in both areas.
+
+      Deliverable: a comparison of active-passive and active-active, ending in a recommendation.
+
+      Format and size: a table with 2 columns (one per option) and rows: topology, replication, failover steps, RTO, RPO, residency handling, cost; then a 3-line recommendation tied to the stated goals.
+
+      Format example (different topic): "Row: failover steps | Option A: detect, fence the old primary, promote standby, switch DNS (about 10 min)".
+
+      Judged on: each row is concrete and numeric where possible; the recommendation follows from goals; split-brain is addressed.
+    rubric:
+      - name: Comparison rows
+        max: 60
+        guidance: Every row filled, concrete and numeric where possible; replication type matches the claimed RPO; residency covers backups and logs.
+      - name: Recommendation and split-brain
+        max: 40
+        guidance: Recommendation follows from the goals; failover includes fencing or a single writer; conflict strategy for active-active.
+    notes: |
+      Practice only. If conflict handling is skipped, ask what happens when the same record is edited in two regions at once. Do not require specific cloud products.
+
+  - id: s17
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - choose a global topology
+    task: |
+      Work on the product in your scenario.
+
+      Deliverable: a comparison of active-passive and active-active for this product, ending in a recommendation, plus a defense of two tradeoffs and one failure mode.
+
+      Format and size: a table with 2 columns (one per option) and rows: topology, replication, failover steps, RTO, RPO, residency handling, cost; then a 3-line recommendation tied to the stated goals; then 4-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
+
+      Format example (different topic): "Row: failover steps | Option A: detect, fence the old primary, promote standby, switch DNS (about 10 min)".
+
+      Judged on: each row is concrete and numeric where possible; the recommendation follows from goals; split-brain is addressed; tradeoffs and the failure mode are defended.
+    rubric:
+      - name: Topology tied to goals
+        max: 25
+        guidance: Recommendation follows from the stated RTO, RPO, latency and residency goals; rows are concrete and numeric.
+      - name: State and replication
+        max: 25
+        guidance: A single writer, home region or conflict strategy for every piece of replicated state; replication type matches the claimed RPO (no zero loss with async).
+      - name: Failover and residency
+        max: 25
+        guidance: Failover sequence prevents split-brain (fencing, single writer); backups and logs respect residency; restore and failover drills are mentioned.
+      - name: Tradeoffs and failure mode
+        max: 25
+        guidance: Two tradeoffs defended with reasons, cost acknowledged; one concrete failure mode with its recovery.
+    variants:
+      - id: v1
+        scenario: |
+          A chat service with 20 million users in Europe, North America and Asia. Goals: RTO 5 minutes, RPO 10 seconds, message delivery p95 under 200 ms. Users in the EU must have their messages stored in the EU. Budget allows roughly 1.5x the cost of a single region.
+      - id: v2
+        scenario: |
+          A financial ledger for a payments company with customers in the UK and the US. Goals: RTO 30 minutes, RPO 0 for committed transactions, balances must never be wrong. UK customer records and their backups must stay in the UK. Latency for users: p95 under 400 ms. Cost matters less than correctness.
+    notes: |
+      Tutor only. Strong answers tie topology to the numbers: for v1 a home-region active-active by user with async replication within a region pair fits RPO 10 s only if lag is below that; for v2 RPO 0 needs synchronous replication (within a region pair close together, or a single writer with sync standby), accepting slower writes; active-active with concurrent ledger writes is wrong. Failover must fence the old primary. Backups and logs must respect residency. Restore drills and runbooks should be named, plus cost (duplicated capacity, transfer fees).
+
+      Critical misconceptions (fail the gate):
+      - active-active with concurrent writes to the same data and no conflict strategy;
+      - claiming zero data loss with asynchronous replication;
+      - ignoring residency rules for logs or backups holding personal data.
+
+      Do not require specific cloud products. Equivalent designs are fine. On a retest use a different product (not chat or ledger again).

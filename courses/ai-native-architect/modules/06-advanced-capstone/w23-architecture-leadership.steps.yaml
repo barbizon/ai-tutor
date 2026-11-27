@@ -1,0 +1,209 @@
+steps:
+  - id: s1
+    type: explain
+    title: Design review facilitation
+    term: Design review facilitation
+    body: |
+      **Design review facilitation** is the work of making a review useful. The facilitator prepares, sets the criteria up front, keeps the meeting on topic, and records outcomes and owners.
+
+      Example: a reviewer opens with "we judge against the three agreed criteria: cost, on-call effort, data safety."
+
+      Before the meeting: everyone reads the design. Agree the criteria first (the checklist in `templates/design-review-checklist.md` is a good start). In the meeting: grade each finding by severity, so a data-loss risk is not argued at the same weight as a naming nit. At the end: write down the decision and who owns each action.
+
+  - id: s2
+    type: choice
+    title: Check - what makes a review work
+    question: Which opening best sets up a productive design review?
+    options:
+      - { key: A, text: "\"Let's go through the document page by page and see what people think.\"" }
+      - { key: B, text: "\"We have 30 minutes. We judge cost, speed and risk. Sam decides. Findings are graded by severity.\"" }
+      - { key: C, text: "\"The senior engineers will give feedback first, then we will see.\"" }
+    answer: B
+    why: |
+      B names the time, the criteria, the decision owner and how findings are graded. A has no criteria, so the loudest opinion wins. C ties the review to seniority, not to the design.
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Goals vs positions
+    term: Goals vs positions
+    body: |
+      A **position** is what someone demands. The **goal** is why they want it. Resolve conflicts at the goal level.
+
+      Example: "use queue X" is a position. "We need to be on-call-friendly" is the goal behind it.
+
+      Two positions can look opposed while the goals are compatible. Ask "what problem does that solve for you?" until you hear the goal. Then look for the shared constraint and make the tradeoffs visible.
+
+  - id: s4
+    type: choice
+    title: Check - find the goal
+    question: |
+      Team A insists on a managed message broker. Team B insists on running its own. Which question is most likely to resolve it?
+    options:
+      - { key: A, text: "\"Which of you has more years of experience with brokers?\"" }
+      - { key: B, text: "\"What do you each need the broker to guarantee, and who gets paged when it breaks?\"" }
+      - { key: C, text: "\"Can we vote and move on?\"" }
+    answer: B
+    why: |
+      B asks for the goals (guarantees, operational load). Experience (A) is an appeal to authority, and a vote (C) skips the reasons, so the losing side keeps the same goal unaddressed.
+    reason: true
+
+  - id: s5
+    type: explain
+    title: Decision rights (RACI, decision log)
+    term: Decision rights (RACI, decision log)
+    body: |
+      **Decision rights** say who decides, who is consulted and who is informed. Write them down (a RACI table) and log each decision (a decision log).
+
+      Example: a table where the tech lead decides and ops is consulted.
+
+      Without it, a review ends with "we all agree, sort of" and the same debate returns next month. One named decider, a date, and a log entry with the reason end that.
+
+  - id: s6
+    type: explain
+    title: Disagree and commit
+    term: Disagree and commit
+    body: |
+      **Disagree and commit**: once a decision is made, people who disagreed still support it, and the disagreement is recorded.
+
+      Example: "I preferred B, but we go with A."
+
+      It only works if people were heard before the decision, and the record shows why the other option lost. It does not mean staying silent about a critical risk: a serious security or data-loss problem is raised and fixed before the commit, not recorded and ignored.
+
+  - id: s7
+    type: choice
+    title: Check - keeping the peace
+    question: |
+      In a review, the room is tired. One finding says the new service can lose customer orders if the queue restarts. The lead architect wants to approve so the team can start. What should the facilitator do?
+    options:
+      - { key: A, text: "Approve, and note the risk in the minutes as \"to watch\"." }
+      - { key: B, text: "Mark the finding critical, make approval conditional on a fix or accepted mitigation with an owner, and record it." }
+      - { key: C, text: "Approve because the team already disagreed and committed to the plan." }
+    answer: B
+    why: |
+      A critical data-loss risk is never waved through to keep the peace. Disagree and commit covers choices between viable options, not unresolved critical risks.
+    reason: false
+
+  - id: s8
+    type: explain
+    title: Guardrail and paved road
+    term: Guardrail and paved road
+    body: |
+      A **guardrail** is a light check that blocks the dangerous. A **paved road** is a ready-made easy path that teams choose voluntarily.
+
+      Example: a project template with logging and auth already wired. Teams use it because it saves them a week, not because they are told to.
+
+      Governance that works is light, early and advisory first. Every standard states why, shows an example, and has an owner. Exceptions are allowed with an owner and an expiry date. Measure adoption, and retire a standard that no longer helps.
+
+  - id: s9
+    type: choice
+    title: Check - which governance will teams adopt?
+    question: Which proposal is most likely to be adopted rather than avoided?
+    options:
+      - { key: A, text: "\"All services must use the platform framework. No exceptions. Compliance is checked at release.\"" }
+      - { key: B, text: "\"A service template with auth and logging built in, an automated check that blocks plaintext secrets, and an exception form with an owner and 6-month expiry.\"" }
+      - { key: C, text: "\"A 40-page standards document published on the wiki.\"" }
+    answer: B
+    why: |
+      B has a paved road, a light guardrail on a real danger, and an exception path. A is a mandate with no rationale or exception path. C has no easy path, no check and no owner.
+    reason: false
+
+  - id: s10
+    type: explain
+    title: Time-boxed pilot
+    term: Time-boxed pilot
+    body: |
+      A **time-boxed pilot** is a small trial with a set end date and success criteria, used to settle a disagreement about the future.
+
+      Example: two weeks, one team, measure operational effort.
+
+      It turns "I think" into data. Agree the criteria before the pilot starts, name who decides afterwards, and write a revisit trigger, for example "revisit if on-call pages exceed 5 per week". This is also how you influence without authority: bring data, propose a small experiment, make allies early, credit others.
+
+  - id: s11
+    type: example
+    title: Worked example - two messaging stacks
+    body: |
+      Two teams want different messaging stacks: Team Orders wants a managed cloud queue, Team Billing wants the self-hosted broker it already knows.
+
+      1. Prepare: read both proposals, agree three criteria with both leads (operational effort, delivery guarantees, cost), name the decider (the platform lead).
+      2. Open: "30 minutes, three criteria, the platform lead decides."
+      3. Find the goal: Billing's position is "self-hosted". Its goal is "we can fix it ourselves at 3 am". Orders' goal is "no new servers to patch". The shared constraint is operational skills.
+      4. Findings: no dead-letter handling in either plan (high); no cost estimate (medium).
+      5. Propose a pilot: 4 weeks, Orders runs the managed queue for one flow; measure pages and engineer hours.
+      6. Record: decision, owner, pilot criteria, revisit trigger. Billing writes "I preferred self-hosted, but we run the pilot."
+
+      Point out: the conflict was resolved at the goal level, a severity-graded finding was not skipped, and the outcome and the reason are written down.
+
+  - id: s12
+    type: short
+    title: Check - the key word
+    question: "In a conflict, you resolve it at the level of the underlying ___ (one word: goals or positions)?"
+    accept:
+      - { text: goals }
+      - { text: goal }
+    why: |
+      Positions are demands that clash. Goals are the reasons behind them, and they are often compatible.
+
+  - id: s13
+    type: open
+    kind: practice
+    title: Practice - lead a mock review
+    task: |
+      Scenario: two teams disagree on how to store session data: one wants a shared in-memory cache, the other wants a database table. A third reviewer notes the cache plan loses all sessions on restart and logs user tokens in plain text.
+
+      Deliverable: review notes and a decision record from a mock design review you lead.
+
+      Format and size: half a page: an opening script (3-4 lines naming goals, criteria, decision owner); 2-3 findings with severity; the conflict as goals vs positions (3 lines); the decision record: decision, owner, pilot or revisit trigger, one line.
+
+      Format example (different topic): "Opening: 'We have 30 minutes; we judge cost, speed, risk; Sam decides.' Decision: 4-week pilot of option A, revisit if on-call pages exceed 5/week".
+
+      Judged on: the review stays on criteria, the conflict is resolved at the goal level, and the outcome is recorded.
+    rubric:
+      - name: Review structure
+        max: 50
+        guidance: Opening names criteria, decider and time; findings have severity; plaintext tokens or critical loss is not waved through.
+      - name: Conflict and record
+        max: 50
+        guidance: Positions and goals are separated; a shared constraint or pilot is used; the decision record has an owner and a revisit trigger.
+    notes: |
+      Practice only. Play the stakeholders and escalate once. Check the learner does not side with the loudest voice. If they argue from authority, ask what evidence would convince a skeptic.
+
+  - id: s14
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - lead a review and set governance
+    task: |
+      Work on the situation in your scenario.
+
+      Deliverable: review notes and a decision record from a design review you lead, plus a short governance proposal.
+
+      Format and size: an opening script (3-4 lines naming goals, criteria, decision owner); 2-3 findings with severity; the conflict as goals vs positions (3 lines); the decision record (decision, owner, pilot or revisit trigger, 1-2 lines). Then 3-5 lines of governance: one guardrail or paved road, its rationale, owner and exception path. Finish with 3-5 lines: two tradeoffs defended and one failure mode of your approach.
+
+      Format example (different topic): "Opening: 'We have 30 minutes; we judge cost, speed, risk; Sam decides.' Decision: 4-week pilot of option A, revisit if on-call pages exceed 5/week".
+
+      Judged on: the review stays on criteria with severity-graded findings, the conflict is resolved at the goal level, governance enables rather than mandates, and the outcome and reasons are recorded.
+    rubric:
+      - name: Review and findings
+        max: 30
+        guidance: Opening names goals, criteria and decider; 2-3 findings graded by severity; any critical security or data-loss risk is not waved through.
+      - name: Conflict resolution
+        max: 25
+        guidance: Positions separated from goals, shared constraint found, tradeoffs made visible, a pilot or a decider used; does not simply side with the loudest.
+      - name: Governance
+        max: 25
+        guidance: Guardrail or paved road with a stated why, an owner and an exception path with expiry; not a mandate.
+      - name: Record, tradeoffs and failure mode
+        max: 20
+        guidance: Decision, owner and revisit trigger recorded; two tradeoffs defended with reasons; one concrete failure mode of the approach.
+    variants:
+      - id: v1
+        scenario: |
+          Build vs buy. The product team wants to buy a hosted search service. The platform team wants to build search on the existing database to avoid a new vendor. The vendor has not yet shown how it handles deletion of personal data, which the law requires within 30 days. Decider: the engineering director. Budget is fixed for the year.
+      - id: v2
+        scenario: |
+          Monolith vs services. The checkout team wants to split the order system into five services. The operations team, who carry the pager, want to keep the monolith. The design has no plan for partial failure between services, so an order can be charged but not recorded. Decider: the CTO. Team size is 12.
+    notes: |
+      Tutor only. Play the stakeholders realistically and escalate the conflict once. Strong answer: structured opening, severity-graded findings, goals found behind positions (v1: legal compliance, speed to ship, vendor risk; v2: delivery speed, on-call load), a time-boxed pilot or conditional decision with a revisit trigger, guardrails with owner and exception path.
+      Critical misconceptions (fail the gate): approving or waving through a design with an unresolved critical security or data-loss risk to keep the peace (v1: unverified personal-data deletion; v2: charged but not recorded); governance by mandate with no rationale, owner or exception path.
+      If the learner argues from authority, ask what evidence would convince a skeptic. Equivalent structures are fine. Retest with a different disagreement.

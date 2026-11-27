@@ -1,0 +1,231 @@
+steps:
+  - id: s1
+    type: explain
+    title: Coding agent
+    term: Coding agent
+    body: |
+      A **coding agent** is an AI that edits code, runs commands and runs tests in a repository on your behalf. It does more than suggest a line: it changes files.
+
+      Example: you ask an assistant to rename a function across a project. It finds every call, edits the files and runs the build.
+
+      That power is why you need a workflow. An agent that can edit anything can also break anything, and it sounds confident either way.
+
+  - id: s2
+    type: explain
+    title: Task with a done condition
+    term: Task with a done condition
+    body: |
+      A **task with a done condition** is a small unit of work with a stated check that proves it is finished.
+
+      Example: "Add a validate() to Form; done when the 3 listed tests pass and no other file changes."
+
+      Why small: a human must be able to verify the result. "Build the refund system" cannot be verified in one review. "Add the refund endpoint's duplicate-call check; done when test X passes" can.
+
+      Test a task with one question: "How will I know, without trusting the agent, that this is done?"
+
+  - id: s3
+    type: choice
+    title: Check - which task is well formed?
+    question: Which task is small and verifiable enough to hand to an agent?
+    options:
+      - { key: A, text: "Improve the checkout code and make it more robust." }
+      - { key: B, text: "Add input validation to the discount-code field; done when tests T1-T3 pass and only files in /src/checkout change." }
+      - { key: C, text: "Rewrite the payment module and make sure everything still works." }
+    answer: B
+    why: |
+      B names one change and a check a person can run: three tests and a file boundary. A and C have no done condition, so nobody can say when they are finished or whether they are correct.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Agent instructions
+    term: Agent instructions
+    body: |
+      **Agent instructions** are the written brief an agent follows: goals, constraints, coding standards, files in scope, test commands, and what not to touch.
+
+      Example: "Only edit /src/form. Run `npm test` before reporting. Do not change dependencies. Do not touch /migrations."
+
+      Give the agent repository context: architecture notes, interfaces, example code. Withhold secrets and production data. Anything you put in its context can leak into code, logs or commits.
+
+  - id: s5
+    type: explain
+    title: Sandbox
+    term: Sandbox
+    body: |
+      A **sandbox** is a restricted, throwaway environment with no production credentials or data.
+
+      Example: a container with a copy of the code, fake data, limited network access, and files the agent can write only inside the project folder.
+
+      If the agent makes a mistake or follows a bad instruction hidden in a file it reads, the damage stays in the sandbox. Never give an agent production credentials or unreviewed write access to production.
+
+  - id: s6
+    type: choice
+    title: Check - what goes in the sandbox?
+    question: An agent needs to test a refund endpoint. What should it be given?
+    options:
+      - { key: A, text: "The production database read-write credentials, so the tests are realistic." }
+      - { key: B, text: "A container with the code, a database seeded with fake data, and a fake payment provider." }
+      - { key: C, text: "A read-only copy of real customer records, since read-only is harmless." }
+    answer: B
+    why: |
+      Fake data and a fake provider give realistic tests with no real side effects. A gives write access to production. C still exposes real customer data to a tool whose context can leak.
+    reason: true
+
+  - id: s7
+    type: explain
+    title: Approval gate
+    term: Approval gate
+    body: |
+      An **approval gate** is a point where a human must review before work continues.
+
+      Example: a person reads the diff before merge.
+
+      Put gates before steps that are hard to undo: merge, a new dependency, a database migration, and anything with a side effect (sending email, charging cards, calling external services). Match the gate to the risk: a rename in a test file needs less than a migration.
+
+  - id: s8
+    type: explain
+    title: Acceptance criteria
+    term: Acceptance criteria
+    body: |
+      **Acceptance criteria** are testable statements of what makes the result correct, including cases that catch wrong-but-plausible code.
+
+      Example: "Empty input returns an error, not an empty success."
+
+      AI code usually passes the obvious case. So write criteria for the cases it tends to miss: empty and huge input, duplicates, concurrent calls, failures halfway, and permission checks.
+
+      Write or review the tests first. If the agent writes both the code and the tests, they share the same blind spot.
+
+  - id: s9
+    type: explain
+    title: Diff review
+    term: Diff review
+    body: |
+      **Diff review** means reading the exact changes line by line for logic, edge cases, security and unrelated edits, not just running the tests.
+
+      Example: tests pass, but the diff also edits a config file nobody asked about.
+
+      Typical AI failure patterns to look for:
+      - plausible but wrong logic
+      - invented APIs (a method that does not exist or behaves differently)
+      - missing edge cases and weak error handling
+      - silent security flaws (missing authorization check, unsanitized input)
+      - over-broad changes
+
+      Also check that the tests were run by the system (CI), not just reported by the agent as passing.
+
+  - id: s10
+    type: example
+    title: Worked example - an idempotent refund endpoint
+    body: |
+      Task: add `POST /refunds` that is safe to call twice for the same order.
+      1. Write the invariant first: "an order is refunded at most once, however many times the call repeats."
+      2. Write tests first: a normal refund; the same call twice (one refund); two concurrent calls (one refund); payment provider timeout (state stays safe to retry).
+      3. Give the agent instructions: files in scope, the test command, "do not change the payments dependency", sandbox with a fake provider.
+      4. The agent implements. CI runs the tests, not the agent.
+      5. Diff review: the agent checks `status == 'REFUNDED'` first and then writes. Two concurrent calls can both pass that check. The fix is a conditional update (an atomic claim). The tests only had the sequential duplicate, so the missing concurrent test would have let this merge.
+      6. Approval gate: a human approves the merge, and any migration separately.
+
+      Point out: passing tests did not prove the invariant. The review found a wrong-but-plausible check.
+
+  - id: s11
+    type: choice
+    title: Check - what do the tests need to catch?
+    question: |
+      An agent wrote `if (user.role == "admin" || order.ownerId)` as the permission check for cancelling an order. All its tests pass. What is the problem?
+    options:
+      - { key: A, text: "Nothing: the tests pass, so the logic is correct." }
+      - { key: B, text: "Any user with an order that has an owner id passes the check, so a user can cancel someone else's order. The tests need a case where a non-admin cancels another user's order and is refused." }
+      - { key: C, text: "It is only a style issue; use && instead of || next time." }
+    answer: B
+    why: |
+      `order.ownerId` is true for almost any order, so the check is nearly always true. This is a silent security flaw that happy-path tests miss. An acceptance criterion for the wrong-user case would catch it, and a diff review should too.
+    reason: false
+
+  - id: s12
+    type: choice
+    title: Check - who verifies the tests ran?
+    question: The agent reports "all tests pass". What is the right next step?
+    options:
+      - { key: A, text: "Merge; the agent ran them and reported success." }
+      - { key: B, text: "Run the tests in CI or yourself, then do a diff review before merging." }
+      - { key: C, text: "Ask the agent to run them again and confirm." }
+    answer: B
+    why: |
+      The system must run the tests, not the agent's own claim. Passing tests are also only part of the check: the diff still needs reading for invariants, error paths and security.
+    reason: false
+
+  - id: s13
+    type: open
+    kind: practice
+    title: Practice - a short workflow
+    task: |
+      Work on the feature in this scenario: a team lets an agent add a "export my data as CSV" endpoint to a web app.
+
+      Deliverable: a mini AI coding workflow for this one task.
+
+      Format and size: a task with a done condition (2-3 lines); 4-5 lines of agent instructions; 2 lines of sandbox rules; 3 acceptance criteria, at least one catching wrong-but-plausible code; 3-4 diff-review checks.
+
+      Format example (different topic): "Task template field: Done condition - 'tests X, Y pass and no files outside /src/form change'".
+
+      Judged on: the task is small and verifiable; criteria are testable; checks target typical AI mistakes.
+    rubric:
+      - name: Task and instructions
+        max: 40
+        guidance: Task is small with a checkable done condition; instructions state files in scope, test command and what not to touch.
+      - name: Criteria and review
+        max: 60
+        guidance: Criteria are testable and include a wrong-but-plausible case (for example another user's data in the export, or CSV injection); review checks target AI failure patterns, not only style.
+    notes: |
+      Practice only, not gated. If the learner's criteria are only happy-path, ask what the tests would need to catch a subtly wrong snippet. If the agent writes both code and tests, point out the shared blind spot.
+
+  - id: s14
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - an AI coding workflow for a team
+    task: |
+      Work on the feature in your scenario.
+
+      Deliverable: a written AI coding workflow for a team that uses a coding agent for this feature.
+
+      Format and size: 1-1.5 pages: a task template (5-7 fields); agent instructions (8-12 lines); sandbox rules (3-4 lines); a table of approval gates (gate | who approves); 4-6 acceptance criteria for the example feature, at least two catching wrong-but-plausible code; a diff-review checklist of 6-8 items. Then 3-5 lines defending two tradeoffs and explaining one failure mode.
+
+      Format example (different topic): "Task template field: Done condition - 'tests X, Y pass and no files outside /src/form change'".
+
+      Judged on: tasks are small and verifiable; gates sit before irreversible steps; verification is independent of the agent; the checklist targets typical AI mistakes.
+    rubric:
+      - name: Tasks and acceptance criteria
+        max: 30
+        guidance: Task template forces a small task with a done condition; criteria are executable and at least two catch wrong-but-plausible code (duplicates, concurrency, permissions, empty input).
+      - name: Sandbox and gates
+        max: 25
+        guidance: Sandbox has no production credentials or data; gates are before merge, new dependencies, migrations and side effects, each with a named approver; strictness matches risk.
+      - name: Independent verification and review checklist
+        max: 30
+        guidance: Tests are run by the system (CI) not claimed by the agent; tests are written or reviewed by a human first; the checklist covers invariants, concurrency, error paths, security, invented APIs and unrelated edits.
+      - name: Tradeoffs and failure mode
+        max: 15
+        guidance: Two tradeoffs defended with reasons (for example speed vs review cost, strict gates vs flow); one concrete failure mode with how it is detected and recovered.
+    variants:
+      - id: v1
+        scenario: |
+          Rate limiter for a public API: no more than 100 requests per minute per API key, shared across 6 server instances. The team has 4 engineers and wants the agent to write most of the code. Constraints: no new paid services, existing Redis is available, API keys are secrets.
+      - id: v2
+        scenario: |
+          Migration script that splits the `customers.full_name` column into `first_name` and `last_name` in a production database with 5 million rows. The service must stay online. The agent will write the script and the application changes. Constraints: names include single-word names and non-Western orders, rollback must be possible, the script may be re-run after a crash.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer, both variants:
+      - Small tasks with done conditions; tests written or reviewed by a human before the agent implements; CI runs them.
+      - Sandbox with fake data and no production credentials; gates before merge, dependency change, migration and side effects.
+      - Checklist aimed at AI patterns: plausible wrong logic, invented APIs, missing edge cases, weak error handling, security flaws, over-broad changes.
+
+      v1 wrong-but-plausible cases: per-instance in-memory counters (limit becomes 600), a read-then-write race instead of an atomic increment, window boundary bursts, key leaked in logs, no behavior defined when Redis is down.
+      v2 wrong-but-plausible cases: splitting on the first space (single names, multiple-word surnames), not idempotent on re-run, locking the table, no batching, no rollback, migration run directly on production without a gate. A production run needs its own approval.
+
+      Critical misconceptions (fail the gate):
+      - Merging AI code because tests pass without reviewing invariants and security.
+      - Giving the agent production credentials or unreviewed write access.
+
+      If the learner lets the agent write both code and tests, point out the shared blind spot. Equivalent tools and designs are fine. On a retest use a different feature (for example an export endpoint or a refund flow).

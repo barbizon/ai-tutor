@@ -1,0 +1,254 @@
+steps:
+  - id: s1
+    type: explain
+    title: ADR (architecture decision record)
+    term: ADR (architecture decision record)
+    body: |
+      An **ADR** (architecture decision record) is a short document about one decision: the context, the options, the choice, the reasons and the consequences.
+
+      Example, library: "ADR-3: keep Lending and Reports in one app for now".
+
+      Someone who was not in the room should be able to act on it and to challenge it. A conclusion with no options and no reasons is not an ADR, it is a announcement. Lead with the decision, then give the reasons and the tradeoffs you accept.
+
+      Typical parts: title, status, date, context, constraints, options considered, decision, why, consequences, risks, revisit trigger.
+
+  - id: s2
+    type: choice
+    title: Check - what makes an ADR useful
+    question: Which ADR entry can a new teammate act on and challenge?
+    options:
+      - { key: A, text: "Decision: use Kafka. Everyone agreed in the meeting." }
+      - { key: B, text: "Decision: use a managed queue. Options: managed queue, self-hosted broker, database queue. Why: 3 developers, no ops capacity. Cost accepted: vendor lock-in." }
+      - { key: C, text: "Decision: use the best technology for the job." }
+    answer: B
+    why: |
+      B names options, reasons and a cost accepted, so a reader can test each one. A and C give a conclusion only. Nobody can challenge "everyone agreed".
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Assumption
+    term: Assumption
+    body: |
+      An **assumption** is something you believe is true but have not proven. Write each one down, and mark the ones that would flip the decision if they are wrong.
+
+      Example, library: "fewer than 50 branches". If it is really 500, the choice changes.
+
+      Ask of every assumption: "if this is wrong, does my decision change?" Those are the ones to check first, or to turn into a revisit trigger.
+
+  - id: s4
+    type: explain
+    title: Decision matrix
+    term: Decision matrix
+    body: |
+      A **decision matrix** scores options against weighted criteria. The weights come from the requirements, not from taste.
+
+      Example, library, three vendors: cost 40%, ops effort 30%, speed 30%. Scores 1-5.
+
+      | Option | Cost (40%) | Ops (30%) | Speed (30%) | Total |
+      |---|---|---|---|---|
+      | A | 4 | 2 | 5 | 1.6 + 0.6 + 1.5 = 3.7 |
+      | B | 3 | 5 | 3 | 1.2 + 1.5 + 0.9 = 3.6 |
+
+      The matrix informs judgment, it does not replace it. A gap of 0.1 is noise. Test it: change one weight and see if the winner flips. If it does, the real decision is about that weight.
+
+  - id: s5
+    type: short
+    title: Check - score a matrix
+    question: "Weights: cost 50%, ops effort 50%. Option X scores cost 4, ops 2. What is X's weighted total (1-5 scale)?"
+    accept:
+      - { number: 3, tolerance: 0 }
+    why: |
+      0.5 x 4 + 0.5 x 2 = 2 + 1 = 3.
+
+  - id: s6
+    type: explain
+    title: Build vs buy and TCO
+    term: Build vs buy and total cost of ownership (TCO)
+    body: |
+      **Build vs buy**: build only what is core to your business. Buy or reuse the generic parts.
+
+      **Total cost of ownership (TCO)** is the full cost over several years, not the sticker price: licenses, integration, running, upgrades, and the cost of leaving (exit).
+
+      Example, library: buy the email service, build the lending rules.
+
+      Also weigh vendor risk (price rises, shutdown) and integration effort. A cheap license with a costly exit is not cheap.
+
+  - id: s7
+    type: choice
+    title: Check - build or buy
+    question: A food-delivery startup needs (1) its own restaurant-ranking logic that is its edge, and (2) sending password-reset emails. What is the sensible default?
+    options:
+      - { key: A, text: "Buy both: building anything is a waste." }
+      - { key: B, text: "Build the ranking logic, buy the email sending." }
+      - { key: C, text: "Build both: the license fee for email is higher than a developer-week." }
+    answer: B
+    why: |
+      Ranking is core, so it is worth building. Email is generic. C compares a license to one week and ignores TCO: running, deliverability and upkeep over years.
+    reason: true
+
+  - id: s8
+    type: explain
+    title: Reversibility (two-way vs one-way door)
+    term: Reversibility (two-way vs one-way door)
+    body: |
+      A **two-way door** is cheap to undo, so decide fast. A **one-way door** is costly to undo, so decide carefully.
+
+      Example, library: picking a UI library is a two-way door. Picking the data format of every stored record is a one-way door.
+
+      Spend your analysis time on one-way doors. When unsure, prefer the option that keeps choices open, for example hiding a vendor behind an interface.
+
+  - id: s9
+    type: choice
+    title: Check - which door
+    question: Which decision is the clearest one-way door?
+    options:
+      - { key: A, text: "Choosing the CSS naming style for a new admin page." }
+      - { key: B, text: "Choosing the public ID format that customers and partners store in their own systems." }
+      - { key: C, text: "Choosing which logging library to use inside one service." }
+    answer: B
+    why: |
+      Once partners store your IDs, changing them breaks systems you do not control. A and C can be changed inside your own code in days.
+    reason: false
+
+  - id: s10
+    type: explain
+    title: Spike
+    term: Spike
+    body: |
+      A **spike** is a time-boxed experiment that answers one unknown before you commit.
+
+      Example, library: two days to test whether the vendor API handles 100 requests per second.
+
+      Rules: write the question first, fix the time box, and write down the result. A spike that has no question turns into a half-built product. Decide by a deadline too: the "last responsible moment" is the latest time you can decide without losing options.
+
+  - id: s11
+    type: explain
+    title: Revisit trigger
+    term: Revisit trigger
+    body: |
+      A **revisit trigger** is a concrete signal that reopens the decision.
+
+      Example, library: "revisit when loans exceed 100 per second or the team has more than 10 developers".
+
+      Good triggers have a number and a source you can measure (load, cost, team size, incident count). "Revisit if things change" is not a trigger. Link it to your key assumption: the trigger fires when the assumption stops being true.
+
+  - id: s12
+    type: choice
+    title: Check - find the concrete trigger
+    question: Which is a concrete revisit trigger?
+    options:
+      - { key: A, text: "Revisit when the system feels too slow." }
+      - { key: B, text: "Revisit when peak orders exceed 200 per second or the monthly vendor bill passes 5,000 EUR." }
+      - { key: C, text: "Revisit next year sometime." }
+    answer: B
+    why: |
+      B has measurable signals with numbers. A depends on a feeling and C has no signal at all.
+    reason: false
+
+  - id: s13
+    type: explain
+    title: Cognitive trap
+    term: Cognitive trap
+    body: |
+      A **cognitive trap** is a bias that distorts a decision. Common ones: novelty bias (new is better), sunk cost (we already spent so much), resume-driven design (choose it to learn or to show off), groupthink (nobody wants to disagree).
+
+      Example, library: keeping a failing vendor because the contract was signed.
+
+      Counter: ask "who would argue for the option we rejected, and what would they say?" and write that answer in the ADR. Choosing on popularity alone is especially risky for a component where correctness matters, such as payments or data storage.
+
+  - id: s14
+    type: choice
+    title: Check - name the trap
+    question: "A team has spent 8 months on a custom search engine. It is slow and buggy, but they say: \"We can't switch to the hosted one now, we've put in too much.\" Which trap is this?"
+    options:
+      - { key: A, text: "Novelty bias" }
+      - { key: B, text: "Sunk cost" }
+      - { key: C, text: "Resume-driven design" }
+    answer: B
+    why: |
+      The 8 months are gone whatever they choose. The decision should compare future costs and benefits only. Novelty bias would favor the new hosted option, the opposite of what is said here.
+    reason: false
+
+  - id: s15
+    type: example
+    title: Worked example - message broker for an order platform
+    body: |
+      Problem: an order platform must pass order events to billing and shipping. Peak is 300 messages per second. Team: 4 developers, no dedicated ops. Constraint: no lost orders.
+
+      1. Options: managed queue, self-hosted broker, database-backed queue.
+      2. Criteria and weights (from requirements): reliability 35%, ops effort 30%, cost 20%, exit ease 15%.
+      3. Scores (1-5): managed 5/5/3/3 = 1.75 + 1.5 + 0.6 + 0.45 = **4.3**. Self-hosted 5/1/4/4 = 1.75 + 0.3 + 0.8 + 0.6 = **3.45**. Database queue 3/4/5/5 = 1.05 + 1.2 + 1.0 + 0.75 = **4.0**.
+      4. Key assumption: peak stays near 300/s. If it grows 10x, the database queue loads the main database and the ranking changes. That assumption is marked.
+      5. Reversibility: wrap the queue behind a small publish/consume interface, so moving between options is a two-way door.
+      6. ADR: Decision: managed queue. Why: no ops capacity, reliability is critical. Accepted: vendor lock-in, running cost. Revisit when: peak exceeds 1,000/s or monthly cost passes 3,000 EUR.
+
+      Point out: the gap between managed (4.3) and database queue (4.0) is small, so judgment matters. The assumption and the trigger come from the same number.
+
+  - id: s16
+    type: open
+    kind: practice
+    title: Practice - two ADRs for one problem
+    task: |
+      Problem: a small clinic booking app (5 developers, 2,000 bookings a day, patient data must stay in one country) must send appointment reminders by SMS.
+
+      Deliverable: two ADRs for two plausible options on this problem.
+
+      Format and size: two ADRs of about half a page each, using templates/adr.md: title, context, 2-3 options, decision, why, consequences, key assumption, one revisit trigger.
+
+      Format example (different topic): "Decision: keep Lending and Reports in one app. Why: 3 developers, load 5 req/s. Revisit when: two teams need independent deploys".
+
+      Judged on: options are compared on stated criteria; assumptions are marked; the revisit trigger is concrete.
+    rubric:
+      - name: Options and criteria
+        max: 40
+        guidance: Real alternatives, not strawmen; compared on criteria tied to the requirements.
+      - name: Assumptions and consequences
+        max: 30
+        guidance: Key assumption marked with what changes if it is wrong; costs and risks of the chosen option stated.
+      - name: Revisit trigger and reversibility
+        max: 30
+        guidance: A trigger with a number and a measurable signal; reversibility discussed.
+    notes: |
+      Practice only, not gated. If options are strawmen, ask: "who would argue for the option you rejected, and what would they say?" Accept any reasonable choice (buy an SMS provider, build on a gateway, defer).
+
+  - id: s17
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - decide and record
+    task: |
+      Work on the problem in your scenario.
+
+      Deliverable: two ADRs for two plausible options on the same problem, then a short defense.
+
+      Format and size: two ADRs of about half a page each, using templates/adr.md: title, context, 2-3 options, decision, why, consequences, key assumption, one revisit trigger. Then 4-6 lines: defend two tradeoffs (what you gain, what you give up) and explain one failure mode of your chosen option and how you recover.
+
+      Format example (different topic): "Decision: keep Lending and Reports in one app. Why: 3 developers, load 5 req/s. Revisit when: two teams need independent deploys".
+
+      Judged on: options are compared on stated criteria; assumptions are marked; the revisit trigger is concrete; tradeoffs and a failure mode are defended.
+    rubric:
+      - name: Options and criteria
+        max: 30
+        guidance: Real alternatives compared on criteria tied to the requirements. A matrix is optional; if used, weights come from requirements and the result is checked with judgment. Deduct for strawmen.
+      - name: Assumptions and sensitivity
+        max: 20
+        guidance: Assumptions listed, those that would flip the decision marked, and the sensitivity explained.
+      - name: Consequences and reversibility
+        max: 25
+        guidance: Costs and risks of the chosen option accepted openly; one-way vs two-way door discussed; a concrete revisit trigger with a number.
+      - name: Defense and failure mode
+        max: 25
+        guidance: Two tradeoffs defended with reasons; one concrete failure mode with recovery.
+    variants:
+      - id: v1
+        scenario: |
+          A 12-developer retail company needs a database for its product catalog and orders. Today: 40 orders per second at peak, expected 5x in two years. Options include a managed relational database, a self-hosted document database, and a managed document database. Constraints: one SRE, orders must never be lost or double-charged.
+      - id: v2
+        scenario: |
+          A 6-developer B2B app needs user login and permissions. Options include building authentication in-house, buying an identity provider, or using an open-source identity server you host. Constraints: 8,000 users now, enterprise customers will ask for single sign-on within a year, no security specialist on the team.
+    notes: |
+      Tutor only. Strong answer: real alternatives, criteria from requirements, assumptions marked with sensitivity, consequences and costs of the chosen option, reversibility, a revisit trigger with a number, two defended tradeoffs and one concrete failure mode.
+      Accept any defensible choice. v1 hints: correctness-critical, so transactions matter; one SRE favors managed. v2 hints: auth is generic, not core, so buy or host is usually stronger than build; TCO includes exit cost and SSO.
+      Critical misconceptions (fail the gate): an ADR that records a conclusion with no alternatives or reasons; choosing a technology on popularity alone for a correctness-critical component.
+      If the matrix drives the answer mechanically, change one weight and ask whether the decision still feels right. If options are strawmen, ask who would argue for the rejected one. Retest with a different decision, for example a different database or auth approach.

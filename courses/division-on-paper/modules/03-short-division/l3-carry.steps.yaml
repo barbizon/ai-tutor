@@ -1,0 +1,161 @@
+steps:
+  - id: s1
+    type: explain
+    title: Carry the leftover
+    term: Carry the leftover
+    body: |
+      Sometimes a digit does not divide exactly. Take 3)45. The first digit is 4, and 4 ÷ 3 = 1 with 1 left over.
+
+      You do not throw the leftover away. You **carry the leftover**: write it as a small number in front of the next digit.
+
+      Here the 1 goes in front of the 5.
+
+  - id: s2
+    type: explain
+    title: Carried number
+    term: Carried number
+    body: |
+      The **carried number** is the new number you divide after a carry: the small leftover digit, then the next digit.
+
+      Example: in 3)45 the leftover is 1 and the next digit is 5. The carried number is **15**. It is not 1 + 5 = 6. The 1 goes in *front*.
+
+      You divide 15 ÷ 3 = 5.
+
+  - id: s3
+    type: example
+    title: Worked example - 52 ÷ 4
+    body: |
+      Divide 52 ÷ 4.
+      1. Write 4)52. 5 is at least 4, so the starting digit is 5.
+      2. How many 4s fit in 5? 4 x 1 = 4 fits. 4 x 2 = 8 is too big. Write **1** above the 5.
+      3. Leftover: 5 - 4 = **1**. It is smaller than 4, so the 1 is right.
+      4. Carry the 1 to the 2. The carried number is **12**.
+      5. 12 ÷ 4 = 3. Write **3** above the 2.
+      6. Read the quotient: **13**.
+
+      Check: 13 x 4 = 52.
+
+  - id: s4
+    type: short
+    title: Check - the leftover
+    question: "In 3)45, the first step is 4 ÷ 3 = 1. How much is left over? (4 minus 3 x 1)"
+    accept:
+      - { number: 1, tolerance: 0 }
+    why: |
+      3 x 1 = 3, and 4 - 3 = 1. One is left over, and it is smaller than 3.
+
+  - id: s5
+    type: short
+    title: Check - the carried number
+    question: "In 3)45 the leftover is 1 and the next digit is 5. What is the carried number?"
+    accept:
+      - { number: 15, tolerance: 0 }
+    why: |
+      The leftover goes in front of the next digit: 1 then 5 makes 15. Then 15 ÷ 3 = 5 and the quotient is 15.
+
+  - id: s6
+    type: explain
+    title: Why carrying works
+    body: |
+      It is the exchange idea from before. In 3)45 the 4 means 4 tens.
+
+      - 4 tens shared by 3 gives 1 ten each, and 1 ten is left.
+      - Exchange the leftover ten for 10 ones.
+      - 10 ones plus the 5 ones you already had makes **15 ones**.
+      - 15 ones shared by 3 gives 5 ones each.
+
+      So the carried 1 is a ten traded for ones. That is why it goes in front of the 5: 1 ten and 5 ones read as 15.
+
+  - id: s7
+    type: choice
+    title: Check - make the carried number
+    question: In 4)52 the leftover from the first step is 1. What do you divide next?
+    options:
+      - { key: A, text: "6, because 5 + 1 = 6." }
+      - { key: B, text: "12, because the leftover 1 goes in front of the 2." }
+      - { key: C, text: "2, because the leftover is dropped." }
+    answer: B
+    why: |
+      The leftover is a ten, so it joins the 2 ones to make 12. Adding gives 6, which loses the place value. Dropping the 1 loses a whole ten.
+    reason: false
+
+  - id: s8
+    type: example
+    title: Worked example - 78 ÷ 6
+    body: |
+      Divide 78 ÷ 6.
+      1. 7 is at least 6, so the starting digit is 7.
+      2. 6 x 1 = 6 fits in 7. Write **1** above the 7.
+      3. Leftover: 7 - 6 = **1**.
+      4. Carry it to the 8. The carried number is **18**.
+      5. 18 ÷ 6 = 3. Write **3** above the 8.
+      6. Quotient: **13**. Check: 13 x 6 = 78.
+
+      Notice that each quotient digit sits above its own digit. The carried number is only a helper for the next step.
+
+  - id: s9
+    type: short
+    title: Check - the whole quotient
+    question: "Divide 5)75. After 7 ÷ 5 = 1 with 2 left, carry the 2 to the 5. What is the quotient?"
+    accept:
+      - { number: 15, tolerance: 0 }
+    why: |
+      The carried number is 25. 25 ÷ 5 = 5, written above the 5. The digits 1 and 5 read as 15. Check: 15 x 5 = 75.
+
+  - id: s10
+    type: choice
+    title: Check - the right quotient digit
+    question: In 4)52 you must divide 5 by 4. Which quotient digit is right?
+    options:
+      - { key: A, text: "1, because 4 x 1 = 4 fits in 5 and the leftover is 1." }
+      - { key: B, text: "2, because 4 x 2 = 8." }
+      - { key: C, text: "0, because 4 does not go into 5 exactly." }
+    answer: A
+    why: |
+      Pick the biggest times-table answer that still fits. 4 x 2 = 8 is more than 5, so it does not fit. 0 is too small: you can share at least one 4 out of 5. The leftover is always smaller than the divisor.
+    reason: false
+
+  - id: s11
+    type: short
+    title: Check - a problem on your own
+    question: "Divide 2)78. What is the quotient?"
+    accept:
+      - { number: 39, tolerance: 0 }
+    why: |
+      7 ÷ 2 = 3 with 1 left (2 x 3 = 6, 7 - 6 = 1). Carry the 1 to the 8 to make 18. 18 ÷ 2 = 9. The quotient is 39. Check: 39 x 2 = 78.
+
+  - id: s12
+    type: short
+    title: Check - another carry
+    question: "Divide 7)91. What is the quotient?"
+    accept:
+      - { number: 13, tolerance: 0 }
+    why: |
+      9 ÷ 7 = 1 with 2 left. Carry the 2 to the 1 to make 21. 21 ÷ 7 = 3. The quotient is 13. Check: 13 x 7 = 91.
+
+  - id: s13
+    type: open
+    kind: practice
+    title: Practice - three problems with a carry
+    task: |
+      Solve 4)52, 5)85 and 2)76 on paper in bracket form.
+
+      Deliverable: solve three two-digit by one-digit divisions that need a carry, in bracket form.
+
+      Format and size: for each problem write three short lines: (1) the bracket drawing with the finished quotient above the line, (2) the leftover from the first step, (3) the carried number and its division as a sentence like "12 ÷ 4 = 3". About 9 lines in all.
+
+      Format example (different topic): for 72 ÷ 3: "3)72 with 24 above the line. Leftover: 1. Carried number 12, 12 ÷ 3 = 4."
+
+      Judged on: the first quotient digit and leftover are right, the carried number is made correctly, the second step is divided correctly, and the quotient is read as the right number.
+    rubric:
+      - name: First step and leftover
+        max: 35
+        guidance: The first quotient digit is above the first digit and the leftover is right (4)52 gives 1 and 1; 5)85 gives 1 and 3; 2)76 gives 3 and 1).
+      - name: Carried number and second step
+        max: 40
+        guidance: The leftover is put in front of the next digit (12, 35, 16) and divided correctly (3, 7, 8). Deduct if the leftover is added to the digit instead.
+      - name: Quotient read correctly
+        max: 25
+        guidance: The quotients are 13, 17 and 38, with each digit above its own digit.
+    notes: |
+      Practice only, not gated. Answers: 13, 17, 38. Common errors: adding the leftover (5 + 1 = 6); a wrong leftover from a subtraction slip (8 - 5 = 3 in 5)85); dropping the leftover. If the learner adds, go back to blocks: 1 ten left is 10 ones, so 2 ones become 12 ones. Do not introduce final remainders.

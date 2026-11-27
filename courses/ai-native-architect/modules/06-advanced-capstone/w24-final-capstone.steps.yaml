@@ -1,0 +1,233 @@
+steps:
+  - id: s1
+    type: explain
+    title: Architecture packet
+    term: Architecture packet
+    body: |
+      An **architecture packet** is the full set of design documents for one system. The list of items is in the capstone specification (exam.md of this module).
+
+      Example, a house plan: floor plans, wiring and plumbing are separate documents, but they describe one house.
+
+      The packet is not a pile of files. It is one argument: here is the problem, here is the design, here is why it is safe and affordable.
+
+  - id: s2
+    type: explain
+    title: Traceability
+    term: Traceability
+    body: |
+      **Traceability** means every design choice links back to a requirement that justifies it.
+
+      Example: "Read replicas exist because of the 300 ms search SLO."
+
+      Test any box in a diagram: "Which requirement is this here for?" If you cannot answer, remove it or find the missing requirement. The reverse also works: a requirement with no design element is a gap.
+
+  - id: s3
+    type: choice
+    title: Check - traceable or not?
+    question: Which design note is traceable?
+    options:
+      - { key: A, text: "We use Kafka because it is the industry standard for event streaming." }
+      - { key: B, text: "We use a durable queue between upload and processing because the SLO is 95% processed in 2 min and workers can crash mid-job." }
+      - { key: C, text: "We chose microservices because the team wants to learn them." }
+    answer: B
+    why: |
+      B names the requirement (the SLO) and the failure (worker crash) that justify the queue. A and C justify the choice by fashion or preference, not by a requirement.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Consistency across documents
+    term: Consistency across documents
+    body: |
+      **Consistency across documents** means diagrams, data model, APIs, SLOs and the threat model describe the same system with no contradictions.
+
+      Example: the diagram shows a queue that the API document never mentions, or the threat model protects an admin endpoint the diagram does not have.
+
+      Check for contradictions first. They are the cheapest findings and the easiest to be caught on. Compare: component names, data stores, who calls whom, numbers (SLOs, load) and who owns which data.
+
+  - id: s5
+    type: choice
+    title: Check - find the contradiction
+    question: |
+      Packet excerpt. Diagram: API -> Postgres, no cache. Capacity note: "Redis cache absorbs 90% of reads." Threat model: "Redis holds session tokens, so it is encrypted." What is the problem?
+    options:
+      - { key: A, text: "Nothing: the capacity note and threat model are separate documents." }
+      - { key: B, text: "The diagram has no Redis, yet two other documents depend on it. Documents disagree about the system." }
+      - { key: C, text: "Redis is the wrong technology for sessions." }
+    answer: B
+    why: |
+      The point is not the technology. Three documents must describe one system, and here the diagram omits a component the others rely on. Fix the diagram or the other two.
+    reason: false
+
+  - id: s6
+    type: explain
+    title: Riskiest-assumption-first release
+    term: Riskiest-assumption-first release
+    body: |
+      A **riskiest-assumption-first release** is a first release built to prove or break the most dangerous assumption early.
+
+      Example: test the AI answer quality on real documents before building the admin console.
+
+      Method: list assumptions, rank by (how likely it is wrong) x (how costly if wrong), and let release 1 test the top one. Then write a roadmap with dependencies: what must be true before each later release.
+
+  - id: s7
+    type: example
+    title: Worked example - scaled-down packet for a document-signing product
+    body: |
+      A B2B document-signing product, shown only to demonstrate structure and depth.
+
+      1. **Key requirements**: Must: a signer completes signing in under 3 clicks. Non-functional: p95 page load < 1 s; 99.9% availability; signed documents kept 10 years. Constraint: EU data residency, team of 5.
+      2. **Three containers**: web app, API, and a worker that seals PDFs, plus a database and object store.
+      3. **One flow with failure paths**: upload -> create envelope (saved) -> notify signer -> signer signs -> worker seals PDF. If the worker crashes, the job is retried; a duplicate seal is harmless because sealing is idempotent (valid-output check). Poison jobs go to a dead-letter queue.
+      4. **Tenant isolation**: every table has tenant_id; row-level security in the database enforces it, so a bug in the API cannot leak across tenants.
+      5. **Three ADRs**: managed Postgres vs document store; queue vs synchronous sealing; row-level security vs schema per tenant. Each lists the alternatives and what was given up.
+      6. **Top risks**: legal validity of signatures (critical, plan: legal review before launch); tenant leak (mitigated by RLS and tests); sealing backlog at month-end.
+
+      Point out: each choice names the requirement behind it, isolation is enforced at the data layer, and the critical risk has a plan.
+
+  - id: s8
+    type: explain
+    title: Critical risk
+    term: Critical risk
+    body: |
+      A **critical risk** could cause data loss, a security breach or an outage the design cannot absorb. None may remain open at the end.
+
+      Example: an unauthenticated admin endpoint.
+
+      "Resolved" means a concrete fix or control and a way to verify it, not "we will be careful". Typical critical risks in this course: no tenant isolation at the data layer, AI components with no evaluation, permission checks or failure handling, and no backup or restore path.
+
+  - id: s9
+    type: choice
+    title: Check - is the risk resolved?
+    question: |
+      Your multi-tenant app filters by tenant_id only in application code. A reviewer flags a possible cross-tenant leak. Which response resolves it?
+    options:
+      - { key: A, text: "Add a note to the risk register: developers must always remember the tenant filter." }
+      - { key: B, text: "Enforce isolation in the database (for example row-level security keyed by tenant), and add a test that queries as tenant A and expects zero tenant B rows." }
+      - { key: C, text: "Mark it low risk because no leak has happened yet." }
+    answer: B
+    why: |
+      B enforces the rule at the data layer and gives a way to verify it. A relies on human memory. C confuses "has not happened" with "cannot happen".
+    reason: true
+
+  - id: s10
+    type: explain
+    title: Opening statement
+    term: Opening statement
+    body: |
+      An **opening statement** is a 5-minute start that gives the problem, the key decisions and where the risk lies.
+
+      Example: "We chose X because Y; the biggest risk is Z."
+
+      Shape of the full 60 minutes: lead with the problem and key decisions, spend most time on the risky parts, keep backup slides for deep questions. Do not walk through every document in order.
+
+  - id: s11
+    type: explain
+    title: Re-deriving under changed constraints
+    term: Re-deriving under changed constraints
+    body: |
+      **Re-deriving under changed constraints** means that when load, budget, rules or outages change, you recompute the affected parts and say what changes.
+
+      Example: "At 10x load the database is first to fail, so we add..."
+
+      Method in four moves: restate the change as a number, find the first thing that breaks (do the arithmetic aloud), name the smallest change that fixes it, say what it costs and which ADR or SLO it touches.
+
+      When defending, concede real gaps, say what would change your decision, and separate four things: an incorrect design, a missing guarantee, an unstated assumption and an optional detail.
+
+  - id: s12
+    type: short
+    title: Check - re-derive at 10x
+    question: "Design: 40 writes/s peak on one database that handles about 100 writes/s. Load grows 10x. What is the new peak in writes per second?"
+    accept:
+      - { number: 400, tolerance: 0 }
+    why: |
+      40 x 10 = 400 writes/s, four times what one database handles (100/s). So the database is the first to fail, and you need batching, queuing writes, or sharding, with the cost stated.
+
+  - id: s13
+    type: choice
+    title: Check - defending a challenge
+    question: |
+      A reviewer says: "Your design has no plan for a regional outage." You never planned one. What is the strongest response?
+    options:
+      - { key: A, text: "Argue that regional outages are rare, so it is not needed." }
+      - { key: B, text: "Concede the gap, state the recovery target you would need (RTO and RPO), propose the cheapest option that meets it, and say what it costs and which decision it changes." }
+      - { key: C, text: "Say it is an optional detail and move on." }
+    answer: B
+    why: |
+      A real gap should be conceded, then re-derived: target, option, cost, impact. A dismisses the risk, C mislabels a missing guarantee as optional.
+    reason: false
+
+  - id: s14
+    type: open
+    kind: practice
+    title: Practice - draft packet and opening
+    task: |
+      Use a product you know (or invent one, for example an internal HR-questions assistant with AI answers for several companies).
+
+      Deliverable: a draft capstone packet and a rehearsed opening.
+
+      Format and size: the packet as a short version of each item in the capstone specification (1-3 bullets or a small diagram each); a check against templates/design-review-checklist.md as a list of gaps; the 5-minute opening as 6-8 bullet lines; the three hardest questions you expect, each with a 2-line answer.
+
+      Format example (different topic): "Opening: 1. Problem and users. 2. Three key decisions. 3. The riskiest assumption and how release 1 tests it".
+
+      Judged on: documents agree; decisions trace to requirements; critical risks are named with a plan.
+    rubric:
+      - name: Packet consistency and traceability
+        max: 50
+        guidance: Items cover the specification; no contradictions between diagram, data, API, SLOs and threat model; decisions link to requirements.
+      - name: Risks and opening
+        max: 50
+        guidance: Critical risks are named with a plan; the opening gives problem, key decisions and the riskiest assumption; hard questions have honest answers.
+    notes: |
+      Practice only, not gated. Check for contradictions first. Do not require specific technologies. Offer the design-review checklist from templates/ if the learner has not used it.
+
+  - id: s15
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - packet draft and defense under change
+    task: |
+      Work on the product in your scenario.
+
+      Deliverable: a draft capstone packet, a rehearsed opening, and a defense of one changed constraint.
+
+      Format and size: the packet as a short version of each item in the capstone specification (1-3 bullets each), including explicit quality targets with capacity, cost and SLOs, tenant isolation, AI risks and failure paths, 2-3 ADRs that compare real alternatives, and a phased roadmap whose release 1 tests the riskiest assumption. Then a list of gaps from templates/design-review-checklist.md. Then a 6-8 line opening. Then the constraint change given by the tutor: 6-10 lines re-deriving the affected numbers and decisions. Finish with 3-5 lines: two tradeoffs defended and one failure mode with recovery.
+
+      Format example (different topic): "ADR: queue vs synchronous call. Chose queue: survives worker crashes for the 2-minute SLO; gives up simplicity and adds up to 5 s latency."
+
+      Judged on: documents agree and trace to requirements; targets and cost are explicit; security, isolation, AI and failure paths are covered; no critical risk left open; changed constraints are re-derived with correct arithmetic.
+    rubric:
+      - name: Consistency and traceability
+        max: 25
+        guidance: Parts agree with each other and each major choice traces to a requirement. Deduct for contradictions between documents.
+      - name: Targets, capacity and cost
+        max: 20
+        guidance: Explicit SLOs, a rough capacity and cost model with stated assumptions and correct arithmetic.
+      - name: Security, isolation, AI and failure paths
+        max: 25
+        guidance: Tenant isolation enforced at the data layer, AI components have evaluation, permissions and failure handling, failure paths exist, and no critical risk remains open.
+      - name: ADRs and roadmap
+        max: 15
+        guidance: ADRs compare real alternatives and state what is given up; release 1 tests the riskiest assumption; dependencies are named.
+      - name: Defense under change
+        max: 15
+        guidance: The changed constraint is restated as a number, first failure is found, smallest fix and its cost are stated; gaps are conceded; two tradeoffs and one failure mode are defended.
+    variants:
+      - id: v1
+        scenario: |
+          Healthcare scheduling platform for 200 clinics. Patients book and move appointments; an AI assistant suggests slots and answers questions from clinic policies. Average 20 bookings/s is wrong at peak: Monday 8 am reaches 150 bookings/s. Goals: p95 booking under 800 ms, 99.9% availability. Constraints: patient data stays in the EU, team of 6, budget 25,000 EUR per month. Tutor change to apply during the defense: a new rule requires that a clinic can delete all its patient data within 24 hours, including backups and AI logs.
+      - id: v2
+        scenario: |
+          B2B contract-review product for 500 law firms. Users upload contracts; an AI model highlights risky clauses and answers questions with citations. Average 5 uploads/min, peak 60/min at quarter end; a contract takes about 90 s to analyze per worker. Goals: 95% analyzed within 5 minutes, one firm must never see another firm's documents. Constraints: team of 5, budget 15,000 EUR per month, no document may be sent to a model provider that trains on it. Tutor change to apply during the defense: load grows 10x and the budget is cut by 30%.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer: packet parts agree (check names, stores, numbers); traceability from SLOs to components; tenant isolation by row-level security or equivalent at the data layer, with a test; AI has an evaluation set, permission filtering of retrieved data, and a fallback when the model fails or is wrong; failure paths (retry, dead letter, reconcile); at least two ADRs with real alternatives; release 1 tests the riskiest assumption (usually AI answer quality or isolation); critical risks named with a plan.
+
+      v1 arithmetic: peak 150/s against a design sized for average 20/s is 7.5x; the database or booking-conflict locking likely fails first. Slot booking needs an atomic claim or unique constraint to prevent double booking. Deletion within 24 h: tenant-keyed data, deletion job, backups with per-tenant encryption keys (crypto-shredding) or a documented backup expiry; AI logs and vector indexes included.
+
+      v2 arithmetic: peak 60/min x 90 s = 5,400 worker-seconds per minute = 90 workers busy; for 95% in 5 min that is about 90 concurrent workers at peak, or accept queueing: backlog per minute depends on workers. At 10x (600/min) that is about 900 workers, so with a 30% budget cut, they must change something: smaller model for a first pass, batching, async SLA relaxed for non-urgent contracts, caching. Accept any reasoned option with its cost and its SLO impact.
+
+      Critical misconceptions (fail the gate): any unresolved critical security, correctness or data-loss risk; no tenant isolation enforced at the data layer; AI components with no evaluation, permission or failure handling.
+
+      Introduce the changed constraint only after the packet is submitted. Retest with a different product, not the same scenario. Do not require specific vendors.

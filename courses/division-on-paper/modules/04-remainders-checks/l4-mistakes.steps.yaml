@@ -1,0 +1,164 @@
+steps:
+  - id: s1
+    type: explain
+    title: Mistakes are clues
+    body: |
+      Everyone makes mistakes in division. Good mathematicians find them fast, because they always **check**.
+
+      Your three-step habit for any worked answer:
+      1. Multiply the quotient by the divisor, then add the remainder. Does it equal the dividend?
+      2. Is the remainder smaller than the divisor?
+      3. If something is off, find which step went wrong and redo it.
+
+      In this lesson you meet the three most common mistakes.
+
+  - id: s2
+    type: explain
+    title: Remainder too big
+    term: Remainder too big
+    body: |
+      **Remainder too big** means the remainder is as big as the divisor or bigger. Then one more share still fits, so the quotient is too small.
+
+      Example: 75 ÷ 4 = 17 R7.
+      Check: 17 x 4 = 68, 68 + 7 = 75. It matches!
+      But 7 is bigger than 4, so one more share of 4 fits. Fix: 18 R3.
+      Re-check: 18 x 4 = 72, 72 + 3 = 75.
+
+      A matching check is not enough. Always look at the size of the remainder too.
+
+  - id: s3
+    type: choice
+    title: Check - which answer has a remainder that is too big?
+    question: Which answer to 50 ÷ something is NOT finished?
+    options:
+      - { key: A, text: "50 ÷ 6 = 7 R8" }
+      - { key: B, text: "50 ÷ 9 = 5 R5" }
+      - { key: C, text: "50 ÷ 4 = 12 R2" }
+    answer: A
+    why: |
+      In A the remainder 8 is bigger than the divisor 6, so one more share fits. B and C have remainders smaller than the divisor, and both check: 45 + 5 = 50 and 48 + 2 = 50. Note that A also checks (42 + 8 = 50), which is why you must look at the remainder.
+    reason: false
+
+  - id: s4
+    type: short
+    title: Check - fix it
+    question: "50 ÷ 6 = 7 R8 has a remainder that is too big. What is the correct quotient?"
+    accept:
+      - { number: 8, tolerance: 0 }
+    why: |
+      8 - 6 = 2, so one more share of 6 fits. The answer is 8 R2. Check: 8 x 6 = 48, 48 + 2 = 50.
+
+  - id: s5
+    type: explain
+    title: Missing zero
+    term: Missing zero
+    body: |
+      A **missing zero** happens when a digit of the quotient that should be 0 is skipped. The answer comes out far too small.
+
+      Example: 408 ÷ 4 = 12?
+      Check: 12 x 4 = 48, not 408. The check fails.
+
+      Go digit by digit: 4 ÷ 4 = 1. Then 0 ÷ 4 = 0: too few to share, so write a zero. Then 8 ÷ 4 = 2. The answer is 102.
+
+      Rule: every digit of the dividend gets a digit above it, even a 0.
+
+  - id: s6
+    type: choice
+    title: Check - find the right answer
+    question: Which is the correct answer to 408 ÷ 4?
+    options:
+      - { key: A, text: "12" }
+      - { key: B, text: "102" }
+      - { key: C, text: "112" }
+    answer: B
+    why: |
+      102 x 4 = 408. A is a missing zero (12 x 4 = 48). C is close but 112 x 4 = 448.
+    reason: false
+
+  - id: s7
+    type: explain
+    title: Wrong carry
+    term: Wrong carry
+    body: |
+      A **wrong carry** is when the carried number is not the leftover from the step before. Often it is the quotient digit that gets carried by mistake.
+
+      Example: 73 ÷ 5.
+      7 ÷ 5 = 1 with 2 left over. The leftover is 2, so carry 2.
+      If you carry the 1 instead, you divide 13 ÷ 5 = 2 R3 and write 12 R3.
+      Check: 12 x 5 = 60, 60 + 3 = 63, not 73. The check fails.
+
+      Right way: carry 2, divide 23 ÷ 5 = 4 R3. The answer is 14 R3.
+
+  - id: s8
+    type: short
+    title: Check - fix the carry
+    question: "Sam wrote 73 ÷ 5 = 12 R3 and the check failed. What is the correct quotient?"
+    accept:
+      - { number: 14, tolerance: 0 }
+    why: |
+      Carry the leftover 2, not the 1. 23 ÷ 5 = 4 R3, so the quotient is 14. Check: 14 x 5 = 70, 70 + 3 = 73.
+
+  - id: s9
+    type: example
+    title: Fix and re-check
+    term: Fix and re-check
+    body: |
+      To **fix and re-check**: redo the step that went wrong, write the new answer, then check it again.
+
+      Worked example: 609 ÷ 3 = 23.
+      1. Check: 23 x 3 = 69. That is not 609, so the check fails.
+      2. Look for the mistake. 6 ÷ 3 = 2. Then 0 ÷ 3 = 0, which was skipped: missing zero. Then 9 ÷ 3 = 3.
+      3. Fix: 203.
+      4. Re-check: 203 x 3 = 609. It matches, so the fix is right.
+
+  - id: s10
+    type: choice
+    title: Check - do not fix what is right
+    question: |
+      Mia wrote 92 ÷ 6 = 15 R2. What is the right verdict?
+    options:
+      - { key: A, text: "Right. 15 x 6 = 90, 90 + 2 = 92, and 2 is smaller than 6." }
+      - { key: B, text: "Wrong. The remainder is too big." }
+      - { key: C, text: "Wrong. The check fails because 15 x 6 is not 92." }
+    answer: A
+    why: |
+      The check gives 92 and the remainder 2 is smaller than 6. Nothing is wrong. B and C each pick a mistake that is not there. Sometimes the answer is simply right.
+    reason: true
+
+  - id: s11
+    type: open
+    kind: practice
+    title: Practice - mistake detective
+    task: |
+      Look at the three worked divisions in your scenario. Some are right and some have a mistake.
+
+      Deliverable: for each worked division, say whether it is right or wrong, name the mistake in the wrong ones, and fix them.
+
+      Format and size: for each answer one check line (like "14 x 4 = 56, 56 + 3 = 59"), a verdict "right" or "wrong", and for a wrong one the name of the mistake (remainder too big, missing zero or wrong carry) and the corrected answer with a new check line. About 6-9 lines in all.
+
+      Format example (different topic): for "50 ÷ 3 = 15 R5": "15 x 3 = 45, 45 + 5 = 50. Matches, but the remainder 5 is too big. Wrong. Fix: 16 R2, 16 x 3 = 48, 48 + 2 = 50."
+
+      Judged on: the check lines are correct, the verdicts are right (including the one right answer), the mistakes are named correctly, and each fix is re-checked.
+    rubric:
+      - name: Check lines
+        max: 30
+        guidance: Each check multiplies the quotient by the divisor first, then adds the remainder, with correct arithmetic.
+      - name: Verdicts and mistake names
+        max: 40
+        guidance: The right answer is called right. The other two are called wrong, and the mistake is named correctly (remainder too big, missing zero). Any clear wording is fine.
+      - name: Fixes and re-checks
+        max: 30
+        guidance: Each wrong answer is corrected to the true quotient and remainder, and the new answer has a check line that matches.
+    variants:
+      - id: v1
+        scenario: |
+          A) 90 ÷ 7 = 12 R6
+          B) 64 ÷ 5 = 11 R9
+          C) 609 ÷ 3 = 23
+      - id: v2
+        scenario: |
+          A) 93 ÷ 4 = 22 R5
+          B) 806 ÷ 2 = 43
+          C) 87 ÷ 6 = 14 R3
+    notes: |
+      Practice only, not gated. Answers. v1: A is right (84 + 6 = 90, 6 < 7). B is remainder too big, fix 12 R4 (60 + 4 = 64). C is a missing zero, fix 203 (203 x 3 = 609). v2: A is remainder too big (88 + 5 = 93 matches, 5 > 4), fix 23 R1 (92 + 1 = 93). B is a missing zero, fix 403 (403 x 2 = 806). C is right (84 + 3 = 87). Common errors: calling a matching answer right without looking at the remainder; "fixing" the right answer; multiplication slips. If stuck, ask: "Is the remainder smaller than the divisor? Does every digit have an answer digit above it?"

@@ -1,0 +1,283 @@
+steps:
+  - id: s1
+    type: explain
+    title: Logs, metrics, traces
+    term: Logs, metrics, traces
+    body: |
+      Three kinds of signal answer three kinds of question.
+
+      - A **log** is a record of one event with context. Question: "what happened to this one request?"
+      - A **metric** is a number aggregated over time. Question: "how much, how often, how fast?"
+      - A **trace** follows one request across services. Question: "where did the time or the error come from?"
+
+      A **correlation ID** ties them together: the same ID is attached to every log line, span and metric exemplar of one request.
+
+      Example, library: log "loan 7 failed"; metric "loans/min"; trace of one borrow through three services, all tagged req-123.
+
+  - id: s2
+    type: choice
+    title: Check - pick the signal
+    question: You see that checkout errors doubled in the last 10 minutes. You now want to know which of the five services behind checkout is adding the delay for one slow request. What do you open first?
+    options:
+      - { key: A, text: "The error-rate metric on the dashboard." }
+      - { key: B, text: "The trace of that request, found by its correlation ID." }
+      - { key: C, text: "The full log of the database server." }
+    answer: B
+    why: |
+      A trace shows the time spent in each service for one request, so it points at the slow hop. The metric already told you that something is wrong, but not where. The database log is one service only and you do not yet know it is the cause.
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Golden signals
+    term: Golden signals
+    body: |
+      The **golden signals** are the four things to watch on any service:
+
+      1. **Latency**: how long requests take (look at p95 or p99, not the average).
+      2. **Traffic**: how much demand (requests per second).
+      3. **Errors**: the share of requests that fail.
+      4. **Saturation**: how full the service is (CPU, memory, connection pool, queue depth).
+
+      Example, library API: p95 latency, req/s, 5xx rate, database connections used.
+
+      Checklists built on them: RED (rate, errors, duration) for services, USE (utilization, saturation, errors) for resources.
+
+  - id: s4
+    type: choice
+    title: Check - which signal is it?
+    question: The database connection pool is at 98 of 100 connections. Which golden signal is this?
+    options:
+      - { key: A, text: "Saturation." }
+      - { key: B, text: "Traffic." }
+      - { key: C, text: "Latency." }
+    answer: A
+    why: |
+      Saturation says how full a resource is. A nearly full pool is the classic early warning: latency and errors usually rise next. Traffic counts demand, latency counts time.
+    reason: false
+
+  - id: s5
+    type: explain
+    title: SLI, SLO, error budget
+    term: SLI, SLO, error budget
+    body: |
+      - **SLI** (indicator): the measurement. A ratio: good events / all events. Example: share of borrow requests that succeed in under 500 ms.
+      - **SLO** (objective): the target for the SLI. Example: 99.9% over 30 days.
+      - **Error budget**: the allowed shortfall, 100% - SLO. For 99.9% that is 0.1%.
+
+      Arithmetic: 30 days = 43,200 minutes. 0.1% of that is **43.2 minutes** of full outage per month. Or: 1,000,000 requests a month allow 1,000 bad ones.
+
+      Use of the budget: while budget remains, ship features. When it is spent, slow down and fix reliability. An SLO with no measurable SLI is just a wish.
+
+  - id: s6
+    type: short
+    title: Check - budget in requests
+    question: "SLO: 99.9% of requests succeed in a month. The month has 2,000,000 requests. How many failed requests does the error budget allow?"
+    accept:
+      - { number: 2000, tolerance: 0 }
+    why: |
+      Budget = 0.1% of 2,000,000 = 2,000 failed requests. Failing more than that breaks the SLO.
+    reason: false
+
+  - id: s7
+    type: choice
+    title: Check - a good SLI
+    question: Which is a measurable SLI that supports the SLO "checkout is reliable and fast"?
+    options:
+      - { key: A, text: "Engineers feel the system is stable." }
+      - { key: B, text: "Share of checkout requests that return success within 2 s, counted from the load balancer." }
+      - { key: C, text: "Average CPU of the checkout servers." }
+    answer: B
+    why: |
+      B is a ratio of good events to all events with a clear source. A is not measured. C is a cause-side resource number; CPU can be high while users are fine, or low while checkout is broken.
+    reason: true
+
+  - id: s8
+    type: explain
+    title: Burn rate alert
+    term: Burn rate alert
+    body: |
+      A **burn rate alert** fires on how fast the error budget is being used.
+
+      Burn rate 1 means the budget lasts exactly the whole window. Burn rate 15 means a 30-day budget is gone in 2 days.
+
+      Why it is better than a fixed threshold: a fast fire (rate 15 for 5 minutes) and a slow leak (rate 2 for days) both page, and a short harmless blip does not. Alert on **symptoms** users feel (errors, slow checkout), not on every possible cause (CPU 80%).
+
+      Example, library: page if a month of budget would be gone in 2 days.
+
+      A good alert is actionable, has an owner and links to a runbook. Too many alerts cause alert fatigue, and people stop reading them.
+
+  - id: s9
+    type: choice
+    title: Check - which alert pages a human?
+    question: Which alert should page the on-call engineer at 3 am?
+    options:
+      - { key: A, text: "CPU on one worker is above 80% for 5 minutes." }
+      - { key: B, text: "The checkout error budget is burning at 14x, so it will be gone in about 2 days." }
+      - { key: C, text: "A deploy finished." }
+    answer: B
+    why: |
+      B is a symptom with a clear cost and needs action. A may be harmless and teaches people to ignore pages. C is information, not an action.
+    reason: false
+
+  - id: s10
+    type: explain
+    title: Runbook
+    term: Runbook
+    body: |
+      A **runbook** is a short step-by-step guide linked from an alert: what it means, how to check, how to mitigate, who to escalate to.
+
+      Example, library: "Loan errors high: 1. check database connections, 2. restart the loan pods, 3. escalate to the data team."
+
+      It lets a tired person at 3 am act without remembering. Keep it short, and fix it after each incident where it was wrong.
+
+  - id: s11
+    type: explain
+    title: Canary, blue-green, feature flag
+    term: Canary, blue-green, feature flag
+    body: |
+      Three ways to release safely:
+
+      - **Canary**: the new version serves a few users first (say 5%). If the SLIs stay healthy, widen it; if not, roll back automatically.
+      - **Blue-green**: two full environments. Deploy to the idle one, test it, switch traffic. Switching back is the rollback.
+      - **Feature flag**: turn a feature on or off without a deploy.
+
+      Example, library: new search on for 5% of members, rolled back by switching a flag.
+
+      Two rules: every risky change needs a **tested way back**, and a database change must work with both the old and the new code while the rollout is half done (for example add a column first, use it later, drop the old one last).
+
+  - id: s12
+    type: choice
+    title: Check - the rollout rule
+    question: A release adds a required column and the new code reads it. During a canary, 95% of servers still run the old code, which does not write that column. What is the safe plan?
+    options:
+      - { key: A, text: "Make the column required now; the old servers will be replaced soon anyway." }
+      - { key: B, text: "Add the column as optional first, let both versions run, and make it required in a later release once all servers use the new code." }
+      - { key: C, text: "Skip the canary and deploy to all servers at once to avoid the mixed period." }
+    answer: B
+    why: |
+      During a rollout both versions run at once, and a rollback must work too. An optional column works for both. A breaks every write from old servers. C removes the safety net and makes a rollback harder.
+    reason: true
+
+  - id: s13
+    type: explain
+    title: Mitigate first, diagnose later
+    term: Mitigate first, diagnose later
+    body: |
+      In an incident the first goal is to stop user pain, not to find the cause. **Mitigate first, diagnose later**: roll back, fail over, turn off a flag, add capacity. Then read the logs.
+
+      Example, library: roll back the last deploy first, read the logs afterwards.
+
+      Typical roles: an **incident commander** who decides and keeps the timeline, an **operations** person who touches the system, a **communications** person who updates users and managers. Write timestamps as you go; memory is poor afterwards.
+
+  - id: s14
+    type: explain
+    title: Blameless postmortem
+    term: Blameless postmortem
+    body: |
+      A **blameless postmortem** is a written review with a summary, impact, timeline, causes and owned action items. It looks for gaps in the system, not for who erred.
+
+      Example, library: "the alert fired after 20 min because its threshold was too high" - fix the threshold.
+
+      "Engineer X ran a wrong command" is not a root cause. Ask why the system allowed it: no confirmation step, no staging check, no fast rollback? Each answer becomes an action with an **owner** and a **date**. Vague actions like "be more careful" do not count.
+
+  - id: s15
+    type: choice
+    title: Check - a postmortem action
+    question: A deploy with a bad config caused an outage. Which action item is the best?
+    options:
+      - { key: A, text: "Remind engineers to double-check configs before deploying." }
+      - { key: B, text: "Add a config validation step to the pipeline and a canary stage with automatic rollback. Owner: Dana, due 15 Dec." }
+      - { key: C, text: "Ask the engineer who deployed to write a summary." }
+    answer: B
+    why: |
+      B fixes the system, is specific, and has an owner and a date. A depends on human care, which failed once and will again. C leads to blame and prevents nothing.
+    reason: false
+
+  - id: s16
+    type: example
+    title: Worked example - checkout errors at peak
+    body: |
+      1. **Alert**: checkout error budget burn rate 20x for 5 minutes. The runbook is linked. Page goes to on-call.
+      2. **Dashboard** (golden signals): traffic is 3x normal, errors 8%, p95 latency 6 s, and the payment-service connection pool is at 100% (saturation).
+      3. **Trace** of a failed request (found by its correlation ID): 5.8 s of 6 s is spent waiting on the payment provider call.
+      4. **Mitigate first**: a deploy 40 minutes earlier raised the retries to the provider from 1 to 5, multiplying the load. Roll back. Errors fall to 0.3% within 3 minutes.
+      5. **Diagnose later**: the provider was slow at peak and the retries made it worse (a retry storm).
+      6. **Timeline and actions**: 18:02 alert, 18:05 ack, 18:12 trace found, 18:15 rollback, 18:18 recovered. Actions: (a) cap retries with backoff, owner Sam, 10 Dec; (b) add a canary stage for payment changes, owner Lee, 17 Dec; (c) alert on pool saturation, owner Sam, 12 Dec.
+
+      Point out: evidence led from symptom to cause, mitigation came before the full diagnosis, and every cause is a system gap with an owned action.
+
+  - id: s17
+    type: open
+    kind: practice
+    title: Practice - postmortem from signals
+    task: |
+      Scenario: an online food-ordering app had an outage during the Friday dinner peak. Signals, in the order found: (1) 19:01 alert: order-success burn rate 18x; (2) traffic 2.5x normal, order errors 12%, p95 latency 9 s; (3) the trace of a failed order spends 8.5 s in the restaurant-notification service; (4) that service's queue depth is growing and its workers are at 100% CPU; (5) a deploy at 18:35 added a heavy template rendering step; (6) 19:14 rollback finished, 19:17 errors back to 0.4%.
+
+      Deliverable: a postmortem for this outage, built from the signals above.
+
+      Format and size: a one-page postmortem: summary (2 lines), impact (numbers; state any assumption), timeline (6-10 timestamped lines), root and contributing causes (3-5 bullets), 3-5 action items each with owner and date.
+
+      Format example (different topic): "10:02 - error rate alert fires; 10:09 - deploy rolled back; 10:11 - errors back to normal".
+
+      Judged on: timeline matches the signals; causes are system-level; actions are specific, owned and dated.
+    rubric:
+      - name: Timeline and impact
+        max: 40
+        guidance: Timestamps are consistent with the signals; the order is symptom, then cause, then mitigation; impact has numbers and states assumptions.
+      - name: Causes
+        max: 30
+        guidance: Root and contributing causes are system gaps (no canary, no load test, no saturation alert), not a person; evidence links each cause.
+      - name: Actions
+        max: 30
+        guidance: Actions are specific, each has an owner and a date, and they cover detection, prevention and rollback.
+    notes: |
+      Practice only, not gated. If the learner names the engineer or ends at "bad deploy", ask why the system let it through. The alert fired 26 minutes after the deploy; a good answer notes that detection gap. Accept equivalent actions.
+
+  - id: s18
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - investigate, define SLOs, write the postmortem
+    task: |
+      Work on the system and outage described in your scenario. The signals are given in the order an investigator would find them.
+
+      Deliverable: an operations note with four parts: (1) an SLI, an SLO and an error-budget policy, (2) the alert design, (3) the rollout and rollback plan, (4) a blameless postmortem for the outage.
+
+      Format and size: (1) 1 SLI and 1 SLO with numbers, the budget in minutes or requests, and 2-3 lines on what happens when it is spent. (2) 2-3 alerts, each with trigger, owner and runbook step. (3) 3-5 lines: canary or flag, rollback trigger, and how any database change stays safe for both versions. (4) summary (2 lines), impact with numbers, timeline of 6-10 timestamped lines, 3-5 cause bullets, 3-5 action items with owner and date. Finish with 3-5 lines: two tradeoffs you defend and one failure mode with its recovery.
+
+      Format example (different topic): "SLI: share of search requests answered under 1 s; SLO: 99.5% over 30 days; budget: 0.5% = 216 min of 43,200". Then "10:02 - error rate alert fires; 10:09 - deploy rolled back; 10:11 - errors back to normal".
+
+      Judged on: the investigation follows the evidence; SLI and SLO are measurable with a budget; mitigation comes before diagnosis with a tested rollback; the postmortem is blameless with owned actions; the alerts are actionable.
+    rubric:
+      - name: SLI, SLO and error budget
+        max: 20
+        guidance: The SLI is a measurable ratio with a source; the SLO has a number and window; the budget arithmetic is correct; a policy says what changes when the budget is spent.
+      - name: Alerts and rollout
+        max: 25
+        guidance: Alerts are on symptoms or burn rate, owned, with a runbook step; a canary, blue-green or flag has an automatic or clear rollback trigger; database changes work with both versions.
+      - name: Investigation and postmortem
+        max: 35
+        guidance: Timeline follows evidence from symptom to cause; mitigation before root cause; causes are system gaps, not people; actions are specific, owned and dated.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs with a reason (for example paging sensitivity vs alert fatigue, canary speed vs confidence); one concrete failure mode with its recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Ticket-booking site. Signals: 12:00 sale opens, traffic is 6x normal. 12:03 alert: booking success burn rate 25x. Booking errors 15%, p95 latency 11 s. The trace of a failed booking spends 10 s waiting for a database lock on the seats table. A deploy at 11:45 added a seat-hold-expiry job that updates all holds every minute. Rollback of the deploy at 12:20 brings errors to 0.5% by 12:24. Today's SLO is 99.5% of bookings succeed in 30 days; the sale lasted 45 minutes at roughly 4,000 bookings per minute.
+      - id: v2
+        scenario: |
+          Chat app with 500,000 messages per hour on average. Slow burn: over 3 days, message-delivery p95 rises from 200 ms to 2.4 s and 1.5% of messages fail by day 3. No alert fires; a customer tweet starts the investigation. Memory on the message-router pods grows steadily and pods are restarted by the platform every 6 hours. A deploy 3 days earlier changed the connection cache and never releases closed sessions. Restarting the pods and rolling back the deploy fixes it. SLO today: 99.9% of messages delivered within 1 s over 30 days.
+    notes: |
+      Tutor only. Do not read out. Release signals one at a time, like a real investigation; do not hand over the cause.
+
+      Strong answer, both variants: SLI is a ratio with a source (v1: successful bookings / all booking attempts; v2: messages delivered under 1 s / all messages). Budget arithmetic: 99.5% of 30 days = 216 minutes; 99.9% = 43.2 minutes. Mitigation by rollback comes before root cause. Causes are system-level: v1 no load test or canary for a job that locks a hot table, no lock-wait alert, alert fired after the deploy and the rollback took 17 minutes; v2 no slow-burn alert (a 2x to 6x burn rate over hours would have paged on day 1), no memory-growth or saturation alert, restarts masked the leak, no canary soak test.
+      Impact arithmetic is open to assumptions: v1 about 45 min x 4,000 x 15% is up to 27,000 failed bookings at most, state the assumption that errors lasted the whole sale; v2 1.5% of about 12M messages a day by day 3. Accept any consistent assumptions if stated.
+
+      Critical misconceptions (fail the gate):
+      - shipping a risky change with no rollback path or a rollback that was never tested;
+      - an SLO without a measurable SLI;
+      - a postmortem that ends at human error ("engineer deployed bad code") with no system fix.
+
+      If the learner jumps to a root cause, ask what evidence separates it from the next-best explanation. If alerts are weak, drill: "who is paged, what do they do first, which runbook step?" Accept equivalent tools and names. On a retest use a different outage, for example a bad deploy at off-peak or an expired certificate.

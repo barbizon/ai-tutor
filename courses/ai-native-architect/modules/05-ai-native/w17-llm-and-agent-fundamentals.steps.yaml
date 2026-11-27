@@ -1,0 +1,242 @@
+steps:
+  - id: s1
+    type: explain
+    title: LLM and prompt
+    term: LLM and prompt
+    body: |
+      A **large language model (LLM)** predicts likely next text from the instructions and data you give it. That input is the **prompt**.
+
+      Example, chat assistant: "Summarize this email" plus the email text.
+
+      Architecturally: the model produces *plausible* text, not verified facts. The same prompt can give different answers on two runs. Treat it as a component that is usually good and sometimes wrong, never as a database or a calculator.
+
+  - id: s2
+    type: explain
+    title: Token
+    term: Token
+    body: |
+      A **token** is the chunk of text a model reads and writes, a few characters long. Cost and latency are counted in tokens, for input and for output.
+
+      Example: one short email is about 300 tokens.
+
+      Rough cost check: tasks per day x (input tokens + output tokens) x price per token. A long prompt sent 100,000 times a day is a real budget line.
+
+  - id: s3
+    type: explain
+    title: Context window
+    term: Context window
+    body: |
+      The **context window** is the maximum number of tokens a model can see at once, input plus output.
+
+      Example: a 100k-token window cannot take a 500-page manual in one prompt.
+
+      Bigger prompts cost more and are slower, and relevant facts can get lost in the middle of a long context. So you decide what goes in, in what order, what is retrieved, what is summarized and what is left out. This is called context engineering.
+
+  - id: s4
+    type: choice
+    title: Check - context window
+    question: A support assistant needs answers from a 2,000-page product manual, and the manual does not fit in the context window. What is the best design?
+    options:
+      - { key: A, text: "Retrieve only the few relevant passages for each question and put those in the prompt." }
+      - { key: B, text: "Paste the first part of the manual and hope the answer is in it." }
+      - { key: C, text: "Ask the model to remember the manual from its training." }
+    answer: A
+    why: |
+      Retrieval keeps the prompt small, cheap and relevant. B silently drops information. C relies on stale, unverified knowledge and invites hallucination.
+    reason: false
+
+  - id: s5
+    type: explain
+    title: Hallucination
+    term: Hallucination
+    body: |
+      A **hallucination** is fluent output that is false or invented, stated confidently.
+
+      Example, chat assistant: it cites a book that does not exist.
+
+      It sounds right, so you cannot spot it by tone. Design for it: ground answers in retrieved data, validate output with code, add a human check where harm is possible, and never use unverified model output as fact in a money or correctness-critical path.
+
+  - id: s6
+    type: choice
+    title: Check - where can the model be trusted?
+    question: Which use is the most dangerous design?
+    options:
+      - { key: A, text: "The model drafts a refund reply; a human reads and sends it." }
+      - { key: B, text: "The model states the refund amount, and the system pays that amount directly." }
+      - { key: C, text: "The model suggests tags for a ticket; an agent can change them." }
+    answer: B
+    why: |
+      The amount is a money path and the model can be confidently wrong. The amount should come from your own data or rules, with the model only phrasing the text. A and C keep a human or low-impact correction in place.
+    reason: true
+
+  - id: s7
+    type: explain
+    title: Structured output
+    term: Structured output
+    body: |
+      **Structured output** means asking for a fixed format, such as JSON matching a schema, so code can validate it. When validation fails you either reject or repair.
+
+      Example, chat assistant: `{"sentiment":"positive|negative"}`. If the reply contains anything else, it is rejected.
+
+      Failure path: parse, validate against the schema, retry once with the error message, then fall back (a default, a human queue). Never pass unvalidated text to the next system.
+
+  - id: s8
+    type: explain
+    title: Tool call
+    term: Tool call
+    body: |
+      A **tool call** is the model *proposing* to call a function with arguments. Your code validates the call and executes it. The model never runs anything itself.
+
+      Example: the assistant proposes `get_weather("Paris")`; the system runs it.
+
+      Contain failures in your code:
+      - an allow-list of tools, with the narrowest permissions;
+      - argument validation (types, ranges, allowed values);
+      - timeouts;
+      - idempotency for side effects, because a retry must not send two emails or issue two refunds;
+      - human approval for risky actions.
+
+  - id: s9
+    type: choice
+    title: Check - tool permissions
+    question: A support assistant needs to look up an order's status. Which tool design is best?
+    options:
+      - { key: A, text: "get_order_status(order_id), read-only, order_id must match the logged-in customer." }
+      - { key: B, text: "run_sql(query) with full database access, so it can answer anything." }
+      - { key: C, text: "update_order(order_id, any_field, any_value), in case it needs to fix things." }
+    answer: A
+    why: |
+      It is limited to what the task needs and the argument is validated. B and C give broad access, so a wrong or manipulated call can leak or destroy data.
+    reason: false
+
+  - id: s10
+    type: explain
+    title: Agent loop
+    term: Agent loop
+    body: |
+      An **agent loop** is the model repeating plan, act, observe until it is done or a step limit or budget stops it.
+
+      Example: an assistant searches, reads, searches again, then answers, at most 8 steps.
+
+      Every loop needs hard stops outside the model: a maximum number of steps, a token or money budget, a time limit and a stop condition. Risky actions (sending, paying, deleting) pause for human approval. Without limits, one confused run can loop and spend money.
+
+  - id: s11
+    type: short
+    title: Check - budget arithmetic
+    question: "An agent run uses at most 8 steps, each step about 3,000 tokens in and out. How many tokens can one run use at most?"
+    accept:
+      - { number: 24000, tolerance: 0 }
+    why: |
+      8 x 3,000 = 24,000 tokens. With 10,000 runs a day that is 240 million tokens, so the step limit is also a cost limit.
+
+  - id: s12
+    type: explain
+    title: Labeled test set
+    term: Labeled test set
+    body: |
+      A **labeled test set** is a sample of real inputs with the known right answers, used to measure quality as a number.
+
+      Example: 200 emails with the correct sentiment; target accuracy 92%.
+
+      "It feels good" is not a success criterion. Good criteria are numbers on the test set (accuracy, harmful output rate, refusal rate) plus limits on latency and cost per task. Because output varies, run the set again whenever you change the prompt or the model version.
+
+  - id: s13
+    type: choice
+    title: Check - a measurable criterion
+    question: Which is a measurable success criterion for a ticket-reply drafting feature?
+    options:
+      - { key: A, text: "Agents say the drafts feel helpful." }
+      - { key: B, text: "At least 70% of drafts on a 300-ticket labeled set are accepted without edits, and p95 latency is under 5 s." }
+      - { key: C, text: "The model is the newest one available." }
+    answer: B
+    why: |
+      B has a test set, a threshold and a latency limit. A is an opinion and C is not about the outcome.
+    reason: false
+
+  - id: s14
+    type: example
+    title: Worked example - a support ticket reply assistant
+    body: |
+      Specify an assistant that drafts replies to support tickets.
+      1. **Scope**: drafts only; a human reads and sends. Purpose in two lines.
+      2. **Never-do list**: never send without approval, never promise a refund, never include another customer's data.
+      3. **Tools**: `get_order_status(order_id) | read-only, order_id must belong to the ticket's customer | no approval`. `issue_refund` is not available to the model.
+      4. **Output schema**: `{"draft": string, "tone": "neutral|apologetic", "needs_human_review": boolean, "sources": [string]}`. Invalid output is retried once, then the ticket goes to the human queue.
+      5. **Metrics** on 300 labeled tickets: accepted without edit rate 70%, harmful output rate 0 in 300, p95 latency under 5 s, cost under 0.02 per draft.
+
+      Point out: where a human sits, what code validates, which permissions were left out, and that every metric is a number on a test set.
+
+  - id: s15
+    type: open
+    kind: practice
+    title: Practice - specify an AI feature
+    task: |
+      Feature to specify: an assistant that reads incoming invoices (PDF text) and extracts the supplier, invoice number, total and due date into the accounting system.
+
+      Deliverable: a specification of this AI feature.
+
+      Format and size: 1 page: purpose (2 lines); a never-do list (3-5 items); tool permissions as a table: tool | allowed arguments | needs human approval?; the output schema (field names and types); 3-4 success metrics each with a target on a labeled test set.
+
+      Format example (different topic): "Never: send an email without human approval. Tool: get_weather(city) | read-only | no approval. Metric: accuracy 92% on 200 labeled emails".
+
+      Judged on: boundaries are explicit, outputs are validated, and success is a measured number.
+    rubric:
+      - name: Boundaries
+        max: 40
+        guidance: Clear purpose, a never-do list, tools limited to what the task needs, human approval where harm or money is possible.
+      - name: Validated output
+        max: 30
+        guidance: A schema with field names and types and a failure path (reject, repair, human queue).
+      - name: Measurable success
+        max: 30
+        guidance: 3-4 metrics with targets on a labeled test set, including latency or cost.
+    notes: |
+      Practice only, not gated. Watch for a model that writes totals straight into accounting with no check. Keep vendor details out.
+
+  - id: s16
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - specify an AI feature with contained failures
+    task: |
+      Work on the AI feature described in your scenario.
+
+      Deliverable: a specification of the AI feature, with two tradeoffs defended and one failure mode explained.
+
+      Format and size: 1 page: purpose (2 lines); a never-do list (3-5 items); tool permissions as a table: tool | allowed arguments | needs human approval?; the output schema (field names and types) with what happens when it fails validation; 3-4 success metrics each with a target on a labeled test set, including cost or latency. Then 4-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
+
+      Format example (different topic): "Never: send an email without human approval. Tool: get_weather(city) | read-only | no approval. Metric: accuracy 92% on 200 labeled emails".
+
+      Judged on: boundaries are explicit, outputs are validated, success is a measured number, and tradeoffs and failure are defended.
+    rubric:
+      - name: Boundaries and permissions
+        max: 30
+        guidance: Explicit scope and never-do list; tools limited to the task with validated arguments; human approval or limits for risky actions; agent loops have step and budget limits.
+      - name: Validated structured output
+        max: 25
+        guidance: Schema with fields and types; a reject or repair path and a fallback; model output is not passed on unchecked.
+      - name: Measurable success criteria
+        max: 25
+        guidance: 3-4 metrics with thresholds on a labeled test set; cost and latency limits; not "feels good".
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs defended with reasons (for example autonomy vs safety, model size vs cost and latency); one concrete failure mode, such as a hallucination, with its recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Code review summarizer. For each pull request the assistant reads the diff and writes a short summary and a list of risky changes for the reviewer. It can read the repository but must never approve or merge. About 400 pull requests a day; the summary should appear within 30 seconds.
+      - id: v2
+        scenario: |
+          Data-entry extractor for a clinic. The assistant reads scanned referral letters (as text) and fills patient name, date of birth, referring doctor and reason for referral in the scheduling system. Wrong data in a record can affect care. About 1,000 letters a day; data must stay within the clinic's approved environment.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer: scope is advisory or human-approved for anything that writes; schema validated by code with a retry-then-human-queue path; read-only or narrow tools with argument checks; step limit and budget if an agent loop is used; metrics on a labeled set with numbers (v1: summary accuracy, missed-risky-change rate, p95 under 30 s, cost per PR; v2: field-level accuracy, wrong-field-written rate near 0, human-review rate, latency). Two tradeoffs with reasons and one concrete failure (for example a hallucinated field value, a looping agent, a duplicate write on retry) with recovery.
+
+      Equivalent designs are fine (different schema fields, different thresholds if justified). Do not require vendor names; label any vendor-specific claim as to be verified.
+
+      Critical misconceptions (fail the gate):
+      - Trusting model output as verified fact in a correctness-critical or money path (v2: writing extracted data into patient records without validation or human review).
+      - Giving an agent broad write permissions with no approval or limits (v1: letting it approve or merge).
+
+      If the learner treats the model as deterministic, ask: "run the same prompt twice; what could differ, and what would a test need?" On a retest use a different feature, for example a support-reply drafter or an invoice extractor.

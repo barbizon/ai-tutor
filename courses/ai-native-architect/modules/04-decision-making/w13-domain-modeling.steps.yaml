@@ -1,0 +1,222 @@
+steps:
+  - id: s1
+    type: explain
+    title: Stakeholder
+    term: Stakeholder
+    body: |
+      A **stakeholder** is anyone who uses, pays for, runs or is affected by the system, and knows part of the domain.
+
+      Example, library: members, librarians, and the accountant who handles fines.
+
+      No single person knows the whole domain. Each stakeholder holds one piece, so you need several. Ask for examples and exceptions ("tell me about the last time a book came back damaged"), not for a feature list.
+
+  - id: s2
+    type: explain
+    title: Domain and subdomain (core vs generic)
+    term: Domain and subdomain (core vs generic)
+    body: |
+      The **domain** is the business area. **Subdomains** are its parts.
+
+      - **Core**: what sets the business apart. Build it yourself and put your best people on it.
+      - **Generic**: the same everywhere. Buy it or use a standard product.
+
+      Example, library: a lending-recommendation service is core; payroll is generic.
+
+      This is the problem space (what the business does). Designs and services are the solution space. Model the problem space first.
+
+  - id: s3
+    type: choice
+    title: Check - core or generic?
+    question: A food-delivery startup wins customers because its courier-matching is faster than rivals'. Which subdomain is core?
+    options:
+      - { key: A, text: "Courier matching." }
+      - { key: B, text: "Sending receipts by email." }
+      - { key: C, text: "Employee payroll." }
+    answer: A
+    why: |
+      Courier matching is what sets this business apart, so it is core. Email receipts and payroll look the same in most companies, so they are generic: buy or reuse.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Event storming
+    term: Event storming
+    body: |
+      **Event storming** is a workshop where stakeholders lay out business events on a timeline. Events are written in the past tense, as facts.
+
+      Example, library: BookBorrowed -> BookDue -> FineCharged -> FinePaid.
+
+      It shows the steps, who owns each one, and above all where a word changes meaning. When the librarian and the accountant use "fine" differently, you have found a boundary.
+
+  - id: s5
+    type: explain
+    title: Ubiquitous language
+    term: Ubiquitous language
+    body: |
+      A **ubiquitous language** is one shared vocabulary used by the business and the code. Inside a context each word has exactly one meaning.
+
+      Example, library: "loan" always means a copy currently with a member, never a reservation.
+
+      If the code says `Reservation` and the business says "hold", you pay for translation in every meeting and every bug. Use the business word in class names, tables and events.
+
+  - id: s6
+    type: explain
+    title: Bounded context
+    term: Bounded context
+    body: |
+      A **bounded context** is an area where the model and its words are consistent. The same word may mean something else in another context. A context owns its data.
+
+      Example, library: "member" in Lending has loans; "member" in Billing has a payment method.
+
+      Draw contexts where the language changes and where ownership differs, not along technical layers like "UI", "API", "database".
+
+  - id: s7
+    type: choice
+    title: Check - where is the boundary?
+    question: |
+      In an online shop, Sales says "customer" means a person browsing who may buy. Billing says "customer" means a legal entity with a tax number and invoices. What does this suggest?
+    options:
+      - { key: A, text: "Two bounded contexts, Sales and Billing, each with its own Customer model." }
+      - { key: B, text: "One shared Customer table that has every field either team needs." }
+      - { key: C, text: "A disagreement to settle by picking one definition for the whole company." }
+    answer: A
+    why: |
+      One word with two meanings is the signal of two contexts. Option B creates a "god" model that both teams must change together. Option C forces one meaning where each team is right inside its own context.
+    reason: true
+
+  - id: s8
+    type: explain
+    title: Context map
+    term: Context map
+    body: |
+      A **context map** shows how contexts relate. The upstream context feeds the downstream one. An **anti-corruption layer** translates the other side's model so it does not leak in.
+
+      Example, library: Lending (upstream) -> Billing (downstream); Billing translates loan events into charges.
+
+      Other relationship types: shared kernel (a small model two teams own together), customer-supplier (downstream can ask upstream for changes). For each arrow write the event or call that crosses it.
+
+  - id: s9
+    type: explain
+    title: Aggregate
+    term: Aggregate
+    body: |
+      An **aggregate** is a cluster of objects changed together in one transaction through one root. Other aggregates are referenced by ID.
+
+      Example, library: a Loan with its renewals is one aggregate; the Member is referenced by ID.
+
+      Size it by the invariant it protects. "A copy is on at most one active loan" needs the loan and copy status to change together. Anything that does not need that guarantee goes in another aggregate. One transaction should change one aggregate.
+
+  - id: s10
+    type: explain
+    title: Entity vs value object
+    term: Entity vs value object
+    body: |
+      An **entity** has an identity and changes over time. A **value object** is defined by its values and is replaceable.
+
+      Example, library: a Member is an entity (still the same member after changing address). A DateRange "3-17 May" is a value object: two equal ranges are interchangeable.
+
+      Domain events (like LoanRenewed) are facts that aggregates and contexts use to tell each other what happened.
+
+  - id: s11
+    type: choice
+    title: Check - size the aggregate
+    question: |
+      Rule: "an order's total always equals the sum of its lines." Which design fits an aggregate?
+    options:
+      - { key: A, text: "Order with its lines as one aggregate; the Customer referenced by customer ID." }
+      - { key: B, text: "Customer, all their Orders, all Products and Inventory as one aggregate, so everything is always consistent." }
+      - { key: C, text: "Each order line as its own aggregate, with a nightly job that fixes the total." }
+    answer: A
+    why: |
+      The invariant spans the order and its lines, so they change together. Customer and Product have their own rules and are referenced by ID. B makes one transaction span most of the system. C splits what the invariant needs to keep together.
+    reason: false
+
+  - id: s12
+    type: example
+    title: Worked example - food delivery
+    body: |
+      1. Event-storm the flow: OrderPlaced -> RestaurantAccepted -> CourierAssigned -> OrderDelivered -> PaymentCaptured.
+      2. Find where words change. "Order" is a basket of dishes for the customer, a ticket to cook for the restaurant, a parcel to carry for the courier, and an amount to charge for payments.
+      3. Draw four contexts: Ordering, Kitchen, Delivery, Payments. Each owns its data (Delivery owns courier locations; Payments owns charges).
+      4. Aggregates: in Ordering, Order with its lines (invariant: total = sum of lines). In Delivery, Assignment (invariant: a courier has at most 3 active parcels).
+      5. Context map: Ordering -> Kitchen (OrderPlaced), Kitchen -> Delivery (OrderReady), Delivery -> Payments (OrderDelivered). Payments uses an anti-corruption layer to turn OrderDelivered into a charge.
+      6. Boundaries: start with each context as a module in one codebase; split into services only when teams or scaling need it. Contexts are natural units of team ownership.
+
+      Point out: the boundaries came from changes in language, not from tables or layers, and every arrow carries an event, not shared tables.
+
+  - id: s13
+    type: short
+    title: Check - warning sign
+    question: "Two teams keep arguing about what 'order' means and both write to the same orders table. Is this a sign of ONE context (yes/no)?"
+    accept:
+      - { text: "no" }
+    why: |
+      A language dispute plus a shared table is a warning sign that there are two contexts squeezed into one "god" model. Give each its own model and data, and connect them with events.
+
+  - id: s14
+    type: open
+    kind: practice
+    title: Practice - model a small business
+    task: |
+      Pick a small business you know (for example a gym, a clinic or a bakery with online orders).
+
+      Deliverable: a short domain model of that business.
+
+      Format and size: 1 page: (a) 4 stakeholders and 3 questions to ask; (b) 5 glossary terms; (c) 3 bounded contexts, each with the data it owns; (d) 2 aggregates, each with one invariant; (e) a context map as 3 arrows, each upstream -> downstream with the event or call that crosses.
+
+      Format example (different topic): "Context: Lending | owns loans, due dates | aggregate Loan | invariant: a copy is on at most one active loan".
+
+      Judged on: contexts follow language changes; each context owns its data; aggregates have invariants.
+    rubric:
+      - name: Contexts and language
+        max: 50
+        guidance: Contexts come from words that change meaning, each owns its data, no shared tables.
+      - name: Aggregates and map
+        max: 50
+        guidance: Aggregates are small and have an invariant; arrows name the event or call and the direction.
+    notes: |
+      Practice only, not gated. If the learner lists nouns, ask where the same noun behaves differently. Keep DDD vocabulary light.
+
+  - id: s15
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - domain model and boundaries
+    task: |
+      Work on the business in your scenario.
+
+      Deliverable: a domain model, plus the link from its contexts to module or service boundaries.
+
+      Format and size: 1-2 pages: (a) 4-6 stakeholders and 5 questions to ask; (b) 6-10 glossary terms; (c) 3-5 bounded contexts, each with the data it owns; (d) 2-3 aggregates, each with one invariant; (e) a context map as 3-6 arrows, each upstream -> downstream with the event or call that crosses and the relationship type. Then 4-6 lines: which contexts become modules or services, one reason to split or merge, two tradeoffs you defend, and one failure mode with its recovery.
+
+      Format example (different topic): "Context: Lending | owns loans, due dates | aggregate Loan | invariant: a copy is on at most one active loan".
+
+      Judged on: contexts follow language and ownership changes; aggregates are sized by their invariants and linked by ID; the context map shows relationship and integration; boundaries link to modules or services with a reason.
+    rubric:
+      - name: Discovery and language
+        max: 20
+        guidance: Stakeholders are varied, the questions ask for examples and exceptions, and glossary terms show where the same word changes meaning.
+      - name: Bounded contexts
+        max: 30
+        guidance: Contexts are drawn from language and ownership differences, not technical layers; each owns its data; no shared database model presented as a boundary.
+      - name: Aggregates and invariants
+        max: 25
+        guidance: Aggregates are sized by the invariant they protect, reference others by ID, and one transaction changes one aggregate.
+      - name: Map, boundaries and tradeoffs
+        max: 25
+        guidance: Arrows have direction, relationship type and the crossing event or call; contexts are linked to modules or services with a split-or-merge reason; two tradeoffs and one failure mode are defended.
+    variants:
+      - id: v1
+        scenario: |
+          Insurance claims company. Customers buy policies, report claims with photos, adjusters assess damage, fraud analysts review suspicious claims, and finance pays out. Sales and claims teams both say "policy" but mean different things, and all teams read and write one shared database.
+      - id: v2
+        scenario: |
+          Online course platform. Instructors publish courses, learners enrol and watch videos, take quizzes and earn certificates, billing handles subscriptions and refunds, and support handles complaints. "User" and "course" are used by every team, and a single engineering team of 12 owns everything.
+    notes: |
+      Tutor only. Strong answer: contexts follow language shifts (v1: policy as a product sold vs the coverage in force at claim time; v2: course as a catalogue item vs a learner's enrolment progress vs a billable product). Each context owns data and talks through events; aggregates are small (v1: Claim with its assessments, invariant payout never exceeds coverage limit; v2: Enrolment, invariant one active enrolment per learner per course; Certificate issued only once). Accept modular monolith for the v2 team of 12 with a reason; merge/split reasoning matters more than the choice. Equivalent designs are fine; do not require DDD terms if the thinking is right.
+
+      Critical misconceptions (fail the gate):
+      - One shared database model across contexts presented as a clean boundary.
+      - Aggregates so large that one transaction spans most of the system.
+
+      If the learner lists nouns, ask where the same noun behaves differently. Retest with a different domain, for example a hospital or a ride-sharing app.

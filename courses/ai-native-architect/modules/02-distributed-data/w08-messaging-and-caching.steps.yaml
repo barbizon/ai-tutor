@@ -1,0 +1,280 @@
+steps:
+  - id: s1
+    type: explain
+    title: Publish-subscribe and consumer group
+    term: Publish-subscribe and consumer group
+    body: |
+      In **publish-subscribe**, a publisher sends an event to a topic and every subscribing group gets its own copy. Inside one **consumer group**, each message goes to just one consumer. That consumer **acks** (acknowledges) the message when it is done.
+
+      Example, library: `BookBorrowed` goes to the email group and the stats group. Two email workers in the email group split the emails between them.
+
+      If a consumer crashes before it acks, the message is delivered again. Keep that in mind for the next steps.
+
+  - id: s2
+    type: choice
+    title: Check - who gets the message?
+    question: |
+      Topic `OrderPlaced` has two groups: `billing` (3 workers) and `shipping` (2 workers). One event is published. How many times is it processed?
+    options:
+      - { key: A, text: "5 times, once per worker." }
+      - { key: B, text: "2 times: once in billing and once in shipping, each by one worker." }
+      - { key: C, text: "Once, by whichever worker is free." }
+    answer: B
+    why: |
+      Each group gets a copy, and inside a group only one consumer handles it. So 2 times in total. A is point-to-point fan-out to every worker, which is not how a consumer group works. C would mean only one group sees the event.
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Delivery guarantees
+    body: |
+      Three guarantees to know:
+      - **At-most-once**: send once, never retry. A message can be lost.
+      - **At-least-once**: retry until acked. A message is never lost, but it can arrive twice.
+      - **"Exactly-once"**: in practice this means at-least-once delivery plus a consumer that is safe to repeat. The network does not give it to you.
+
+      Most systems choose at-least-once. Then duplicates are your job, and the tools are idempotency, an inbox and a stable operation identity. You met idempotency in Week 1 and money movement in Week 2; here we use them.
+
+  - id: s4
+    type: explain
+    title: Inbox (dedupe table)
+    term: Inbox (dedupe table)
+    body: |
+      An **inbox** (dedupe table) is where the consumer records each message ID it has handled. If the ID is already there, it skips the message.
+
+      Example, email: if ID 991 is already in the inbox, do not send the email again.
+
+      Write the inbox row in the same database transaction as the effect, so a crash cannot leave one without the other. Its twin is the **outbox**: it protects publishing (save the event with the business change, publish later). The inbox protects consuming.
+
+  - id: s5
+    type: choice
+    title: Check - outbox or inbox?
+    question: |
+      The order service saves an order, then crashes before publishing `OrderPlaced`. The event is lost. Which pattern fixes this?
+    options:
+      - { key: A, text: "An inbox in the consumer." }
+      - { key: B, text: "A transactional outbox: save the event in the same transaction as the order, and publish from there." }
+      - { key: C, text: "A longer TTL on the cache." }
+    answer: B
+    why: |
+      The loss happens on the publishing side, so the outbox is the fix. An inbox only protects against duplicates on the consuming side.
+    reason: true
+
+  - id: s6
+    type: explain
+    title: Dead-letter queue and backoff with jitter
+    term: Dead-letter queue (DLQ)
+    body: |
+      A **dead-letter queue (DLQ)** is a side queue where a message goes after too many failed attempts. It stops blocking other messages and can be inspected and replayed.
+
+      Example, email: an undeliverable address parks in the DLQ after 5 tries.
+
+      A message that always fails is a *poison message*. Without a DLQ it blocks the queue forever. Monitor the DLQ size, and keep a replay path.
+
+  - id: s7
+    type: explain
+    title: Backoff with jitter
+    term: Backoff with jitter
+    body: |
+      **Backoff with jitter** means waiting longer after each retry (1 s, 2 s, 4 s) and adding a random offset so many clients do not retry at the same moment.
+
+      Example, chat app: reconnect after 1 s +/- 0.3, then 2 s +/- 0.6.
+
+      Without jitter, 10,000 clients that failed together retry together and knock the service down again. Retries must also be bounded: a count and a maximum wait, then the DLQ.
+
+  - id: s8
+    type: choice
+    title: Check - the retry policy
+    question: Which retry policy is the safest for a consumer calling a slow service?
+    options:
+      - { key: A, text: "Retry immediately, forever, until it works." }
+      - { key: B, text: "Retry every 1 s, 10 times, all clients on the same schedule." }
+      - { key: C, text: "Retry up to 5 times with 1 s, 2 s, 4 s, 8 s plus random jitter, then send to the DLQ." }
+    answer: C
+    why: |
+      C is bounded, backs off, spreads the retries and has a place to park failures. A hammers the service and blocks on poison messages. B is bounded but synchronized, so retries arrive in waves.
+    reason: false
+
+  - id: s9
+    type: explain
+    title: Ordering and backpressure
+    body: |
+      **Ordering**: order per key (for example per account) is cheap: route all events for one key to the same partition. Global ordering is rarely worth its cost. If events can still arrive out of order, put a version on each event and ignore any older than the one you hold.
+
+      **Backpressure**: queues should be bounded. Consumer lag (how far behind consumers are) is the signal to scale out or to shed load, for example reject low-priority work, rather than let the queue grow without limit.
+
+      Ask only for the ordering the business needs.
+
+  - id: s10
+    type: explain
+    title: Reconciliation
+    term: Reconciliation
+    body: |
+      **Reconciliation** is a periodic or on-demand job that compares your records with the outside truth, such as a provider's status lookup, and fixes the differences.
+
+      Example, parcel shop: a nightly job asks the courier for the status of every "in transit" parcel.
+
+      It is how you resolve an *unknown* outcome: a timeout does not mean "failed", it means "we do not know".
+
+  - id: s11
+    type: example
+    title: Worked example - a payment that survives duplicates and crashes
+    body: |
+      The client sends `POST /payments` with an **idempotency key** (a stable ID for this one payment attempt, made once by the client).
+      1. The server saves the payment as `PENDING` with that key, as a unique value, **before** calling the provider.
+      2. A duplicate request with the same key finds the row and returns the current state. It never creates a second charge.
+      3. The server calls the provider, passing the same key if the provider supports idempotency keys.
+      4. Provider answers: `SUCCEEDED` or `FAILED` is saved. A **timeout** is saved as `UNKNOWN`: not failed, not resent.
+      5. Crash after the provider charged but before we saved the answer: the row is still `PENDING`. A reconcile job looks up the status at the provider (or a webhook arrives) and moves it to `SUCCEEDED`.
+      6. The customer sees "We are confirming your payment. You will not be charged twice." until it is resolved.
+
+      Point out: the key is saved before the external call; a timeout is unknown; the safe next action is always lookup, never a blind resend. A reference ID is not automatically an idempotency key: the provider must promise to dedupe on it.
+
+  - id: s12
+    type: choice
+    title: Check - the provider call times out
+    question: |
+      Your call to the payment provider times out after 10 s. What is the safe next step?
+    options:
+      - { key: A, text: "Mark the payment FAILED and let the customer try again." }
+      - { key: B, text: "Resend the charge right away with a new random ID." }
+      - { key: C, text: "Mark it UNKNOWN, then look up its status at the provider, or retry only with the same verified idempotency key." }
+    answer: C
+    why: |
+      The charge may have gone through. A could lead to a double charge when the customer retries. B almost certainly causes one. C keeps the truth as unknown and resolves it with a lookup.
+    reason: true
+
+  - id: s13
+    type: explain
+    title: Cache-aside
+    term: Cache-aside
+    body: |
+      With **cache-aside**, you read from the cache first. On a miss you read the database, then store the result in the cache.
+
+      Example, library: book details are cached by ID; a miss loads from the database.
+
+      Other styles exist: write-through (write cache and database together) and write-back (write the cache, the database later; faster but you can lose data). The cache is a copy. It must never be the only source of truth for money or stock.
+
+  - id: s14
+    type: explain
+    title: TTL and invalidation
+    term: TTL and invalidation
+    body: |
+      **TTL** (time to live) makes a cached value expire on its own. **Invalidation** deletes or updates it when the source changes.
+
+      Example, library: details expire after 5 min, and are removed at once when a librarian edits the book.
+
+      The TTL is your worst-case staleness, and the safety net if an invalidation is missed. Pick it from how stale the business can accept, and state that number.
+
+  - id: s15
+    type: explain
+    title: Cache stampede
+    term: Cache stampede
+    body: |
+      A **cache stampede** happens when a popular entry expires and many requests hit the database at once to rebuild it.
+
+      Example, library: the "new releases" list expires and 5,000 visitors reload it together.
+
+      Defences: let one request rebuild while the others wait or get the old value; add random jitter to TTLs so entries do not expire together; refresh before expiry.
+
+      Also decide the failure policy: if the cache is down, do you serve from the database with a request limit (degrade) or let every request through and overload it?
+
+  - id: s16
+    type: choice
+    title: Check - cache failure policy
+    question: |
+      The order-status page gets 2,000 requests/s. The database handles 300/s. The cache goes down. Which policy is best?
+    options:
+      - { key: A, text: "Send every request to the database; the database will cope." }
+      - { key: B, text: "Serve from the database with a request limit, shed the rest with a friendly retry message, and alert." }
+      - { key: C, text: "Make the cache the only store so there is no database fallback." }
+    answer: B
+    why: |
+      2,000/s on a database that does 300/s would take it down too. B degrades on purpose. C makes a cache the source of truth, which is a critical mistake for money or stock.
+    reason: false
+
+  - id: s17
+    type: open
+    kind: practice
+    title: Practice - payment workflow and order-status cache
+    task: |
+      Design for a shop that charges cards through an external provider and shows an order-status page.
+
+      Deliverable: a payment workflow design and a cache design for the order-status endpoint.
+
+      Format and size: 1-2 pages: (a) a table of persisted payment states with the safe next action for each; (b) 4-6 lines for dedupe (key, store, expiry), retry policy (count, backoff) and reconciliation; (c) the customer message for an unresolved payment, 1-2 sentences; (d) the cache: what is cached, TTL, invalidation trigger, stampede protection and what happens when the cache is down, 4-6 lines.
+
+      Format example (different topic): "State: REFUND_UNKNOWN | next safe action: look up status at the provider, never resend" or "Cache: book details | TTL 5 min | invalidate on edit | if cache down: serve from DB with a request limit".
+
+      Judged on: duplicates and unknown outcomes are handled; the customer message is honest; the cache has an invalidation and a failure policy.
+    rubric:
+      - name: Payment workflow
+        max: 40
+        guidance: Key saved before the external call; states include PENDING and UNKNOWN with a safe next action each; timeout is not treated as failed.
+      - name: Retries and reconciliation
+        max: 25
+        guidance: Bounded retries with backoff and jitter, DLQ or manual review path, a lookup or webhook for reconciliation.
+      - name: Customer message
+        max: 10
+        guidance: Honest about the unknown state, no promise of success or failure, says what happens next.
+      - name: Cache design
+        max: 25
+        guidance: Stated TTL, invalidation trigger, stampede protection, and a failure policy when the cache is down. Cache is not the source of truth.
+    notes: |
+      Practice only, not gated. If outbox and inbox blur, separate them: outbox protects publishing, inbox protects consuming. Accept manual review as reconciliation at low volume if justified. Do not re-teach Week 2 money movement from zero.
+
+  - id: s18
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - reliable messaging, payments and caching
+    task: |
+      Work on the workflow described in your scenario.
+
+      Deliverable: a workflow design and a cache design for the system in your scenario.
+
+      Format and size: 1-2 pages: (a) a table of persisted states with the safe next action for each; (b) 4-6 lines for dedupe (key, store, expiry), retry policy (count, backoff with jitter), dead-letter path and reconciliation; (c) 1-2 lines on the ordering you need and why; (d) the customer or operator message for an unresolved outcome, 1-2 sentences; (e) the cache: what is cached, TTL, invalidation trigger, stampede protection and what happens when the cache is down, 4-6 lines; (f) 3-5 lines: two tradeoffs you made and one failure mode with its recovery.
+
+      Format example (different topic): "State: REFUND_UNKNOWN | next safe action: look up status at the provider, never resend" or "Cache: book details | TTL 5 min | invalidate on edit | if cache down: serve from DB with a request limit".
+
+      Judged on: duplicates and unknown outcomes are handled; retries are bounded with a dead-letter path; the message is honest; the cache has a freshness rule, an invalidation and a failure policy; tradeoffs are defended.
+    rubric:
+      - name: Identity and duplicate handling
+        max: 30
+        guidance: Operation identity persisted before the external call and used for dedupe; dedupe store with expiry; inbox or provider idempotency contract named; a reference ID is not assumed to be an idempotency key.
+      - name: Unknown outcomes and retries
+        max: 25
+        guidance: Timeout treated as unknown with lookup, webhook or verified-key replay; bounded retries with jitter; DLQ with monitoring and replay; honest message.
+      - name: Ordering and backpressure
+        max: 10
+        guidance: Ordering limited to what the business needs (per key, versions for out-of-order); mentions bounded queues or lag where relevant.
+      - name: Cache design
+        max: 20
+        guidance: Stated freshness, TTL, invalidation rule, stampede protection, and behavior when the cache fails. Cache never the only truth for money or stock.
+      - name: Tradeoffs and failure mode
+        max: 15
+        guidance: Two tradeoffs defended with a reason; one concrete failure mode with recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Seller payouts. A marketplace pays 20,000 sellers every Friday through a bank-transfer API. The API sometimes times out after accepting the transfer. It supports an idempotency key header and a status lookup by key. Seller dashboards show "next payout amount and status" and are read 100 times more than payouts change. Constraint: a seller must never be paid twice for the same week.
+      - id: v2
+        scenario: |
+          Gift-card redemption. At checkout a customer redeems a gift card balance through an external gift-card service. The service has no idempotency key, but offers a lookup of a redemption by your reference ID, which it records. Customers can double-click, and the mobile app retries on poor networks. A "card balance" widget is shown on every page. Constraint: a balance must never be spent twice or go below zero.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer, both variants:
+      - Persists an operation ID (v1: payout per seller per week; v2: redemption ID) before the external call, as a unique key, and returns the existing state on duplicates.
+      - Timeout is UNKNOWN; resolved by lookup, webhook or verified-key replay. v1: replay with the same key is fine, since the API supports it. v2: no idempotency key, so a blind retry is NOT safe; look up by reference ID first, and only then decide. A reference ID is not an idempotency key.
+      - Bounded retries with jitter, DLQ, monitoring, replay path. v1: 20,000 payouts need a rate limit and backpressure so the bank API is not flooded.
+      - Ordering only as needed (per seller or per card). Version numbers for out-of-order events.
+      - Cache: v1 dashboard cached, TTL of a minute or so, invalidated on status change, jittered TTL against a Friday stampede. v2: balance widget may be cached but the authoritative check happens at redemption in the database or service; never trust the cached balance to allow a spend. If cache is down, degrade with a limit.
+      - Tradeoffs defended with a reason (freshness vs load, manual review vs automated reconciliation, speed vs safety).
+
+      Critical misconceptions (fail the gate):
+      - Retrying a charge/payout/redemption on timeout with no idempotency guarantee or lookup.
+      - Claiming exactly-once delivery without idempotent consumers.
+      - A cache that becomes the only source of truth for money or stock.
+
+      If the learner over-requires reconciliation, accept a justified alternative such as manual review at low volume. If outbox and inbox blur, separate them: outbox protects publishing, inbox protects consuming. On a retest use a different workflow (for example refunds or subscription renewal).

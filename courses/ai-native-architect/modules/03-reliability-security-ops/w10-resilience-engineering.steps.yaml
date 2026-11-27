@@ -1,0 +1,269 @@
+steps:
+  - id: s1
+    type: explain
+    title: Cascading failure
+    term: Cascading failure
+    body: |
+      A **cascading failure** starts with one slow or failing dependency. Its callers get slow, then their callers fail, and the damage spreads through the system.
+
+      Example, chat app: the avatar service gets slow. Every web thread waits on it, the thread pool fills, and even sending a message stops.
+
+      Slowness is usually worse than a crash. A crash fails fast and callers move on. A slow call holds a thread, a connection and memory for the whole wait.
+
+  - id: s2
+    type: choice
+    title: Check - which failure is worse
+    question: A dependency can either crash instantly or answer after 30 seconds. With no timeouts in the callers, which is usually more dangerous?
+    options:
+      - { key: A, text: "The crash: the caller loses data immediately." }
+      - { key: B, text: "The 30-second slowness: every caller thread is held for the whole wait, so pools fill and the failure spreads." }
+      - { key: C, text: "Both are the same: the dependency is unavailable either way." }
+    answer: B
+    why: |
+      A crash returns an error at once and the thread is freed. Slowness ties up resources and is how cascades start. Timeouts turn slowness into a fast error.
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Timeouts and deadlines
+    body: |
+      Every remote call needs a **timeout**. Without one, a slow dependency can hold your threads forever.
+
+      Pass a **deadline** down the call chain: "this whole request must finish by 12:00:03.5". Each layer uses the time that is left, so the inner call never waits longer than the outer caller will.
+
+      Pick a timeout from the dependency's normal latency (for example a bit above its p99), not from a guess like "60 s".
+
+  - id: s4
+    type: explain
+    title: Retry budget
+    term: Retry budget
+    body: |
+      Retries help only when the operation is idempotent (or protected by a key), the retries are bounded, and the wait grows with **exponential backoff plus jitter** (a random delay, so clients do not retry in sync).
+
+      A **retry budget** caps the extra load retries may add, for example 10% of traffic. Without it, layers multiply.
+
+      Example, chat app: three layers each try 3 times. One failure becomes 3 x 3 x 3 = 27 calls to the failing service, right when it is weakest.
+
+      Common rule: retry at one layer only, and let the others fail fast.
+
+  - id: s5
+    type: short
+    title: Check - amplification
+    question: "Three layers call each other in a chain. Each layer makes up to 4 attempts in total. How many calls can reach the failing service for one user request?"
+    accept:
+      - { number: 64, tolerance: 0 }
+    why: |
+      Attempts multiply across layers: 4 x 4 x 4 = 64. This is why retries need a budget and usually happen in one layer only.
+
+  - id: s6
+    type: explain
+    title: Circuit breaker
+    term: Circuit breaker
+    body: |
+      A **circuit breaker** is a switch around a dependency with three states:
+      - **Closed**: normal, calls go through; failures are counted.
+      - **Open**: after too many failures, calls fail at once without touching the dependency.
+      - **Half-open**: after a wait, a few probe calls test whether it recovered. Success closes the breaker; failure opens it again.
+
+      Example, chat app: after 50% errors, stop calling the avatar service for 30 s, then probe.
+
+      It protects the caller (no waiting threads) and gives the dependency room to recover.
+
+  - id: s7
+    type: choice
+    title: Check - breaker states
+    question: A breaker has been open for 30 seconds. What should it do next?
+    options:
+      - { key: A, text: "Close fully and send all traffic, since 30 seconds is enough." }
+      - { key: B, text: "Stay open forever until an engineer resets it." }
+      - { key: C, text: "Go half-open and let a few probe calls through to test recovery." }
+    answer: C
+    why: |
+      Half-open limits the risk: a few probes test the dependency. Closing fully at once can crush a weak service. Staying open forever removes the feature for no reason.
+    reason: false
+
+  - id: s8
+    type: explain
+    title: Bulkhead
+    term: Bulkhead
+    body: |
+      A **bulkhead** separates resources per dependency or tenant, like the sealed compartments of a ship. One flooded compartment does not sink the rest.
+
+      Example, chat app: avatar calls get 10 threads; messages get their own 50. If avatars hang, at most 10 threads are lost and messages still work.
+
+      Bulkheads can be thread pools, connection pools or queues. Per-tenant limits stop one noisy customer from using everything.
+
+  - id: s9
+    type: explain
+    title: Graceful degradation (fallback)
+    term: Graceful degradation (fallback)
+    body: |
+      **Graceful degradation** is a planned, reduced mode when something fails: serve stale data, hide a feature, or queue the work for later.
+
+      Example, chat app: show initials instead of avatars.
+
+      Decide the degraded mode in advance for every non-critical dependency on the critical path. A fallback must not hide the failure: still raise an alert and count the fallbacks.
+
+      Also protect the core path with **load shedding** and rate limits: when overloaded, reject low-priority requests early so important ones finish.
+
+  - id: s10
+    type: choice
+    title: Check - pick the fix
+    question: |
+      The "similar items" widget on a product page calls a slow service. Page threads are filling up. Which change best prevents the spread?
+    options:
+      - { key: A, text: "Raise the timeout to 60 s so the widget usually loads." }
+      - { key: B, text: "Add a short timeout, a breaker and a bulkhead for the widget, and show the page without it when it fails." }
+      - { key: C, text: "Retry the widget call 5 times in every layer." }
+    answer: B
+    why: |
+      B limits the wait, stops calls to a failing service, caps the threads it can use and gives a degraded mode. A holds threads longer. C multiplies load on a service that is already struggling.
+    reason: true
+
+  - id: s11
+    type: example
+    title: Worked example - slow recommendations in checkout
+    body: |
+      A recommendations call inside checkout starts taking 20 s. There is no timeout and no breaker.
+
+      Failure chain:
+      1. Each checkout request waits 20 s on recommendations.
+      2. Threads fill up; new checkout requests queue.
+      3. The load balancer health check times out, instances are marked unhealthy, the rest take more load.
+      4. The whole site is down because of a non-critical widget.
+
+      Redesign, in request-path order:
+      1. **Timeout** of 300 ms on recommendations, using the request deadline.
+      2. **Retry**: none (it is optional data, and retries add load).
+      3. **Breaker**: opens at 50% errors or timeouts, probes after 30 s.
+      4. **Bulkhead**: recommendations get their own pool of 10 threads.
+      5. **Fallback**: show a cached "popular items" list, or nothing.
+
+      Point out: each fix limits the spread, and checkout never waits on a non-critical call.
+
+  - id: s12
+    type: explain
+    title: RTO (recovery time objective)
+    term: RTO (recovery time objective)
+    body: |
+      **RTO** is how long the service may be down before it must be back.
+
+      Example, chat app: RTO 15 minutes. That means failover and restore steps must fit in 15 minutes, including detecting the problem and deciding to act.
+
+      A smaller RTO costs more: standby systems, automation, practice.
+
+  - id: s13
+    type: explain
+    title: RPO (recovery point objective)
+    term: RPO (recovery point objective)
+    body: |
+      **RPO** is how much recent data you can afford to lose, measured in time.
+
+      Example, chat app: RPO 1 minute means a backup or replica at most 1 minute behind.
+
+      A nightly backup gives an RPO of up to 24 hours. Continuous log shipping or a synchronous replica gives seconds or zero. RTO is about time to come back; RPO is about how much data is gone.
+
+  - id: s14
+    type: choice
+    title: Check - RTO or RPO
+    question: |
+      The business says: "If the database dies, we can lose at most the last 5 minutes of orders." Which objective is that?
+    options:
+      - { key: A, text: "RPO of 5 minutes." }
+      - { key: B, text: "RTO of 5 minutes." }
+      - { key: C, text: "A retry budget of 5 minutes." }
+    answer: A
+    why: |
+      It limits data loss, measured in time, so it is an RPO. An RTO would limit how long the service is down.
+    reason: false
+
+  - id: s15
+    type: explain
+    title: Restore drill
+    term: Restore drill
+    body: |
+      A **restore drill** means actually restoring from backup on a schedule, to prove it works and to measure the real RTO.
+
+      Example, chat app: quarterly restore into a test environment, timed.
+
+      A backup you never restored is a hope, not a backup. Drills find missing files, wrong keys and slow steps. Chaos experiments and game days do the same for failures: practice before it happens for real.
+
+  - id: s16
+    type: choice
+    title: Check - is the backup proven?
+    question: |
+      A team says: "Backups run every night and the job shows green, so our RTO of 1 hour is covered." What is the gap?
+    options:
+      - { key: A, text: "None: a green backup job proves recovery." }
+      - { key: B, text: "They should back up twice a day instead." }
+      - { key: C, text: "No restore drill: nobody has shown the backup restores, or how long it takes." }
+    answer: C
+    why: |
+      A green job proves a file was written, not that it can be restored in an hour. Only a timed restore drill proves RTO. Also, nightly backups give an RPO up to 24 hours.
+    reason: true
+
+  - id: s17
+    type: open
+    kind: practice
+    title: Practice - slow seat-map service
+    task: |
+      Scenario: a ticket-booking site calls an identity provider on login, a seat-map service on each page and a payment service at checkout. The seat-map service starts answering in 15 s.
+
+      Deliverable: a redesign of this cascading-failure scenario, with RTO and RPO per component.
+
+      Format and size: (a) 4-6 lines naming the failure chain and the fixes (timeout, retry rule, breaker, bulkhead, fallback) in order of the request path; (b) a table with 3 rows: component | RTO | RPO | mechanism that meets it.
+
+      Format example (different topic): "Component: message database | RTO 15 min | RPO 1 min | replica promoted automatically + continuous log shipping".
+
+      Judged on: each fix prevents spread rather than hiding the failure; RTO and RPO are numeric and each has a mechanism.
+    rubric:
+      - name: Failure chain and fixes
+        max: 60
+        guidance: Chain is traced step by step; timeout, bounded jittered retry rule, breaker, bulkhead and fallback are placed on the request path where they fit.
+      - name: RTO and RPO
+        max: 40
+        guidance: Numeric RTO and RPO per component, each with a mechanism and a restore test.
+    notes: |
+      Practice only. If retry amplification is unclear, multiply attempts across layers. Do not demand a specific library.
+
+  - id: s18
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - contain a failure and set recovery objectives
+    task: |
+      Work on the system described in your scenario.
+
+      Deliverable: a redesign of the cascading-failure scenario, with RTO and RPO per component, plus two defended tradeoffs and one failure mode.
+
+      Format and size: (a) 4-6 lines naming the failure chain and the fixes (timeout, retry rule, breaker, bulkhead, fallback) in order of the request path; (b) a table with 3-4 rows: component | RTO | RPO | mechanism that meets it, with a line on how recovery is tested; (c) 3-5 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
+
+      Format example (different topic): "Component: message database | RTO 15 min | RPO 1 min | replica promoted automatically + continuous log shipping".
+
+      Judged on: each fix prevents spread rather than hiding the failure; RTO and RPO are numeric and each has a mechanism; a degraded mode exists for non-critical dependencies; tradeoffs and the failure mode are defended.
+    rubric:
+      - name: Failure chain and containment
+        max: 40
+        guidance: Chain traced step by step; timeouts with deadlines, bounded jittered retries with a budget (only for idempotent calls), breaker and bulkhead used where they fit.
+      - name: Degraded mode
+        max: 15
+        guidance: A planned fallback for each non-critical dependency on the critical path, with alerting so the failure is not hidden.
+      - name: RTO, RPO and testing
+        max: 25
+        guidance: Numeric RTO and RPO per component, a mechanism for each, and a restore drill or other recovery test.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs defended with a reason, and one concrete failure mode that says how it breaks and how it recovers.
+    variants:
+      - id: v1
+        scenario: |
+          Food-delivery app. The order page calls a restaurant-menu service, a delivery-time estimator and a loyalty-points service, then the payment service. The loyalty-points service starts timing out after 25 s during dinner peak. Each of three layers (app, API gateway, mobile client) retries 3 times. Components needing recovery targets: order database, menu cache, payment records.
+      - id: v2
+        scenario: |
+          Online learning platform. Lesson pages call a video-streaming service, a progress-tracking service and a recommendation service. The recommendation service becomes very slow right before an exam day. One shared thread pool serves all calls, and the client retries failed requests without limits. Components needing recovery targets: student database, video storage, progress events.
+    notes: |
+      Tutor only. Strong answer: traces the chain (slow call, threads fill, health checks fail, site down); short timeouts with deadline propagation; retries only for idempotent calls, bounded, exponential backoff with jitter, ideally at one layer with a budget; breaker with half-open probes; a separate bulkhead for the non-critical dependency; a fallback (hide the feature, stale data, queue the work).
+      v1 arithmetic: 3 layers x 4 attempts (1 call plus 3 retries) = 64 calls per request to loyalty points. Loyalty is non-critical: skip or queue points and credit them later. Payment records need a low RPO (near zero) and a drill.
+      v2: recommendations are optional; the shared pool is the cascade path. Progress events can be queued; low RPO is fine if events are replayable.
+      Critical misconceptions (fail the gate): unbounded retries without jitter across several layers; treating backups as proven without a restore test; no degraded mode for a non-critical dependency on the critical path.
+      Do not demand a specific library; judge the policy. Equivalent numbers are fine if each has a mechanism. Retest with a different failure, for example a slow database replica or a failing identity provider.

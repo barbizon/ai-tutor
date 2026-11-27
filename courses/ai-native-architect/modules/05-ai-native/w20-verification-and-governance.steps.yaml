@@ -1,0 +1,235 @@
+steps:
+  - id: s1
+    type: explain
+    title: Property-based test
+    term: Property-based test
+    body: |
+      A **property-based test** states a rule that must hold for many generated inputs, not one hand-picked case. The tool makes hundreds of inputs and tries to break the rule.
+
+      Example: for any list, sorting twice equals sorting once.
+
+      Why it matters for AI-written code: the model often writes code that passes the few examples in its own unit tests. A property test checks the invariant (for example "a job is never processed twice") over inputs nobody thought of.
+
+  - id: s2
+    type: explain
+    title: Contract and integration tests
+    term: Contract and integration tests
+    body: |
+      An **integration test** runs real components together. A **contract test** checks that caller and callee agree on the interface.
+
+      Example: the app test calls the real database; a contract test checks that the field names and types match what the other service sends.
+
+      AI-generated code is often tested with mocks it wrote itself. A mock cannot disagree with the code, so the bug hides. A real database or a contract test can disagree.
+
+  - id: s3
+    type: choice
+    title: Check - which test catches it?
+    question: |
+      An AI-written service passes all its unit tests. In production, two instances claim the same job. Which test is most likely to expose this before release?
+    options:
+      - { key: A, text: "Another unit test of the claim function with one worker." }
+      - { key: B, text: "An integration test that starts two workers against a real database and checks the job ran once." }
+      - { key: C, text: "A static analysis scan of the repository." }
+    answer: B
+    why: |
+      The flaw only shows when two workers race on real shared state. A single-worker unit test cannot see it, and a scanner looks for known patterns, not for a missing atomic claim.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Static analysis and scanning
+    term: Static analysis and scanning
+    body: |
+      **Static analysis and scanning** are tools that read code, dependencies, secrets or images for known bad patterns. They miss design flaws.
+
+      Example: a scanner flags an outdated library, but not a missing permission check on an endpoint.
+
+      Use them as a cheap first filter: dependency scan, secret scan, container scan. A clean scan means "no known pattern found", not "safe". Also watch for dependencies the AI added that you did not need.
+
+  - id: s5
+    type: choice
+    title: Check - what does a clean scan mean?
+    question: The scanner reports zero findings on AI-generated code. What can you conclude?
+    options:
+      - { key: A, text: "No known bad patterns were found; design flaws such as a missing authorization check may remain." }
+      - { key: B, text: "The code is secure and can be released." }
+      - { key: C, text: "The code is correct, because scanners also check business logic." }
+    answer: A
+    why: |
+      Scanners match known patterns. They do not know your rules, such as "only the owner can read an order". Relying on a scanner alone as the safety control is a critical mistake.
+    reason: true
+
+  - id: s6
+    type: explain
+    title: Regression eval
+    term: Regression eval
+    body: |
+      A **regression eval** is a fixed set of test cases rerun on every change to a prompt or model, to detect quality drops.
+
+      Example: 200 labeled emails scored before each release. If accuracy falls from 91% to 84% after a prompt edit, you see it before users do.
+
+      Model output is not exact, so you score it (accuracy, pass rate) and track the number per release. Add adversarial cases too: inputs that try to make the system misbehave.
+
+  - id: s7
+    type: explain
+    title: LLM-as-judge
+    term: LLM-as-judge
+    body: |
+      **LLM-as-judge** means using a model to score another model's output, with humans spot-checking.
+
+      Example: a model rates 100 answers as correct or not; people recheck 10 and compare.
+
+      It scales where people cannot, but the judge can be biased or wrong in the same way as the system it grades. So it is never the only control: keep a human sample, and track how often humans disagree with the judge.
+
+  - id: s8
+    type: choice
+    title: Check - judge as the only control
+    question: A team scores their assistant only with an LLM judge and ships when the score is above 90%. What is the main weakness?
+    options:
+      - { key: A, text: "LLM judges are too slow to run on 100 answers." }
+      - { key: B, text: "Nobody checks whether the judge itself is right, so errors it shares with the system go unseen." }
+      - { key: C, text: "A regression eval cannot use scores." }
+    answer: B
+    why: |
+      The judge needs humans spot-checking it. Without that, a wrong but confident judge produces a good-looking number.
+    reason: false
+
+  - id: s9
+    type: explain
+    title: Drift
+    term: Drift
+    body: |
+      **Drift** is quality or inputs slowly changing in production versus what was tested.
+
+      Example: new slang makes sentiment accuracy fall from 92% to 85% over three months. No code changed.
+
+      Monitor in production: quality metrics on a sampled set, input patterns, cost per request, refusal and escalation rates, and user feedback (thumbs down, corrections). Set a threshold and an owner who gets the alert.
+
+  - id: s10
+    type: explain
+    title: Kill switch
+    term: Kill switch
+    body: |
+      A **kill switch** is a control that quickly turns a feature off or into a safe mode.
+
+      Example: a flag that disables auto-replies, so the assistant only drafts and a human sends.
+
+      Pair it with human oversight: decide which decisions need approval (refunds above a limit, anything irreversible), how much output people sample for review, and who is on the escalation path. Test the switch before you need it.
+
+  - id: s11
+    type: explain
+    title: Risk register
+    term: Risk register
+    body: |
+      A **risk register** is a table of risks with likelihood, impact, mitigation, owner and status.
+
+      Example: "Auto-replies leak data | medium | high | output filter | Sam | open".
+
+      Every row needs a named owner, or nobody acts. Update it when the system changes: a new model, a new data source or a new integration adds rows. Governance around it: AI-use policy, data handling rules, versioned models and prompts, audit trails and an incident process for AI failures.
+
+  - id: s12
+    type: choice
+    title: Check - a good register row
+    question: Which register row is complete and useful?
+    options:
+      - { key: A, text: "Model might be wrong | some | bad | be careful | team | open" }
+      - { key: B, text: "Prompt change lowers refund accuracy | medium | high | regression eval gate before release | Dana | open" }
+      - { key: C, text: "Security risk | high | high | scan | - | open" }
+    answer: B
+    why: |
+      B names a specific risk, rates it, gives a concrete mitigation and a person as owner. A is vague and has no owner of a person. C has no owner and relies on a scan alone.
+    reason: false
+
+  - id: s13
+    type: example
+    title: Worked example - auditing a payment retry service
+    body: |
+      An AI generated a payment retry service. All its unit tests pass. Audit it.
+
+      1. Read for invariants. Invariant: a customer is charged at most once per payment.
+      2. Finding 1 (high): each retry builds a new request with no idempotency key. If the first call timed out but succeeded, the retry charges again. Test: an integration test where the provider succeeds but the response times out, then the retry runs; assert one charge.
+      3. Finding 2 (high): the job is claimed by read-then-write, so two instances can claim it. Test: a property or concurrency test that runs two workers over many generated jobs and asserts each job is processed once.
+      4. Finding 3 (medium): unbounded retries with no backoff. Test: a failure-injection test checking a retry limit and a dead-letter path.
+      5. Harmless oddity: odd variable naming. That is style, not a flaw; do not list it as a finding.
+      6. Risk register rows: duplicate charge | medium | high | idempotency key + conditional claim | payments lead | open. Also add a kill switch for auto-retry and monitoring of duplicate-charge rate.
+
+      Point out: passing unit tests only proved the tested behavior. The flaws appeared only with real timing and two workers.
+
+  - id: s14
+    type: open
+    kind: practice
+    title: Practice - audit a short sample
+    task: |
+      Sample: an AI-generated "send welcome email" job worker. It reads a job row with status NEW, sends the email through a provider, then sets the row to SENT. If the send call throws, it retries immediately in a loop with no limit. It logs the full customer email address and an API key in the log line. The function variables are named a, b and c.
+
+      Deliverable: an audit of this sample with a short risk register.
+
+      Format and size: a findings table of 3-5 rows (finding | severity | component | test or eval that would catch it), then a risk register of 2-3 rows (risk | likelihood | impact | mitigation | owner).
+
+      Format example (different topic): "Retry reuses no idempotency key | high | retry.go:42 | integration test calling twice".
+
+      Judged on: findings are real and graded by severity; each names the test that catches it; the register has owners.
+    rubric:
+      - name: Findings and severity
+        max: 50
+        guidance: Real flaws found (read-then-write claim and duplicate emails, unbounded retry, secret and personal data in logs) with sensible severity; the naming oddity is not treated as a serious flaw.
+      - name: Tests mapped
+        max: 25
+        guidance: Each finding names a concrete test (integration or concurrency test, failure injection, secret scan).
+      - name: Register
+        max: 25
+        guidance: Rows have likelihood, impact, mitigation and a named owner.
+    notes: |
+      Practice only, not gated. Do not penalize missing tool names. If the learner says the unit tests passing is enough, ask what the second worker does.
+
+  - id: s15
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - audit, tests and governance
+    task: |
+      Work on the artifact described in your scenario.
+
+      Deliverable: an audit of the AI-generated artifact with a risk register, plus a short note on oversight, tradeoffs and one failure mode.
+
+      Format and size: a findings table of 5-8 rows (finding | severity | file/line or component | test or eval that would catch it); then a risk register of 4-6 rows (risk | likelihood | impact | mitigation | owner); then 4-6 lines covering monitoring and human oversight (what is watched, who approves, the kill switch). Finish with 3-5 lines: two tradeoffs you defend (what you gain, what you give up) and one concrete failure mode with its recovery.
+
+      Format example (different topic): "Retry reuses no idempotency key | high | retry.go:42 | integration test calling twice".
+
+      Judged on: findings are real and graded by severity; each names the test or eval that catches it; the register has owners; monitoring and oversight are defined; tradeoffs and a failure mode are defended.
+    rubric:
+      - name: Findings and severity
+        max: 30
+        guidance: Real flaws with severity and the specific reason each is wrong. Harmless oddities are separated from flaws. Deduct for invented flaws or all findings rated equal.
+      - name: Tests and evals mapped
+        max: 25
+        guidance: Each finding names a fitting check; property or integration tests for invariants; evals for model behavior; scanners only for what they can see. Recognizes that passing unit tests prove only the tested behavior.
+      - name: Monitoring and oversight
+        max: 15
+        guidance: Defines what is monitored (quality, drift, cost, escalation), who approves which decisions, sampling, and a kill switch with an owner.
+      - name: Risk register
+        max: 15
+        guidance: 4-6 rows with likelihood, impact, specific mitigation and a named owner.
+      - name: Tradeoffs and failure mode
+        max: 15
+        guidance: Two tradeoffs defended with reasons (for example review cost vs speed, eval coverage vs cost) and one concrete failure mode with recovery.
+    variants:
+      - id: v1
+        scenario: |
+          An AI-generated caching layer for a product catalog API. It caches responses keyed only by URL path, ignoring the user's region header, so prices for one region can be served to another. Entries never expire and there is no size limit. It reads then writes the cache on a miss, so two requests can both rebuild an entry at once (harmless duplicate work). The code adds a large date library that is used once. Variable names are short but consistent. Its unit tests use a mock cache and pass.
+      - id: v2
+        scenario: |
+          An AI-generated authentication middleware for an internal API. It checks the token signature but does not check the expiry. Admin routes check the role from a claim in the token body without verifying that the claim was signed. On failure it returns a 500 with the full stack trace. It uses a tabs-versus-spaces style different from the rest of the repo. Its unit tests pass using hand-made valid tokens only.
+    notes: |
+      Tutor only. Do not read out.
+
+      Real flaws, v1: cache key ignores region (wrong-data leak, high); no expiry or size limit (stale data, memory growth, medium/high); unused heavy dependency (low, supply chain). Harmless: duplicate rebuild on a miss (cache stampede is minor here) and short names. Tests: contract or integration test with two regions; test with changed upstream data; load test for memory; dependency review.
+      Real flaws, v2: no expiry check (high); unverified role claim (critical, privilege escalation); stack trace in errors (medium, information leak). Harmless: the style difference. Tests: property-based test over generated tokens (expired, tampered, wrong role); integration test through the real route; error-response test; static analysis helps only for the stack trace pattern.
+
+      Strong answer: findings with severity and reason; tests mapped; monitoring with owners; register with owners; recognizes passing tests prove only the tested behavior.
+
+      Critical misconceptions (fail the gate):
+      - Treating passing unit tests as proof of production readiness.
+      - Relying on a scanner or an LLM judge alone as the safety control.
+
+      Do not penalize missing tool names; grade the checks. On a retest use a different artifact (for example a generated rate limiter or a file upload handler).

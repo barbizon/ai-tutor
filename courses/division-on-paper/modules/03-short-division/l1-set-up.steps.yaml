@@ -1,0 +1,152 @@
+steps:
+  - id: s1
+    type: explain
+    title: Column
+    term: Column
+    body: |
+      A **column** is the straight line of a digit going up and down on the page. Ones go in one column, tens in the next one to the left.
+
+      Example: in 84, the 8 is in the tens column and the 4 is in the ones column.
+
+      In division on paper, columns matter a lot. Each digit of the answer must stand right above its own column.
+
+  - id: s2
+    type: explain
+    title: Writing the bracket
+    body: |
+      You already know the bracket form. Now let's write it step by step.
+
+      Say we have **84 ÷ 4**.
+      1. Read it: the dividend is 84, the divisor is 4.
+      2. Write the divisor 4 on the left, then the bracket.
+      3. Write the dividend 84 under the bracket line: the 8 and the 4 in separate columns, with a little space.
+      4. Leave a free line above for the answer.
+
+      ```
+      4)84
+      ```
+
+  - id: s3
+    type: choice
+    title: Check - the set-up
+    question: How do you write 72 ÷ 8 in bracket form?
+    options:
+      - { key: A, text: "8)72" }
+      - { key: B, text: "72)8" }
+      - { key: C, text: "7)28" }
+    answer: A
+    why: |
+      The dividend 72 comes first in the sentence and goes under the bracket. The divisor 8 goes on the left. B swaps them. C is a different problem.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Starting digit
+    term: Starting digit
+    body: |
+      Where do you start dividing? Look at the first digit of the dividend. Is it at least as big as the divisor?
+
+      - **Yes**: the **starting digit** is that first digit. In 3)96, the 9 is at least 3, so start with 9.
+      - **No**: it is too few to share. Take the first two digits together. In 6)42, the 4 is less than 6, so the starting digit is 42.
+
+      The starting digit is the part you divide first.
+
+  - id: s5
+    type: choice
+    title: Check - find the starting digit
+    question: In 7)56, what is the starting digit?
+    options:
+      - { key: A, text: "5" }
+      - { key: B, text: "56" }
+      - { key: C, text: "6" }
+    answer: B
+    why: |
+      The first digit is 5, and 5 is less than 7, so it is too few to share among 7. Take the first two digits: 56. (7 times 8 is 56.)
+    reason: false
+
+  - id: s6
+    type: explain
+    title: Quotient line
+    term: Quotient line
+    body: |
+      The **quotient line** is the space above the bracket line. The answer is written there, one digit at a time, each one right above its own column.
+
+      Rule: write the quotient digit above the **last digit** of the starting digit.
+
+      - 4)84: start with 8. 4 times 2 is 8, so write **2 above the 8**.
+      - 6)42: start with 42. 6 times 7 is 42, so write **7 above the 2**, not above the 4.
+
+      Why? The place of a digit gives its value. A 2 above the tens column means 2 tens.
+
+  - id: s7
+    type: example
+    title: Worked example - two set-ups
+    body: |
+      **96 ÷ 3**
+      1. Dividend 96, divisor 3. Write `3)96`.
+      2. The first digit 9 is at least 3, so the starting digit is 9.
+      3. 3 times 3 is 9, so write 3 above the 9.
+      4. That 3 sits in the tens column, so it means 3 tens.
+
+      **28 ÷ 4**
+      1. Write `4)28`.
+      2. The first digit 2 is too few to share among 4, so the starting digit is 28.
+      3. 4 times 7 is 28, so write 7 above the 8, in the ones column.
+
+      Notice: the starting digit depends on the divisor. And the quotient digit always lands above the last digit of the starting digit. We finish these problems in the next lesson.
+
+  - id: s8
+    type: short
+    title: Check - the first quotient digit
+    question: "In 2)86 the starting digit is 8. What is the first digit of the quotient?"
+    accept:
+      - { number: 4, tolerance: 0 }
+    why: |
+      2 times 4 is 8, so the first quotient digit is 4. It is written above the 8.
+
+  - id: s9
+    type: choice
+    title: Check - which column?
+    question: In 5)35 the starting digit is 35 and the first quotient digit is 7. Where does the 7 go?
+    options:
+      - { key: A, text: "Above the 3, in the tens column." }
+      - { key: B, text: "Above the 5, in the ones column." }
+      - { key: C, text: "Under the 5." }
+    answer: B
+    why: |
+      The starting digit is 35, so the answer goes above its last digit, the 5. That is the ones column. A would be right only if the starting digit were just 3.
+    reason: true
+
+  - id: s10
+    type: open
+    kind: practice
+    title: Practice - set up and place the first digit
+    task: |
+      Problem to work on: 72 ÷ 9.
+
+      Deliverable: set up the division in bracket form, name the starting digit, and place the first quotient digit.
+
+      Format and size: three short lines: (1) the bracket drawing with the dividend and divisor, (2) the starting digit with one sentence why, (3) the bracket drawing again with the first quotient digit above its column.
+
+      Format example (different topic): for 63 ÷ 3: "3)63. Starting digit: 6, because 6 is at least 3. 3)63 with 2 written above the 6."
+
+      Judged on: the divisor and dividend are in the right places, the starting digit is right with a reason, and the quotient digit is above the correct column.
+    rubric:
+      - name: Bracket set-up
+        max: 30
+        guidance: Divisor on the left, dividend under the bracket, not swapped; digits in separate columns.
+      - name: Starting digit
+        max: 35
+        guidance: Correct starting digit with the reason (first digit at least the divisor, or too few to share so take two digits).
+      - name: First quotient digit
+        max: 35
+        guidance: Correct digit and written above the last digit of the starting digit.
+    notes: |
+      Practice only, not gated. Strong answer for 72 ÷ 9: 9)72; starting digit 72 because 7 is less than 9 (too few to share); 8 written above the 2. Common errors: starting with 7; writing the 8 above the 7; swapping dividend and divisor. Drill: "is the first digit at least the divisor?" then "which column does the starting digit end in?". Do not mention remainders or carrying. For another try use 36 ÷ 4 (start with 36? no: 3 < 4, so 36, write 9 above the 6) or 48 ÷ 2 (start 4, write 2 above the 4).
+    variants:
+      - id: v1
+        scenario: |
+          Problem to work on: 72 ÷ 9.
+      - id: v2
+        scenario: |
+          Problem to work on: 86 ÷ 2.

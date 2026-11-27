@@ -1,0 +1,199 @@
+steps:
+  - id: s1
+    type: explain
+    title: Move to the next digit
+    term: Move to the next digit
+    body: |
+      Short division works one digit at a time. You divide a digit, write the answer, then **move to the next digit**: look at the digit to the right and divide it by the same divisor.
+
+      Example: in 4)84 you divide 8 by 4 and write 2 above the 8. Then you move to the 4 and divide 4 by 4.
+
+      The rhythm is: **divide, write, move.**
+
+  - id: s2
+    type: explain
+    title: Read the quotient
+    term: Read the quotient
+    body: |
+      When no digits are left, **read the quotient**: the digits above the line, from left to right, make one number.
+
+      Example: in 4)84 the digits 2 and 1 sit above the line. Read them as 21. So 84 ÷ 4 = 21.
+
+      It is a two-digit number, not 2 and 1 added together.
+
+  - id: s3
+    type: example
+    title: Worked example - 84 ÷ 4
+    body: |
+      Divide 84 ÷ 4.
+      1. Write 4)84. The first digit, 8, is at least 4, so the starting digit is 8.
+      2. 4 times 2 is 8. Write **2** above the 8.
+      3. Move to the next digit, 4. 4 times 1 is 4. Write **1** above the 4.
+      4. No digits left. Read the quotient: **21**.
+
+      Why it works: the 2 is in the tens column, so it means 2 tens. The 1 is in the ones column, so it means 1 one. 20 + 1 = 21. It is the blocks idea from before: share the tens, then share the ones.
+
+      Check: 21 x 4 = 84. It matches the dividend.
+
+  - id: s4
+    type: short
+    title: Check - the first digit
+    question: "In 3)96, what is the first quotient digit? (Divide the starting digit by 3.)"
+    accept:
+      - { number: 3, tolerance: 0 }
+    why: |
+      The starting digit is 9, because 9 is at least 3. 9 ÷ 3 = 3, so write 3 above the 9.
+
+  - id: s5
+    type: short
+    title: Check - the whole quotient
+    question: "Finish 3)96. After the 3 above the 9, move to the 6 and divide it by 3. What is the whole quotient?"
+    accept:
+      - { number: 32, tolerance: 0 }
+    why: |
+      6 ÷ 3 = 2, written above the 6. The digits 3 and 2 read as 32. Check: 32 x 3 = 96.
+
+  - id: s6
+    type: example
+    title: Worked example - when the first digit is too small
+    body: |
+      Divide 42 ÷ 6.
+      1. Write 6)42. The first digit, 4, is too few to share among 6. So the starting digit is both digits together: **42**.
+      2. 6 times 7 is 42. The 7 goes above the **last** digit of the starting digit, the 2.
+      3. No digits are left. The quotient is **7**. Nothing is written above the 4.
+
+      Check: 7 x 6 = 42.
+
+      The starting digit decides how many steps you need. Here one step is enough.
+
+  - id: s7
+    type: choice
+    title: Check - where does the digit go?
+    question: In 6)42 the answer is 7. Where do you write the 7?
+    options:
+      - { key: A, text: "Above the 4." }
+      - { key: B, text: "Above the 2, the last digit of 42." }
+      - { key: C, text: "Under the 42." }
+    answer: B
+    why: |
+      The starting digit is 42 and it ends in the ones column, so the 7 sits above the 2. It means 7 ones. Above the 4 it would mean 7 tens, which is 70, far too big.
+    reason: false
+
+  - id: s8
+    type: choice
+    title: Check - find the starting digit
+    question: Which problem has a two-digit starting digit?
+    options:
+      - { key: A, text: "4)84" }
+      - { key: B, text: "2)68" }
+      - { key: C, text: "7)56" }
+    answer: C
+    why: |
+      In 7)56 the first digit, 5, is less than 7, so it is too few to share. The starting digit is 56, and 56 ÷ 7 = 8. In 4)84 and 2)68 the first digits (8 and 6) are at least the divisor.
+    reason: false
+
+  - id: s9
+    type: explain
+    title: A zero in the dividend
+    body: |
+      Zero digits need a step too. Divide 80 ÷ 4.
+
+      1. 8 ÷ 4 = 2. Write 2 above the 8.
+      2. Move to the 0. 0 ÷ 4 = 0. Write **0** above the 0.
+      3. Read the quotient: **20**.
+
+      Never skip that zero. Without it you would have 2, which means 2 ones. 8 tens shared by 4 is 2 tens, which is 20. The zero holds the place.
+
+  - id: s10
+    type: short
+    title: Check - a problem on your own
+    question: "Divide 2)68. What is the quotient?"
+    accept:
+      - { number: 34, tolerance: 0 }
+    why: |
+      6 ÷ 2 = 3 above the 6. Then 8 ÷ 2 = 4 above the 8. The quotient is 34. Check: 34 x 2 = 68.
+
+  - id: s11
+    type: short
+    title: Check - a zero in the answer
+    question: "Divide 3)90. What is the quotient?"
+    accept:
+      - { number: 30, tolerance: 0 }
+    why: |
+      9 ÷ 3 = 3 above the 9. Then 0 ÷ 3 = 0 above the 0. The quotient is 30. Check: 30 x 3 = 90.
+
+  - id: s12
+    type: open
+    kind: practice
+    title: Practice - three problems
+    task: |
+      Solve 5)55, 8)64 and 2)46 on paper in bracket form.
+
+      Deliverable: solve the three two-digit by one-digit divisions in bracket form, with no leftovers.
+
+      Format and size: for each problem write three short lines: (1) the bracket drawing with the finished quotient above the line, (2) the starting digit, (3) the division of each step as a sentence like "8 ÷ 4 = 2". About 9 lines in all.
+
+      Format example (different topic): for 63 ÷ 3: "3)63 with 21 above the line. Starting digit: 6. 6 ÷ 3 = 2, then 3 ÷ 3 = 1."
+
+      Judged on: the starting digit is right, each quotient digit is above its own column, each step is divided correctly, and the quotient is read as the right number.
+    rubric:
+      - name: Starting digit and layout
+        max: 40
+        guidance: Divisor and dividend are in the right places; the starting digit is right for each problem (5, then 64 since 6 is too few for 8, then 2); quotient digits are above their own columns.
+      - name: Correct division steps
+        max: 40
+        guidance: Each step uses the times tables correctly (5)55 gives 1 and 1; 8)64 gives 8; 2)46 gives 2 and 3).
+      - name: Quotient read correctly
+        max: 20
+        guidance: The quotients are 11, 8 and 23, written as whole numbers.
+    notes: |
+      Practice only, not gated. Answers: 11, 8, 23. Common errors: putting the 8 above the 6 in 8)64; adding the digits instead of reading them as one number. Drill: "Is the first digit at least the divisor? Which column does your answer end in?"
+
+  - id: s13
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - divide on paper
+    task: |
+      Solve the three problems in your scenario on paper in bracket form.
+
+      Deliverable: three solved two-digit by one-digit divisions in bracket form, with no leftovers, and one sentence of explanation.
+
+      Format and size: for each problem write three short lines: (1) the bracket drawing with the finished quotient above the line, (2) the starting digit and why, (3) each step as a sentence like "8 ÷ 4 = 2". Then one or two sentences: why does each quotient digit go above its own column? About 11 lines in all.
+
+      Format example (different topic): for 63 ÷ 3: "3)63 with 21 above the line. Starting digit: 6, because 6 is at least 3. 6 ÷ 3 = 2, then 3 ÷ 3 = 1."
+
+      Judged on: correct starting digit with a reason, correct division steps, each quotient digit in its own column, correct quotient with any zero kept, and a clear explanation of the column.
+    rubric:
+      - name: Starting digit and layout
+        max: 25
+        guidance: Divisor on the left and dividend under the bracket; the starting digit is right with a reason (at least the divisor, or too few to share) for each problem; quotient digits are above their own columns.
+      - name: Division steps
+        max: 30
+        guidance: Each step is divided correctly with the times tables and the learner moves to the next digit until none are left. Accept the steps in any clear written form.
+      - name: Final quotient
+        max: 25
+        guidance: Each quotient is correct and read as one whole number. A zero digit must be kept in the quotient.
+      - name: Explanation of the column
+        max: 20
+        guidance: Says that the place of the digit gives its value (a digit above the tens column means tens, above the ones column means ones), or an equivalent idea linked to the blocks.
+    variants:
+      - id: v1
+        scenario: |
+          Solve 4)88, 7)56 and 3)60.
+      - id: v2
+        scenario: |
+          Solve 3)69, 8)72 and 2)80.
+    notes: |
+      Tutor only. Do not read out.
+
+      Answers: v1: 4)88 = 22 (8 ÷ 4 = 2, 8 ÷ 4 = 2); 7)56 = 8 (5 is too few, starting digit 56, 8 above the 6); 3)60 = 20 (6 ÷ 3 = 2, 0 ÷ 3 = 0). v2: 3)69 = 23 (6 ÷ 3 = 2, 9 ÷ 3 = 3); 8)72 = 9 (7 is too few, starting digit 72, 9 above the 2); 2)80 = 40 (8 ÷ 2 = 4, 0 ÷ 2 = 0).
+
+      Strong answer: correct bracket, a reason for each starting digit, digit by digit steps, quotients read as whole numbers, and an explanation linking the column to tens and ones.
+
+      Critical misconceptions (fail the gate):
+      - A quotient digit above the wrong column, which changes the place value (for example 8 above the 5 in 7)56).
+      - Swapping dividend and divisor.
+      - Dropping the zero in the quotient (writing 2 for 60 ÷ 3).
+
+      If weak: drill "is the first digit at least the divisor?", then "which column does the answer end in?". For a dropped zero, go back to blocks: 6 tens shared by 3 is 2 tens, which is 20. Do not introduce remainders or carrying. Retest with different numbers where every digit divides exactly or the first two digits do, for example 2)68, 5)55, 4)48 or 9)81.

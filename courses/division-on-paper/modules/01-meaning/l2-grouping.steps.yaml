@@ -1,0 +1,144 @@
+steps:
+  - id: s1
+    type: explain
+    title: Grouping
+    term: Grouping
+    body: |
+      Last lesson we shared a total between a number of shares. **Grouping** is the other way round. We already know how many things go in each group, and we find how many groups we get.
+
+      Example: 12 cookies, and we put 3 cookies on each plate. How many plates do we need? We need 4 plates.
+
+      Grouping is also division.
+
+  - id: s2
+    type: explain
+    title: Size of one group
+    term: Size of one group
+    body: |
+      The **size of one group** is how many things go in each group. In a grouping problem it is given to you.
+
+      Example: 3 cookies on each plate. The size of one group is 3.
+
+      All groups must have the same size. They are equal, like equal shares.
+
+  - id: s3
+    type: explain
+    title: Number of groups
+    term: Number of groups
+    body: |
+      The **number of groups** is how many equal groups you can make. It is the answer to a grouping problem.
+
+      Example: 12 cookies, 3 on each plate. The number of groups is 4.
+
+      Compare with sharing: in sharing the number of shares is given and the size of one share is the answer. In grouping it is the other way round.
+
+  - id: s4
+    type: choice
+    title: Check - sharing or grouping?
+    question: "Which problem is a grouping problem?"
+    options:
+      - { key: A, text: "Share 20 stickers between 4 friends. How many does each friend get?" }
+      - { key: B, text: "20 stickers. Each sheet holds 5 stickers. How many sheets are filled?" }
+      - { key: C, text: "Share 20 stickers between 5 friends. How many does each friend get?" }
+    answer: B
+    why: |
+      In B the size of one group is given (5 on each sheet) and we find the number of groups. In A and C the number of shares is given and we find how many each one gets, so they are sharing problems.
+    reason: false
+
+  - id: s5
+    type: example
+    title: Worked example - filling pencil cases
+    body: |
+      There are 15 pencils. Each pencil case holds 3 pencils. How many cases are filled?
+
+      1. What we know: total 15, size of one group 3. We want the number of groups.
+      2. Make a group of 3 and put it aside. 12 pencils are left. That is 1 group.
+      3. Keep going: 9 left (2 groups), 6 left (3 groups), 3 left (4 groups), 0 left (5 groups).
+      4. We can write it as taking away: 15 - 3 - 3 - 3 - 3 - 3 = 0. We took away 5 times.
+      5. Check: 3 + 3 + 3 + 3 + 3 = 15. That is the total, so it is right.
+
+      The answer is 5 cases. The answer counts groups, not pencils.
+
+  - id: s6
+    type: short
+    title: Check - how many groups?
+    question: "There are 18 apples. Each basket holds 6 apples. How many baskets are filled?"
+    accept:
+      - { number: 3, tolerance: 0 }
+    why: |
+      18 - 6 = 12, 12 - 6 = 6, 6 - 6 = 0. We took away 6 three times, so 3 baskets. Check: 6 + 6 + 6 = 18.
+
+  - id: s7
+    type: choice
+    title: Check - which number is which?
+    question: "24 children are put into teams of 4. There are 6 teams. Which number is the number of groups?"
+    options:
+      - { key: A, text: "24" }
+      - { key: B, text: "4" }
+      - { key: C, text: "6" }
+    answer: C
+    why: |
+      The number of groups is how many teams there are: 6. The total is 24 and the size of one group is 4.
+    reason: true
+
+  - id: s8
+    type: explain
+    title: Same numbers, different meaning
+    body: |
+      Look at 12 and 3 in two stories.
+
+      - Sharing: 12 cookies shared between 3 children. Each child gets 4. The answer 4 is the **size of one share**.
+      - Grouping: 12 cookies, 3 on each plate. We need 4 plates. The answer 4 is the **number of groups**.
+
+      The answer is the same number, but it counts different things. Before you answer, ask: what is my answer counting, things in one share or how many groups?
+
+  - id: s9
+    type: example
+    title: Worked example - a leftover in grouping
+    body: |
+      There are 17 stickers. Each bag holds 5 stickers. How many bags can we fill?
+
+      1. 17 - 5 = 12. That is 1 bag.
+      2. 12 - 5 = 7. That is 2 bags.
+      3. 7 - 5 = 2. That is 3 bags.
+      4. Only 2 stickers are left. A bag needs 5, so we cannot make a fourth group.
+
+      We fill 3 bags and 2 stickers are the **leftover**. A smaller last group is not a group, because groups must be equal.
+
+      Check: 3 bags of 5 is 15, and 15 + 2 = 17.
+
+  - id: s10
+    type: short
+    title: Check - leftover
+    question: "There are 14 eggs. Each box holds 4 eggs. How many eggs are left over after filling as many boxes as possible?"
+    accept:
+      - { number: 2, tolerance: 0 }
+    why: |
+      14 - 4 = 10, 10 - 4 = 6, 6 - 4 = 2. That is 3 full boxes. 2 eggs are not enough for a box of 4, so 2 are left over. Check: 4 + 4 + 4 + 2 = 14.
+
+  - id: s11
+    type: open
+    kind: practice
+    title: Practice - group and explain
+    task: |
+      Solve these two problems: (a) 24 flowers, 6 flowers in each vase. How many vases are filled? (b) 19 pencils, 5 pencils in each box. How many boxes are filled?
+
+      Deliverable: solve two grouping problems and explain what each number means.
+
+      Format and size: for each problem, 3 short lines: the total and the size of one group, the number of groups, and the leftover (or "no leftover"). Add one sentence saying how you checked.
+
+      Format example (different topic): "Total 10 marbles, 2 in each bag. Number of groups: 5. No leftover. Check: 2 + 2 + 2 + 2 + 2 = 10."
+
+      Judged on: the numbers are named correctly, the groups are equal, and the leftover is found when there is one.
+    rubric:
+      - name: Naming the numbers
+        max: 30
+        guidance: Total and size of one group are named correctly for both problems; the number of groups is not mixed up with the size of one group.
+      - name: Equal groups and answers
+        max: 40
+        guidance: (a) 4 vases, no leftover. (b) 3 boxes, 4 pencils left over. Groups are equal; a small last group is not counted as a group.
+      - name: Check
+        max: 30
+        guidance: Adds the groups back up (and the leftover) to reach the total, e.g. 5 + 5 + 5 + 4 = 19, or takes away repeatedly to 0 or to the leftover.
+    notes: |
+      Practice only, not gated. If the learner mixes up size of one group and number of groups, draw vases and ask: how many flowers in one vase? How many vases? Do not require the word remainder or the ÷ symbol. Accept drawings described in words.

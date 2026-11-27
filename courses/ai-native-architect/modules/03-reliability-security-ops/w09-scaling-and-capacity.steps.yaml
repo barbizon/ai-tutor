@@ -1,0 +1,282 @@
+steps:
+  - id: s1
+    type: explain
+    title: Requests per second from users
+    term: Requests per second from users
+    body: |
+      To size a system you first turn "users" into **requests per second**.
+
+      Formula: users x actions per user per day / 86,400 = average req/s. Then multiply by a peak factor (usually 3-10) to get peak req/s.
+
+      Example, chat app: 1M users x 40 messages a day = 40M a day, which is about 460 req/s on average. At a 5x peak that is about 2,300 req/s.
+
+      Always write the assumptions first (users, actions, peak factor). Rounded numbers are fine if the assumptions are stated.
+
+  - id: s2
+    type: short
+    title: Check - daily to per-second
+    question: "10 million actions a day, spread evenly. About how many requests per second on average? (Use 86,400 seconds per day.)"
+    accept:
+      - { number: 115, tolerance: 3 }
+    why: |
+      10,000,000 / 86,400 = about 115 per second. A handy rule: 10 million a day is roughly 115 a second.
+
+  - id: s3
+    type: short
+    title: Check - peak load
+    question: "A shop has 200,000 users, each making 30 requests a day. Peak is 6x the average. About how many requests per second at peak? (Use 86,400 seconds per day.)"
+    accept:
+      - { number: 417, tolerance: 8 }
+    why: |
+      200,000 x 30 = 6,000,000 a day. 6,000,000 / 86,400 = about 69 per second on average. 69 x 6 = about 417 per second at peak. Sizing for 69 would be the classic mistake: the system must survive the peak.
+
+  - id: s4
+    type: explain
+    title: Headroom target
+    term: Headroom target
+    body: |
+      A **headroom target** means you plan to run each component well below its limit, for example at 60-70%. The rest is spare room for spikes, slow requests and failures.
+
+      Example, chat app: one server handles 1,000 req/s in a load test. You plan for 650 req/s per server, not 1,000.
+
+      Why: near 100% queues grow fast and latency explodes. A component at its limit has no room for even a small surprise.
+
+  - id: s5
+    type: explain
+    title: Vertical vs horizontal scaling
+    term: Vertical vs horizontal scaling
+    body: |
+      **Vertical** scaling means a bigger machine (more CPU, more memory). It is simple but has a ceiling and one machine is one failure point.
+
+      **Horizontal** scaling means more machines behind a load balancer. It needs the service to be **stateless**: no per-user data kept in the server's memory, so any machine can serve any request.
+
+      Example, chat app: web servers scale out easily. The single message database is the hard part, because state cannot just be copied to a new machine.
+
+      Rule: stateless tiers scale out; state is where scaling gets hard.
+
+  - id: s6
+    type: explain
+    title: N+1 redundancy
+    term: N+1 redundancy
+    body: |
+      **N+1 redundancy** means you have enough machines to carry the peak even when one is down (N+1), or two (N+2, for important systems).
+
+      Example, chat app: the peak needs 4 servers, so you run 5.
+
+      Capacity formula with headroom and redundancy:
+      1. Per-machine planned load = limit x headroom (1,000 x 0.65 = 650).
+      2. N = peak / planned load, rounded up.
+      3. Run N + 1.
+
+  - id: s7
+    type: short
+    title: Check - how many servers?
+    question: "Peak is 2,600 req/s. One server handles 1,000 req/s at its limit; you plan for 65% headroom (650 req/s per server). How many servers do you run with N+1 redundancy?"
+    accept:
+      - { number: 5, tolerance: 0 }
+    why: |
+      2,600 / 650 = 4 servers needed (N = 4). Add one for redundancy: 5. Without headroom you would have counted 2,600 / 1,000 = 3 servers, and one failure or small spike would overload the rest.
+
+  - id: s8
+    type: choice
+    title: Check - the first thing to scale
+    question: |
+      A system has stateless web servers and one primary database. Traffic will grow 10x. Which statement is the best starting point?
+    options:
+      - { key: A, text: "Add web servers; they are stateless so this is easy, and the database will follow." }
+      - { key: B, text: "Calculate each tier's load at 10x against its capacity and find which one breaks first; the database is the likely candidate because state is hard to scale out." }
+      - { key: C, text: "Buy the biggest database machine now; vertical scaling always solves it." }
+    answer: B
+    why: |
+      Scaling is done by finding the first bottleneck with arithmetic, not by guessing. Stateless tiers scale out easily, so the single database often breaks first. A leaves the real limit untouched. C has a ceiling and keeps one point of failure.
+    reason: true
+
+  - id: s9
+    type: explain
+    title: Hot spot (hot key)
+    term: Hot spot (hot key)
+    body: |
+      A **hot spot** (hot key) is one key or row that gets a disproportionate share of traffic and overloads the one node that holds it. Total capacity can be fine while that one node fails.
+
+      Example, chat app: one celebrity's profile is read by millions of people at once.
+
+      Remedies: cache the hot value, split the key (several copies or shards, for example a counter in 10 parts), and coalesce requests (when a cache entry expires, one request refills it while the others wait, so there is no thundering herd).
+
+  - id: s10
+    type: choice
+    title: Check - spot the hot key
+    question: |
+      A database cluster of 10 nodes runs at 30% average CPU, yet one node is at 100% and slow. What is the likely cause?
+    options:
+      - { key: A, text: "The cluster is too small; add 10 more nodes." }
+      - { key: B, text: "A hot key: one row is read or written far more than the rest, so the node holding it is overloaded." }
+      - { key: C, text: "Average load is wrong; the cluster is simply at its limit." }
+    answer: B
+    why: |
+      Average 30% with one node at 100% means the load is uneven. Adding nodes does not help, because the hot key still lives on one node. Cache or split the key.
+    reason: false
+
+  - id: s11
+    type: explain
+    title: Backpressure and load shedding
+    term: Backpressure and load shedding
+    body: |
+      **Backpressure** tells producers to slow down: bounded queues, concurrency limits, rate limits. **Load shedding** means deliberately rejecting low-priority work so the core keeps working.
+
+      Example, chat app: at overload, reject "typing" indicators so that messages still get through.
+
+      Without them, an overloaded system takes everything in, queues grow without limit, latency passes every timeout, clients retry, and the retries add more load. Overload becomes a total outage.
+
+      Rules: bound every queue; limit concurrency; give work priority classes; retries need backoff and a cap; fail fast with a clear "try later" rather than hang.
+
+  - id: s12
+    type: example
+    title: Worked example - queue math
+    body: |
+      Stability needs the service rate to be above the arrival rate. Backlog = (arrival rate - service rate) x time.
+
+      Example: 300 requests/s arrive during a flash sale, workers finish 200/s, for 60 seconds.
+      1. Difference: 300 - 200 = 100 per second pile up.
+      2. Backlog after 60 s: 100 x 60 = 6,000 requests.
+      3. A request at the end of the queue waits 6,000 / 200 = 30 seconds, probably past the client timeout, so the client retries and arrivals grow.
+
+      With a **bounded** queue of 1,000, the system answers "busy" to the rest at once. Those users see an error, but the system keeps serving and recovers when the spike ends.
+
+  - id: s13
+    type: choice
+    title: Check - what to do at overload
+    question: |
+      Checkout is overloaded during a sale. Which design is safest?
+    options:
+      - { key: A, text: "An unbounded queue in front of checkout, so no order is ever rejected." }
+      - { key: B, text: "A bounded queue and a rate limit, with an immediate 'try again shortly' when full; reject low-priority work like recommendations first." }
+      - { key: C, text: "Clients retry immediately and forever until checkout accepts the request." }
+    answer: B
+    why: |
+      A bounded queue plus shedding protects the core flow. A hides the overload until waits exceed every timeout. C multiplies the load exactly when the system is weakest.
+    reason: true
+
+  - id: s14
+    type: explain
+    title: Autoscaling
+    term: Autoscaling
+    body: |
+      **Autoscaling** adds machines automatically when a metric (CPU, queue length, requests per instance) crosses a threshold. It cannot absorb a spike faster than machines take to start.
+
+      Example, chat app: new servers need 3 minutes to boot, but the spike lasts 1 minute. The spike is over before help arrives.
+
+      So: choose a metric that moves early (queue length or requests per instance often beats CPU), keep warm capacity for sudden spikes, and scale ahead of known events (a sale at 9:00 means scale at 8:50). Backpressure covers the gap while new machines start.
+
+  - id: s15
+    type: explain
+    title: Reserved vs on-demand capacity
+    term: Reserved vs on-demand capacity
+    body: |
+      **Reserved** capacity means you pay for a fixed amount at a discount, whether you use it or not. **On-demand** means you pay per use at a higher rate.
+
+      Example, chat app: reserve the baseline 4 servers that run all day; rent the extra ones during the evening peak.
+
+      Tradeoff: buying everything for the peak wastes money in quiet hours; buying only on-demand costs more per hour and may be slow to arrive. Every scaling move in your answer should come with a cost note.
+
+  - id: s16
+    type: choice
+    title: Check - which autoscaling plan fits?
+    question: |
+      A concert ticket sale opens at exactly 12:00 and demand is 20x normal within 30 seconds. Servers take 4 minutes to start. Which plan works best?
+    options:
+      - { key: A, text: "Autoscale on CPU; it will add servers as the load rises." }
+      - { key: B, text: "Add capacity before 12:00 for the known peak, and use a bounded queue or waiting room to hold back the rest while autoscaling catches up." }
+      - { key: C, text: "Do nothing special; with 4 minutes of boot time the servers will be ready in time." }
+    answer: B
+    why: |
+      The spike arrives in 30 seconds and help takes 4 minutes. Known events need pre-scaling, and backpressure covers the gap. A reacts too late. C misreads the timing.
+    reason: false
+
+  - id: s17
+    type: example
+    title: Worked example - a ticket sale
+    body: |
+      Scenario: 200,000 users arrive in 5 minutes (300 seconds) and each tries to buy once.
+
+      1. Traffic: 200,000 / 300 = about 667 purchase attempts per second. If each user makes 3 requests (page, seat check, buy), that is about 2,000 req/s.
+      2. Compare with each tier. Assumptions: web tier 12 servers x 400 req/s, planned at 65% = 3,120 req/s, fine. Cache and seat check: fine. Database writes: the limit is 500 writes/s, planned at 65% = 325 writes/s.
+      3. 667 writes/s against 325 planned. The database write path breaks first, about 2x over.
+      4. Options:
+         - Virtual waiting room: admit about 300 buyers per second, the rest wait. Cheap, protects the core, users wait.
+         - Queue the writes: accept fast, confirm later. Needs a bounded queue and an honest "pending" state.
+         - Shard by event or seat block: raises the limit, but costs more and is harder to build and operate.
+      5. Pick the waiting room first (cheapest, shed by design), shard only if the sale size keeps growing.
+
+      Point out: the bottleneck was found by calculation, headroom was included, and backpressure is part of the design.
+
+  - id: s18
+    type: open
+    kind: practice
+    title: Practice - 10x estimate for a news site
+    task: |
+      System: a news app with 400,000 daily users, 20 requests per user per day. Today's setup: 5 stateless web servers (300 req/s each), a cache, and one database that handles 400 reads/s and 100 writes/s (writes are comments, about 5% of users post 2 comments a day). Peak is 5x the average.
+
+      Deliverable: a 10x capacity estimate with an ordered bottleneck list.
+
+      Format and size: 3-4 stated assumptions (users, actions, peak factor, headroom), then a table of 3-5 rows ordered by which breaks first: component | current peak load | capacity | at 10x | scaling move | cost note.
+
+      Format example (different topic): "Database writes | 400/s | cap 1,000 | 4,000 at 10x, exceeds | queue writes and batch | one extra node, moderate cost".
+
+      Judged on: arithmetic is correct from stated assumptions; bottlenecks are ordered; each move has a cost.
+    rubric:
+      - name: Arithmetic and assumptions
+        max: 50
+        guidance: Assumptions come first; daily to per-second conversion and peak factor are correct; headroom is applied to capacity.
+      - name: Bottlenecks and moves
+        max: 50
+        guidance: Rows are ordered by which breaks first, with a scaling move and a cost note for each; backpressure or shedding is mentioned.
+    notes: |
+      Practice only, not gated. Quick arithmetic: 400,000 x 20 = 8M/day = about 93/s average, about 463/s at 5x peak, about 4,630/s at 10x. Web capacity 1,500 (975 at 65%), so web breaks at 10x; reads that miss the cache may hit the database at 400/s. Writes: 40,000 comments/day, small. Accept rounded numbers and different but reasonable cache-hit assumptions. If conversions are shaky, practice one: 10 million actions a day is about 115 per second.
+
+  - id: s19
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - 10x capacity and overload design
+    task: |
+      Work on the system described in your scenario.
+
+      Deliverable: a 10x capacity estimate with an ordered bottleneck list, and an overload design.
+
+      Format and size: 3-4 stated assumptions (users, actions, peak factor, headroom, redundancy) first. Then a table of 3-5 rows ordered by which breaks first: component | current peak load | capacity | at 10x | scaling move | cost note. Then 4-6 lines: how backpressure or load shedding works (bounded queues, limits, what is shed first), how autoscaling delay is handled, one tradeoff you defend (for example reserved vs on-demand, vertical vs horizontal) and one failure mode with its recovery.
+
+      Format example (different topic): "Database writes | 400/s | cap 1,000 | 4,000 at 10x, exceeds | queue writes and batch | one extra node, moderate cost".
+
+      Judged on: correct arithmetic from stated assumptions with headroom and redundancy; bottlenecks ordered by calculation; backpressure and autoscaling delay in the design; a defended tradeoff and a concrete failure mode.
+    rubric:
+      - name: Assumptions and arithmetic
+        max: 30
+        guidance: Assumptions come first; average and peak are kept apart; conversions are correct; headroom and N+1 are included in the capacity figures. Accept rounded numbers. Fail the gate if sized for average load only.
+      - name: Bottleneck order
+        max: 25
+        guidance: Bottlenecks are found by calculation, in the order they would break, and each has a fitting scaling move with a cost note. Deduct if everything is scaled at once with no first failure named.
+      - name: Backpressure and autoscaling
+        max: 25
+        guidance: Uses bounded queues, limits or load shedding with priorities; retries are capped with backoff; autoscaling delay is recognized (pre-scale or warm capacity). Fail the gate if queues or retries are unbounded.
+      - name: Tradeoff and failure mode
+        max: 20
+        guidance: One tradeoff defended with a reason (cost vs latency, reserved vs on-demand, scale up vs out) and one concrete failure mode that says how it breaks and how it recovers.
+    variants:
+      - id: v1
+        scenario: |
+          Food-delivery app. 500,000 daily users, 12 requests per user per day. Peak (lunch) is 8x the average. Today: 4 stateless web servers at 400 req/s each; an orders database that handles 150 writes/s. 10% of users order once a day, 40% of the orders arrive in one lunch hour, and each order causes 4 database writes. A payment provider allows 100 calls/s. Restaurants' menus are read heavily and rarely change.
+      - id: v2
+        scenario: |
+          Exam-results website. Last year 30,000 students checked results in the first 10 minutes after 09:00 and each made 4 requests. This year 300,000 are expected (10x), all within the same 10 minutes. Today: 6 stateless web servers at 250 req/s each; a database that handles 1,200 reads/s, and each request does one read; about 70% of requests read the same "results landing" data. New servers take 3 minutes to start.
+    notes: |
+      Tutor only. Do not read out.
+
+      v1 arithmetic: 500,000 x 12 = 6M/day = about 69/s average; 8x = about 555/s peak; 10x of that = about 5,550/s. Web: 4 x 400 = 1,600, at 65% = 1,040, so web breaks at 10x and needs about 5,550 / 260 = 22 servers, so 23 with N+1. Orders: 50,000/day, 20,000 in the lunch hour = 5.6 orders/s x 4 = about 22 writes/s today; 10x = 220 writes/s versus 150 cap (about 97 at 65%): the database write path breaks first. Payment: 56 calls/s at 10x, within 100 (65 planned), close. Moves: queue and batch writes or shard orders, cache menus, rate limit, shed recommendations and menu images first. Accept different but consistent assumptions.
+
+      v2 arithmetic: 30,000 x 4 / 600 = 200 req/s last year; 10x = 2,000 req/s. Web: 6 x 250 = 1,500, at 65% = 975, so 2,000 / 162 = about 13 servers, 14 with N+1. Database: 2,000 reads/s versus 1,200 (780 at 65%): breaks first. The hot key: 70% read the same landing data, so cache it, which cuts reads to about 600/s, and coalesce refills. Autoscaling: all arrive at 09:00 and boot takes 3 minutes, so pre-scale at 08:50, plus a bounded queue or waiting page.
+
+      Critical misconceptions (fail the gate):
+      - Sizing for average load only.
+      - Unbounded queues or retries that turn overload into a total outage.
+
+      If the learner scales everything at once, ask which single component fails first and why. Equivalent designs are fine. Retest with a different workload, for example a video streaming launch or an end-of-month batch.

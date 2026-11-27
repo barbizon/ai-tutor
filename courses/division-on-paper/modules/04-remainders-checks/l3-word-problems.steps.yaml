@@ -1,0 +1,238 @@
+steps:
+  - id: s1
+    type: explain
+    title: Division clue
+    term: Division clue
+    body: |
+      A word problem is a short story with a question. First you must decide: is it division?
+
+      A **division clue** is a word or idea that tells you to divide: "shared equally", "each", "per", "how many groups", "how many fit".
+
+      Example: "20 sweets are shared equally among 4 children. How many does each get?" Clue: shared equally. So 20 ÷ 4 = 5.
+
+      Compare: "6 bags with 4 apples each. How many apples?" Here equal groups are put together, so you multiply: 6 x 4 = 24.
+
+  - id: s2
+    type: choice
+    title: Check - is it division?
+    question: Which story needs division?
+    options:
+      - { key: A, text: "There are 5 boxes with 6 pencils in each box. How many pencils are there?" }
+      - { key: B, text: "42 stickers are shared equally among 6 friends. How many does each friend get?" }
+      - { key: C, text: "Mia has 17 stickers and gets 6 more. How many does she have?" }
+    answer: B
+    why: |
+      "Shared equally" is the clue, so 42 ÷ 6 = 7. A puts equal groups together (5 x 6, multiply). C adds.
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Write the division
+    body: |
+      Steps for a word problem:
+      1. Read the question. What is asked?
+      2. Find the division clue.
+      3. Find the total. It is the dividend.
+      4. Write the division and solve it with short division.
+      5. Check by multiplying.
+
+      Which number is the divisor? If the story says "among 4 children", 4 is the number of shares. If it says "4 in each car" or "boxes of 4", 4 is the size of a group. Either way, 4 is the divisor.
+
+      Example: "25 children go in cars, 4 in each car." Total 25, so 25 ÷ 4 = 6 R1. Check: 6 x 4 + 1 = 25.
+
+  - id: s4
+    type: short
+    title: Check - solve it
+    question: "53 pencils are packed 6 to a box. Write 53 ÷ 6. What is the remainder?"
+    accept:
+      - { number: 5, tolerance: 0 }
+    why: |
+      53 ÷ 6 = 8 R5, because 8 x 6 = 48 and 53 - 48 = 5. Check: 48 + 5 = 53.
+
+  - id: s5
+    type: explain
+    title: Keep the remainder
+    term: Keep the remainder
+    body: |
+      The division gives a quotient and a remainder. But the story decides what the remainder means.
+
+      **Keep the remainder** when the leftover is a real thing that stays as it is.
+
+      Example: 25 pencils are shared among 4 children. 25 ÷ 4 = 6 R1.
+      Answer: "Each child gets 6 pencils and 1 pencil is left over."
+
+  - id: s6
+    type: explain
+    title: Drop the remainder
+    term: Drop the remainder
+    body: |
+      **Drop the remainder** when the leftover is too few to make one more full group. You do not count it.
+
+      Example: 20 cookies, 3 in each bag. How many full bags? 20 ÷ 3 = 6 R2.
+      The 2 cookies cannot fill a bag, so the answer is "6 bags can be filled."
+
+      Clue words: "full", "how many can be made", "how many whole".
+
+  - id: s7
+    type: explain
+    title: Round up
+    term: Round up
+    body: |
+      **Round up** when the leftover still needs one more group. The answer is the quotient plus 1.
+
+      Example: 25 children, 4 in each car. How many cars are needed? 25 ÷ 4 = 6 R1.
+      The 1 child still needs a car. You cannot leave a child behind, so 7 cars.
+
+      Clue words: "needed", "to hold everyone", "to carry all".
+
+  - id: s8
+    type: example
+    title: Worked example - same numbers, three questions
+    body: |
+      47 apples and the number 5 appear in three stories. The calculation is the same: 47 ÷ 5 = 9 R2. Check: 9 x 5 + 2 = 47.
+
+      1. "Apples are packed 5 to a box. How many full boxes?" The 2 apples are too few for a box. Drop the remainder. "9 full boxes."
+      2. "How many boxes are needed to hold all 47 apples?" The 2 apples still need a box. Round up. "10 boxes are needed."
+      3. "47 apples are shared equally among 5 friends. How many each, and how many left?" Keep the remainder. "Each friend gets 9 apples and 2 apples are left over."
+
+      The story decides what the 2 means. Always reread the question before you decide.
+
+  - id: s9
+    type: choice
+    title: Check - what to do with the remainder
+    question: |
+      38 children sit at tables. Each table seats 6 children. How many tables are needed so that everyone sits down? (38 ÷ 6 = 6 R2)
+    options:
+      - { key: A, text: "6 tables, because the 2 left over are dropped." }
+      - { key: B, text: "7 tables, because the 2 children still need a table." }
+      - { key: C, text: "6 R2 tables." }
+    answer: B
+    why: |
+      Everyone must sit, so the 2 children need one more table: round up to 7. A leaves 2 children standing. C is not an answer a person can use, since you cannot have "R2 tables".
+    reason: true
+
+  - id: s10
+    type: choice
+    title: Check - what to do with the remainder
+    question: |
+      A ribbon is 50 cm long. Each bracelet needs 8 cm. How many whole bracelets can be made? (50 ÷ 8 = 6 R2)
+    options:
+      - { key: A, text: "7 bracelets, because 2 cm is left, so round up." }
+      - { key: B, text: "6 bracelets, because 2 cm is too short for another bracelet." }
+      - { key: C, text: "8 bracelets, because 6 + 2 = 8." }
+    answer: B
+    why: |
+      Only whole bracelets count, and 2 cm is less than the 8 cm needed. Drop the remainder: 6 bracelets. Rounding up would make a bracelet the ribbon cannot make. C adds the quotient and the remainder, which are different kinds of number.
+    reason: false
+
+  - id: s11
+    type: short
+    title: Check - how many vans
+    question: "40 people travel in vans that hold 6 people each. How many vans are needed? (40 ÷ 6 = 6 R4)"
+    accept:
+      - { number: 7, tolerance: 0 }
+    why: |
+      The 4 people still need a van, so round up: 6 + 1 = 7 vans.
+
+  - id: s12
+    type: explain
+    title: Answer sentence
+    term: Answer sentence
+    body: |
+      End every word problem with an **answer sentence**: a full sentence with a number and a unit (what you counted).
+
+      Good: "7 vans are needed." or "Each friend gets 9 apples and 2 apples are left over."
+
+      Not good: "7" or "9 R2". The reader should not need the question to understand your answer.
+
+  - id: s13
+    type: example
+    title: Worked example - a full solution
+    body: |
+      Problem: "29 marbles are shared equally among 4 friends. How many does each get? Are any left?"
+
+      Line 1: 29 ÷ 4 = 7 R1. Check: 7 x 4 + 1 = 29.
+      Line 2: Keep the remainder. The 1 marble is a real marble left over.
+      Line 3: Each friend gets 7 marbles and 1 marble is left over.
+
+      Three lines: the division with a check, the decision, the answer sentence.
+
+  - id: s14
+    type: open
+    kind: practice
+    title: Practice - three stories
+    task: |
+      Solve these three problems.
+      Problem A: 31 stickers are shared equally among 4 children. How many does each get and how many are left?
+      Problem B: 50 people go on a trip in boats that hold 6 people. How many boats are needed?
+      Problem C: A shop packs 41 eggs into boxes of 6. How many full boxes can it fill?
+
+      Deliverable: solve three word problems with division and decide what to do with each remainder.
+
+      Format and size: for each problem write 3 lines: the division with its answer in R form (and a check), the decision (keep, drop or round up) in a few words, and an answer sentence. About 9 lines in all.
+
+      Format example (different topic): "Problem: 30 cm of string cut into 7 cm pieces, how many whole pieces? Line 1: 30 ÷ 7 = 4 R2, check 4 x 7 + 2 = 30. Line 2: drop the remainder, 2 cm is too short for a piece. Line 3: 4 pieces can be cut."
+
+      Judged on: the right operation, a correct quotient and remainder, a remainder decision that fits the story, and an answer sentence with a unit.
+    rubric:
+      - name: Division
+        max: 40
+        guidance: Right dividend and divisor, correct quotient and remainder (A 7 R3, B 8 R2, C 6 R5), a check.
+      - name: Remainder decision
+        max: 40
+        guidance: A keep (7 each, 3 left), B round up (9 boats), C drop (6 full boxes), each with a short reason.
+      - name: Answer sentence
+        max: 20
+        guidance: Each answer is a sentence with a number and a unit.
+    notes: |
+      Practice only, not gated. A: 31 = 28 + 3. B: 50 = 48 + 2, so 9 boats. C: 41 = 36 + 5, so 6 full boxes. If the learner cannot choose, ask: "Is the leftover a real thing that stays, or does it need one more group?" and "If we drop it, does someone get left behind?"
+
+  - id: s15
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - choose, solve and decide
+    task: |
+      Work on the three problems in your scenario.
+
+      Deliverable: solve three word problems with division and decide what to do with each remainder.
+
+      Format and size: for each problem write 3 lines: the division with its answer in R form (and a check), the decision (keep, drop or round up) in a few words, and an answer sentence. About 9 lines in all.
+
+      Format example (different topic): "Problem: 30 cm of string cut into 7 cm pieces, how many whole pieces? Line 1: 30 ÷ 7 = 4 R2, check 4 x 7 + 2 = 30. Line 2: drop the remainder, 2 cm is too short for a piece. Line 3: 4 pieces can be cut."
+
+      Judged on: the right operation, a correct quotient and remainder, a remainder decision that fits the story, and an answer sentence with a unit.
+    rubric:
+      - name: Division
+        max: 40
+        guidance: Right operation with the right dividend and divisor for each problem, correct quotient and remainder, and a check by multiplying. A slip the learner notices and fixes is fine.
+      - name: Remainder decision
+        max: 40
+        guidance: Keep, drop or round up fits each story, with a short reason. The three problems need three different decisions, so a learner who gives the same one for all is wrong on at least two.
+      - name: Answer sentence
+        max: 20
+        guidance: Each answer is a full sentence with a number and a unit. A bare number or "R" answer earns little.
+    variants:
+      - id: v1
+        scenario: |
+          Problem A: 58 stickers are shared equally among 7 children. How many does each get and how many are left?
+          Problem B: 61 people go on a river trip in boats that seat 8 people. How many boats are needed?
+          Problem C: A ribbon is 45 cm long. Each bracelet needs 6 cm. How many whole bracelets can be made?
+      - id: v2
+        scenario: |
+          Problem A: 47 cookies are shared equally among 5 friends. How many does each get and how many are left?
+          Problem B: 34 students sit at tables that seat 4 students. How many tables are needed?
+          Problem C: A farm packs 75 eggs into boxes of 6. How many full boxes can it fill?
+    notes: |
+      Tutor only. Do not read out.
+
+      v1: A 58 ÷ 7 = 8 R2 (56 + 2), keep: 8 each and 2 left over. B 61 ÷ 8 = 7 R5 (56 + 5), round up: 8 boats. C 45 ÷ 6 = 7 R3 (42 + 3), drop: 7 bracelets.
+      v2: A 47 ÷ 5 = 9 R2 (45 + 2), keep: 9 each and 2 left over. B 34 ÷ 4 = 8 R2 (32 + 2), round up: 9 tables. C 75 ÷ 6 = 12 R3 (72 + 3), drop: 12 full boxes.
+
+      Strong answer: correct division and check, the decision matched to the question with a reason, an answer sentence with a unit. Accept "one more boat is needed" for round up, and "r" or "remainder" for R.
+
+      Critical misconceptions (fail the gate):
+      - Giving "quotient R remainder" as the answer, or the same decision for every problem, whatever the question asks.
+      - Choosing the wrong operation (multiplying or subtracting for equal sharing or grouping).
+
+      If the learner cannot choose, ask: "Is the leftover a real thing that stays, or does it need one more group?" and "If we drop it, does someone get left behind?" On a retest use different numbers and stories and change which problem needs round up.

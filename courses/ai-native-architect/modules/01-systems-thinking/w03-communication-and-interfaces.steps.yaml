@@ -1,0 +1,256 @@
+steps:
+  - id: s1
+    type: explain
+    title: REST API
+    term: REST API
+    body: |
+      A **REST API** is an HTTP interface built around *resources* (nouns such as `/books/7`) and *verbs* (GET, POST, PUT, DELETE). It is easy to cache and widely understood, so it suits public and uniform APIs.
+
+      Example, library: `GET /books/7` reads a book, `POST /loans` creates a loan.
+
+      Status codes carry the outcome: 200 OK, 201 Created, 404 Not Found, 409 Conflict. Large lists use pagination and filtering.
+
+  - id: s2
+    type: explain
+    title: RPC (e.g. gRPC)
+    term: RPC (e.g. gRPC)
+    body: |
+      **RPC** means calling a remote function with typed arguments, as if it were local. gRPC is a common example. It is fast and strictly typed, but it is tied to the schema and to the callee being up.
+
+      Example, library: `borrowBook(memberId, bookId)` called by one internal service on another.
+
+      Rule of thumb: REST for public, cacheable, uniform APIs. RPC for efficient calls between your own services.
+
+  - id: s3
+    type: choice
+    title: Check - pick the protocol
+    question: A mobile app and third-party partners need to read product data. Responses are the same for many callers and should be cacheable. What fits best?
+    options:
+      - { key: A, text: "A REST API with GET on resource URLs." }
+      - { key: B, text: "An internal RPC call with a tightly typed schema." }
+      - { key: C, text: "A queue that the partners read from." }
+    answer: A
+    why: |
+      Public callers, cacheable reads and a uniform interface point to REST. RPC ties every partner to your schema and availability. A queue is for handing off work, not for reads.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Command vs event
+    term: Command vs event
+    body: |
+      A **command** asks someone to do something and can be refused. An **event** states a fact that already happened and cannot be refused.
+
+      Example, chat app: `SendMessage` is a command. `MessageSent` is an event.
+
+      Test: "Did something happen, or am I asking someone to do something?" Name commands in the imperative, events in the past tense. A queue buffers either one and decouples sender and receiver in time.
+
+  - id: s5
+    type: choice
+    title: Check - command or event?
+    question: Which of these is an event?
+    options:
+      - { key: A, text: "ChargeCard" }
+      - { key: B, text: "PaymentConfirmed" }
+      - { key: C, text: "CancelOrder" }
+    answer: B
+    why: |
+      PaymentConfirmed states something that already happened. ChargeCard and CancelOrder ask for work and the receiver may refuse.
+    reason: false
+
+  - id: s6
+    type: explain
+    title: Sync vs async
+    body: |
+      Use **sync** when the caller needs the result to continue: "is this card valid?" before showing the confirmation page.
+
+      Use **async** when the work can finish later: sending the confirmation email, updating the search index. State the freshness you accept, for example "email within 60 s".
+
+      Pattern for this week: the request path is synchronous and short (validate, save, answer). Follow-up work is asynchronous.
+
+  - id: s7
+    type: explain
+    title: API contract
+    term: API contract
+    body: |
+      An **API contract** is the written agreement of a call: endpoints, request and response schema (exact fields and types), errors, timeouts, rate limits and owner.
+
+      Example, library: `POST /loans` takes `{memberId, bookId}` and returns `201 {loanId, dueDate}` or `409` if the book is already lent.
+
+      If it is not written down, each client guesses and each guess becomes a bug.
+
+  - id: s8
+    type: explain
+    title: Error model
+    term: Error model
+    body: |
+      An **error model** is the fixed shape and meaning of failures: status code, machine-readable code, message, and whether retry is safe.
+
+      Example, chat app: `429 {"code":"RATE_LIMITED","retryAfter":5}` means wait 5 seconds and retry.
+
+      Clients should branch on the code, never on the message text. A timeout means the outcome is *unknown*, not *failed*. The request may have succeeded.
+
+  - id: s9
+    type: choice
+    title: Check - what does a timeout mean?
+    question: A client calls POST /payments and the call times out after 10 s. No response arrived. What is the right next step?
+    options:
+      - { key: A, text: "Treat it as failed and send the same request again." }
+      - { key: B, text: "Retry with the same idempotency key, or check the payment status first." }
+      - { key: C, text: "Show 'payment failed' and ask the user to pay again." }
+    answer: B
+    why: |
+      A timeout is unknown. The payment may have gone through. Replaying with the same idempotency key (or reading the status) is safe. A and C can charge the customer twice.
+    reason: true
+
+  - id: s10
+    type: explain
+    title: Breaking vs additive change
+    term: Breaking vs additive change
+    body: |
+      Adding an optional field is **additive**: old clients keep working. Removing or renaming a field, or changing its meaning, is **breaking**.
+
+      Example, library: adding `coverUrl` is additive. Renaming `dueDate` to `returnBy` breaks every client.
+
+      Versioning (`/v1`, `/v2`) lets old clients keep the old shape during a deprecation window (for example 6 months, announced). Clients should ignore unknown fields.
+
+  - id: s11
+    type: choice
+    title: Check - breaking or additive?
+    question: Which change is breaking for existing clients?
+    options:
+      - { key: A, text: "Add an optional field `note` to the response." }
+      - { key: B, text: "Change `total` from euros (12.5) to cents (1250), same field name." }
+      - { key: C, text: "Add a new endpoint GET /orders/{id}/history." }
+    answer: B
+    why: |
+      The field name is the same but the meaning changed, so old clients show wrong amounts. That is the sneakiest breaking change. A and C only add.
+    reason: false
+
+  - id: s12
+    type: explain
+    title: Webhook
+    term: Webhook
+    body: |
+      A **webhook** means the server calls a URL the client registered, to say something finished, instead of the client polling.
+
+      Example, library: the app POSTs to a member's registered URL when a reserved book becomes available.
+
+      Webhooks are delivered at least once, so the receiver must handle duplicates. Offer a status endpoint too, in case a webhook is missed. Never assume events arrive exactly once or in global order.
+
+  - id: s13
+    type: explain
+    title: Idempotency key contract
+    body: |
+      Create and pay calls need an **idempotency key** rule written in the contract:
+      - Who generates it: the client, one new random ID (UUID) per intended operation.
+      - How long the server remembers it: for example 24 hours.
+      - Replay with the same body: return the stored result, do not create a second one.
+      - Replay with a different body: reject, for example `422 IDEMPOTENCY_KEY_REUSED`.
+
+      The server stores the key together with the order in the same transaction, so a crash cannot leave one without the other.
+
+  - id: s14
+    type: example
+    title: Worked example - POST /orders
+    body: |
+      `POST /orders` with header `Idempotency-Key: 9f1c...`
+      1. The API validates the body. Invalid: `400 {"code":"INVALID_ITEM"}`, safe to fix and retry.
+      2. In one transaction it stores the order as PENDING with the key, and writes an **outbox** row (a "to publish" record in the same database).
+      3. It returns `202 {orderId: 812, status: "PENDING"}`. Sync part done, p95 < 300 ms.
+      4. A relay publishes the outbox row to a durable queue. A worker confirms payment, sets CONFIRMED, and emits `OrderConfirmed`.
+      5. A notification consumer sends the email. It records the event ID, so a duplicate event sends nothing.
+      6. The client reads `GET /orders/812` or receives a webhook.
+
+      Replay: the same request with the same key returns `202` with orderId 812 again. No second order. Same key with a different body returns 422.
+
+      Point out: what is saved in step 2, why the outbox avoids "saved but never published", and where duplicates are absorbed.
+
+  - id: s15
+    type: short
+    title: Check - sync or async?
+    question: "Sending the order confirmation email: sync or async? (answer: sync or async)"
+    accept:
+      - { text: "async" }
+    why: |
+      The customer does not need the email to continue, and it can arrive within a stated freshness (for example 60 s). Keeping it off the request path keeps the response fast.
+
+  - id: s16
+    type: open
+    kind: practice
+    title: Practice - contract and async flow
+    task: |
+      Work on an order workflow for an online shop: a customer places an order, pays, and gets a notification.
+
+      Deliverable: an API contract and an async notification flow for this order workflow.
+
+      Format and size: 1-2 pages: (a) 3-5 endpoints, each with method, path, request and response fields, and its error responses; (b) one versioning rule in a sentence; (c) the idempotency-key rule (who generates it, how long it is remembered, what a replay with a different body returns); (d) a numbered 5-8 step async notification flow; (e) every interaction tagged sync or async with a latency or freshness number.
+
+      Format example (different topic): "POST /loans | body {memberId, bookId} | 201 {loanId, dueDate} | 409 BOOK_ALREADY_LENT | sync, p95 < 300 ms".
+
+      Judged on: retry safety and error semantics are explicit; old clients keep working; async handoff is durable and duplicate-safe.
+    rubric:
+      - name: Contract and errors
+        max: 50
+        guidance: Endpoints have fields and error responses with codes; retry safety is stated; idempotency rule is complete; versioning rule keeps old clients working.
+      - name: Async flow
+        max: 50
+        guidance: Durable handoff (outbox or durable queue), idempotent consumer, status endpoint or webhook, sync/async tags with numbers.
+    notes: |
+      Practice only, not gated. If events and commands are blurred, ask "did something happen, or are you asking someone to do something?". If idempotency is vague, ask what the server stores, for how long, and what a replay with a different body returns. Do not demand a particular protocol.
+
+  - id: s17
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - contract, versioning and async flow
+    task: |
+      Work on the system described in your scenario.
+
+      Deliverable: an API contract and an async notification flow for the workflow in your scenario, with two defended tradeoffs and one failure mode.
+
+      Format and size: 1-2 pages: (a) 3-5 endpoints, each with method, path, request and response fields, and its error responses; (b) one versioning rule in a sentence; (c) the idempotency-key rule (who generates it, how long it is remembered, what a replay with a different body returns); (d) a numbered 5-8 step async notification flow; (e) every interaction tagged sync or async with a latency or freshness number. Finish with 4-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
+
+      Format example (different topic): "POST /loans | body {memberId, bookId} | 201 {loanId, dueDate} | 409 BOOK_ALREADY_LENT | sync, p95 < 300 ms".
+
+      Judged on: retry safety and error semantics are explicit; old clients keep working; async handoff is durable and duplicate-safe.
+    rubric:
+      - name: Interaction choices
+        max: 15
+        guidance: Protocol or messaging style per interaction is tied to coupling, latency and failure behavior; commands and events are not confused; sync vs async tagged with numbers.
+      - name: Contract and error model
+        max: 30
+        guidance: Fields, error codes, timeouts and retry safety are explicit. A timeout is treated as unknown. The idempotency rule covers who generates the key, how long it is kept and what a replay with a different body returns.
+      - name: Versioning
+        max: 15
+        guidance: A rule that keeps old clients working (additive changes, version in path or header, deprecation window, unknown fields tolerated).
+      - name: Async flow
+        max: 25
+        guidance: Durable handoff (outbox or durable queue), duplicate-safe consumer, status endpoint or webhook, no assumption of exactly-once or global ordering.
+      - name: Tradeoffs and failure mode
+        max: 15
+        guidance: Two tradeoffs defended with a reason, and one concrete failure mode with recovery.
+    variants:
+      - id: v1
+        scenario: |
+          Hotel booking service. A guest books a room, pays a deposit and receives a confirmation by email and SMS. Rooms must never be double-booked. Mobile apps in the field update slowly, so some old app versions stay in use for a year. Target: booking response p95 < 500 ms, confirmation within 60 s.
+      - id: v2
+        scenario: |
+          File processing service. A client uploads a PDF, the system extracts text and tags it, then notifies the client's own system. Extraction takes 5 to 90 seconds. Partner clients integrate with the API and cannot change code more than once a year. Target: upload response p95 < 400 ms, partner notified within 3 minutes.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer, both variants:
+      - Short sync request path (validate, save, return 202 or 201); slow work async via outbox plus durable queue; consumer idempotent via event ID or conditional update.
+      - Error model with machine codes; retry safe only for idempotent calls or with a key; timeout = unknown, check status or replay with the key.
+      - Idempotency rule complete: client UUID, kept about 24 h or longer, different body returns 409/422.
+      - Versioning: additive changes only inside a version; breaking changes go to /v2 with a deprecation window long enough for the stated client constraint (v1: about a year; v2: at least a year).
+      - v1 invariant: a room is not booked twice (conditional update or unique constraint on room and night). v2: webhook at-least-once, so partner dedupes by event ID; status endpoint as fallback.
+      - Tradeoffs: sync payment vs async (latency vs certainty), outbox vs direct publish (complexity vs durability), webhook vs polling.
+
+      Critical misconceptions (fail the gate):
+      - Treating a timed-out call as a confirmed failure and retrying a non-idempotent operation.
+      - Shipping a breaking contract change with no versioning or migration path.
+      - Assuming events are delivered exactly once and in global order.
+
+      If events and commands are blurred, ask "did something happen, or are you asking someone to do something?". If idempotency is vague, ask what the server stores, for how long, and what a replay with a different body returns. Do not demand a particular protocol. Retest with a different domain, for example ticketing or report generation.

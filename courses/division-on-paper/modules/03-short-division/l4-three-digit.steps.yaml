@@ -1,0 +1,239 @@
+steps:
+  - id: s1
+    type: explain
+    title: Repeat for each digit
+    term: Repeat for each digit
+    body: |
+      A three-digit number has three digits, so you take the same two moves three times: divide, then carry the leftover.
+
+      You will **repeat for each digit**:
+      1. Divide the current number by the divisor. Write the answer above that digit.
+      2. Find the leftover and carry it in front of the next digit.
+
+      Nothing new is added. You already did this on two digits. Now you go round one more time.
+
+  - id: s2
+    type: example
+    title: Worked example - 648 ÷ 3
+    body: |
+      Divide 648 ÷ 3.
+      1. Write 3)648. 6 is at least 3, so the starting digit is 6.
+      2. 6 ÷ 3 = 2. Write **2** above the 6. Leftover: 6 - 6 = **0**. Nothing to carry.
+      3. Next digit 4. 3 x 1 = 3 fits. Write **1** above the 4. Leftover: 4 - 3 = **1**.
+      4. Carry the 1 to the 8. The carried number is **18**.
+      5. 18 ÷ 3 = 6. Write **6** above the 8.
+      6. Read the quotient: **216**.
+
+      Check: 216 x 3 = 648.
+
+  - id: s3
+    type: short
+    title: Check - the carried number
+    question: "In 3)648 the second step leaves 1. The next digit is 8. What is the carried number?"
+    accept:
+      - { number: 18, tolerance: 0 }
+    why: |
+      The leftover goes in front of the next digit: 1 then 8 makes 18. Then 18 ÷ 3 = 6.
+
+  - id: s4
+    type: explain
+    title: Why it works with hundreds
+    body: |
+      In 3)648 the digits are 6 hundreds, 4 tens and 8 ones.
+
+      - 6 hundreds shared by 3 gives 2 hundreds each. Nothing is left.
+      - 4 tens shared by 3 gives 1 ten each, and 1 ten is left.
+      - Exchange the leftover ten for 10 ones: 10 + 8 = 18 ones.
+      - 18 ones shared by 3 gives 6 ones each.
+
+      So each carry is a leftover that is traded for the next smaller place. The answer is 2 hundreds, 1 ten and 6 ones: 216.
+
+  - id: s5
+    type: example
+    title: Worked example - 972 ÷ 6
+    body: |
+      Divide 972 ÷ 6.
+      1. 9 is at least 6, so the starting digit is 9.
+      2. 6 x 1 = 6 fits in 9 (6 x 2 = 12 is too big). Write **1** above the 9. Leftover: 9 - 6 = **3**.
+      3. Carry the 3 to the 7. The carried number is **37**.
+      4. 6 x 6 = 36 fits in 37. Write **6** above the 7. Leftover: 37 - 36 = **1**.
+      5. Carry the 1 to the 2. The carried number is **12**.
+      6. 12 ÷ 6 = 2. Write **2** above the 2.
+      7. Quotient: **162**. Check: 162 x 6 = 972.
+
+      Notice that every leftover (3, 1) is smaller than the divisor 6. If a leftover is 6 or more, the quotient digit was too small.
+
+  - id: s6
+    type: short
+    title: Check - a leftover in the middle
+    question: "In 6)972, the second step is 37 ÷ 6. The answer is 6, because 6 x 6 = 36. What is the leftover?"
+    accept:
+      - { number: 1, tolerance: 0 }
+    why: |
+      37 - 36 = 1. The leftover is smaller than 6, so the quotient digit 6 is right. The 1 is carried to the 2 to make 12.
+
+  - id: s7
+    type: short
+    title: Check - the whole quotient
+    question: "Divide 4)524. What is the quotient?"
+    accept:
+      - { number: 131, tolerance: 0 }
+    why: |
+      5 ÷ 4 = 1, leftover 1. Carry to the 2 to make 12. 12 ÷ 4 = 3, leftover 0. Next digit 4 ÷ 4 = 1. The quotient is 131. Check: 131 x 4 = 524.
+
+  - id: s8
+    type: explain
+    title: Start with two digits
+    term: Start with two digits
+    body: |
+      Look at 5)385. The first digit is 3, and 3 is smaller than 5. There are **too few to share**: 5 does not fit even once.
+
+      So **start with two digits**: use 38 as the first number to divide.
+
+      The first quotient digit goes above the 8, the last digit of those two. Nothing is written above the 3.
+
+      Rule: if the first digit is smaller than the divisor, take the first two digits together. The quotient will then have one digit fewer than the number you divide.
+
+  - id: s9
+    type: example
+    title: Worked example - 385 ÷ 5
+    body: |
+      Divide 385 ÷ 5.
+      1. 3 is smaller than 5, so start with two digits: 38.
+      2. 5 x 7 = 35 fits in 38 (5 x 8 = 40 is too big). Write **7** above the 8. Leftover: 38 - 35 = **3**.
+      3. Carry the 3 to the 5. The carried number is **35**.
+      4. 35 ÷ 5 = 7. Write **7** above the 5.
+      5. Quotient: **77**. Check: 77 x 5 = 385.
+    
+  - id: s10
+    type: choice
+    title: Check - where does the start go?
+    question: In 7)623 the first digit is 6. What do you do first?
+    options:
+      - { key: A, text: "Divide 6 by 7 and write 1 above the 6." }
+      - { key: B, text: "Start with two digits: divide 62 by 7 and write the answer above the 2." }
+      - { key: C, text: "Skip the 6 and divide only 23 by 7." }
+    answer: B
+    why: |
+      6 is smaller than 7, so 7 does not fit in 6. Use the first two digits, 62. 7 x 8 = 56 fits, so write 8 above the 2. Skipping the 6 loses 6 hundreds, and writing 1 would be wrong because 7 x 1 = 7 is more than 6.
+    reason: false
+
+  - id: s11
+    type: short
+    title: Check - start with two digits
+    question: "Divide 7)623. What is the quotient? (62 ÷ 7 = 8 with 6 left)"
+    accept:
+      - { number: 89, tolerance: 0 }
+    why: |
+      Carry the 6 to the 3 to make 63. 63 ÷ 7 = 9. The quotient is 89. Check: 89 x 7 = 623.
+
+  - id: s12
+    type: example
+    title: Worked example - a zero in the quotient
+    body: |
+      Divide 812 ÷ 4.
+      1. 8 ÷ 4 = 2. Write **2** above the 8. Leftover 0.
+      2. Next digit 1. 1 is smaller than 4: too few to share. Write **0** above the 1. Leftover 1.
+      3. Carry the 1 to the 2. The carried number is **12**.
+      4. 12 ÷ 4 = 3. Write **3** above the 2.
+      5. Quotient: **203**. Check: 203 x 4 = 812.
+
+      The 0 is a placeholder. Without it you would read 23, which is much too small.
+
+  - id: s13
+    type: choice
+    title: Check - read the quotient
+    question: |
+      In 4)812 the quotient digits above the line are 2, 0 and 3. What is the quotient?
+    options:
+      - { key: A, text: "23" }
+      - { key: B, text: "203" }
+      - { key: C, text: "230" }
+    answer: B
+    why: |
+      The 0 holds the tens place, so the digits read 2 hundreds, 0 tens, 3 ones: 203. Check: 203 x 4 = 812. 23 x 4 is only 92.
+    reason: false
+
+  - id: s14
+    type: short
+    title: Check - one on your own
+    question: "Divide 3)465. What is the quotient?"
+    accept:
+      - { number: 155, tolerance: 0 }
+    why: |
+      4 ÷ 3 = 1, leftover 1. Carry to the 6 to make 16. 16 ÷ 3 = 5, leftover 1. Carry to the 5 to make 15. 15 ÷ 3 = 5. The quotient is 155. Check: 155 x 3 = 465.
+
+  - id: s15
+    type: open
+    kind: practice
+    title: Practice - three three-digit problems
+    task: |
+      Solve 3)726, 5)745 and 4)368 on paper in bracket form.
+
+      Deliverable: solve three three-digit by one-digit divisions in bracket form.
+
+      Format and size: for each problem write three short lines: (1) the bracket drawing with the finished quotient above the line, (2) the leftover after each step as a list (for example "leftovers: 1, 1, 0"), (3) the check as a multiplication. About 9 lines in all.
+
+      Format example (different topic): for 846 ÷ 6: "6)846 with 141 above the line. Leftovers: 2, 0, 0. Check: 141 x 6 = 846."
+
+      Judged on: the starting digit or digits are chosen correctly, each leftover is right, each carried number is made correctly, the quotient digits sit above their own digits and the quotient is read as the right number.
+    rubric:
+      - name: Starting digits and leftovers
+        max: 35
+        guidance: 4)368 starts with two digits (36). Leftovers are right at every step (3)726 gives 1, 0, 0; 5)745 gives 2, 4, 0; 4)368 gives 0, 0).
+      - name: Carried numbers and division
+        max: 40
+        guidance: Carried numbers are made by putting the leftover in front of the next digit (12, 24, 45) and divided correctly. Deduct if the leftover is added to the digit instead.
+      - name: Quotient and check
+        max: 25
+        guidance: The quotients are 242, 149 and 92, read as one number, and each check multiplication is right.
+    notes: |
+      Practice only, not gated. Answers: 242, 149, 92. Common errors: adding the leftover; subtraction slip (24 - 20 = 4 in 5)745); using 3 as the start in 4)368. If the learner adds, go back to blocks: 1 ten left is 10 ones. Do not introduce final remainders.
+
+  - id: s16
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - three-digit division
+    task: |
+      Solve the three problems in your scenario on paper in bracket form.
+
+      Deliverable: three solved three-digit by one-digit divisions, plus a one-sentence explanation of one step.
+
+      Format and size: for each problem write three short lines: (1) the bracket drawing with the finished quotient above the line, (2) each carried number and its division as sentences like "37 ÷ 6 = 6, leftover 1", (3) the check as a multiplication. Then one or two sentences explaining why one of your problems started the way it did (one digit or two) or what one carried leftover stands for. About 11 lines in all.
+
+      Format example (different topic): for 846 ÷ 6: "6)846 with 141 above the line. 8 ÷ 6 = 1, leftover 2. Carried number 24, 24 ÷ 6 = 4. 6 ÷ 6 = 1. Check: 141 x 6 = 846."
+
+      Judged on: correct starting digits, correct leftovers and carried numbers, correct quotients with digits in the right columns, and a correct explanation.
+    rubric:
+      - name: Starting digits and leftovers
+        max: 30
+        guidance: Starts with one digit or two as needed; every leftover is right and smaller than the divisor.
+      - name: Carried numbers and division
+        max: 30
+        guidance: Each leftover is put in front of the next digit (not added) and the carried number is divided correctly, including any zero in the quotient.
+      - name: Quotient and check
+        max: 25
+        guidance: Quotients are read as one number with digits above the right columns; the check multiplication equals the dividend.
+      - name: Explanation
+        max: 15
+        guidance: Explains in plain words why two digits are used when the first is too small, or that a carried leftover is a hundred or ten traded for the next smaller place.
+    variants:
+      - id: v1
+        scenario: |
+          Solve 6)984, 3)951 and 7)623.
+      - id: v2
+        scenario: |
+          Solve 4)732, 8)968 and 5)435.
+    notes: |
+      Tutor only. Do not read out.
+
+      Answers v1: 984 ÷ 6 = 164 (9÷6=1 r3; 38÷6=6 r2; 24÷6=4). 951 ÷ 3 = 317 (9÷3=3; 5÷3=1 r2; 21÷3=7). 623 ÷ 7 = 89 (start with 62; 62÷7=8 r6; 63÷7=9).
+      Answers v2: 732 ÷ 4 = 183 (7÷4=1 r3; 33÷4=8 r1; 12÷4=3). 968 ÷ 8 = 121 (9÷8=1 r1; 16÷8=2; 8÷8=1). 435 ÷ 5 = 87 (start with 43; 43÷5=8 r3; 35÷5=7).
+
+      Critical misconceptions (fail the gate):
+      - Adding the leftover to the next digit instead of putting it in front.
+      - Dropping a leftover and dividing only the next digit.
+      - A quotient digit above the wrong column, or a missing zero that changes the size of the quotient.
+
+      Accept a leading 0 in the quotient if the number is read correctly. Accept the carry written anywhere clear. If weak, drill one step: "How many times does the divisor fit? What is left? Put it in front of the next digit." Do not introduce final remainders. On a retest use different numbers (for example 3)726, 6)972, 9)837).

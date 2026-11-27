@@ -1,0 +1,190 @@
+steps:
+  - id: s1
+    type: example
+    title: A problem from last time
+    body: |
+      Last lesson you split a number into tens and ones and shared each part. For example 84 ÷ 4: 8 tens ÷ 4 = 2 tens, 4 ones ÷ 4 = 1 one, so 21.
+
+      Now try 52 ÷ 4 with blocks. 52 is 5 ten-rods and 2 one-cubes. There are 4 shares.
+
+      Deal the rods: each share gets 1 rod. That uses 4 rods. **1 rod is left.** You cannot cut a rod. What now?
+
+  - id: s2
+    type: explain
+    title: Leftover tens
+    term: Leftover tens
+    body: |
+      **Leftover tens** are ten-rods that are left after you deal the tens equally, because there are not enough to give every share one more.
+
+      Example: 5 rods shared among 4 shares. Each share gets 1 rod, and 1 rod is left over.
+
+      How to find them: shares x rods each = rods used. Rods you had minus rods used = leftover tens. Here 4 x 1 = 4, and 5 - 4 = 1.
+
+      The leftover tens are always fewer than the number of shares. If they were not, you could give everyone another rod.
+
+  - id: s3
+    type: choice
+    title: Check - leftover tens
+    question: 7 ten-rods are shared among 5 shares. How many rods does each share get, and how many are left over?
+    options:
+      - { key: A, text: "1 rod each, 2 rods left over" }
+      - { key: B, text: "2 rods each, 0 left over" }
+      - { key: C, text: "1 rod each, 5 rods left over" }
+    answer: A
+    why: |
+      5 shares x 1 rod = 5 rods used. 7 - 5 = 2 rods left. Option C forgets that the 5 dealt rods are used up. Option B would need 10 rods.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Exchange
+    term: Exchange
+    body: |
+      To **exchange** is to trade one ten-rod for 10 one-cubes. The value stays the same, only the blocks change.
+
+      Example: 1 leftover rod becomes 10 cubes. So 1 rod and 2 cubes become 12 cubes.
+
+      Nothing is lost. 10 + 2 = 12 before, 12 cubes after. Now the cubes can be dealt out.
+
+  - id: s5
+    type: explain
+    title: Ones after exchange
+    term: Ones after exchange
+    body: |
+      **Ones after exchange** is the new number of cubes you have to share: the cubes you got from the trade plus the ones you started with.
+
+      Example, 52 ÷ 4: 1 leftover rod gives 10 cubes. Add the 2 cubes you already had. That is **12 ones after exchange**.
+
+      Do not forget the cubes you started with. Many mistakes come from sharing only the traded cubes.
+
+  - id: s6
+    type: short
+    title: Check - ones after exchange
+    question: "In 75 ÷ 5, each share gets 1 rod and 2 rods are left. You exchange them. How many ones do you have to share now?"
+    accept:
+      - { number: 25, tolerance: 0 }
+    why: |
+      2 rods = 20 cubes. Add the 5 cubes you started with: 20 + 5 = 25 ones.
+
+  - id: s7
+    type: example
+    title: Worked example - 75 ÷ 5 with blocks
+    body: |
+      1. 75 is 7 rods and 5 cubes. There are 5 shares.
+      2. Deal the rods: 1 rod each uses 5 rods. **2 rods are left.**
+      3. 2 is fewer than 5 shares, so no more rods can be dealt. Exchange each rod for 10 cubes: 20 cubes.
+      4. Add the 5 cubes you had: 25 cubes.
+      5. Deal the cubes: 25 ÷ 5 = 5 cubes each.
+      6. One share has 1 rod and 5 cubes. That is 15, so 75 ÷ 5 = 15.
+
+      In numbers: 7 tens ÷ 5 = 1 ten, 2 tens left. 2 tens = 20 ones. 20 + 5 = 25 ones. 25 ÷ 5 = 5. Answer 15.
+
+      Point out: the total never changed. 75 = 50 + 25, and 50 ÷ 5 = 10, 25 ÷ 5 = 5, so 10 + 5 = 15.
+
+  - id: s8
+    type: short
+    title: Check - finish a division
+    question: "52 ÷ 4. You have 1 ten each and 12 ones after exchange. What is the quotient?"
+    accept:
+      - { number: 13, tolerance: 0 }
+    why: |
+      12 ones ÷ 4 = 3 ones each. Each share has 1 ten and 3 ones: 13. Check: 4 x 13 = 52.
+
+  - id: s9
+    type: choice
+    title: Check - spot the mistake
+    question: |
+      A learner works out 72 ÷ 4. Tens: 7 ÷ 4 = 1 ten, 3 tens left. Then they say "3 tens left and 2 ones, so 3 + 2 = 5 ones, and 5 ÷ 4 ...". What went wrong?
+    options:
+      - { key: A, text: "Nothing, 5 ones is the right number to share." }
+      - { key: B, text: "They did not exchange: 3 tens are 30 ones, so there are 32 ones to share." }
+      - { key: C, text: "They should have divided 2 ÷ 4 first." }
+    answer: B
+    why: |
+      A leftover ten is worth 10 ones, not 1. 3 tens = 30 ones, and 30 + 2 = 32 ones after exchange. 32 ÷ 4 = 8, so the quotient is 18.
+    reason: true
+
+  - id: s10
+    type: example
+    title: Worked example - 92 ÷ 4 in numbers
+    body: |
+      Same steps, no blocks drawn.
+
+      1. Split: 92 = 9 tens and 2 ones.
+      2. Tens: 9 ÷ 4 = 2 tens (4 x 2 = 8), so 1 ten is left.
+      3. Exchange: 1 ten = 10 ones. 10 + 2 = 12 ones after exchange.
+      4. Ones: 12 ÷ 4 = 3.
+      5. Put together: 2 tens and 3 ones = 23.
+
+      Check: 4 x 23 = 92. 
+      Why it works: 92 = 80 + 12. 80 ÷ 4 = 20 and 12 ÷ 4 = 3.
+
+  - id: s11
+    type: open
+    kind: practice
+    title: Practice - your own exchange
+    task: |
+      Divide 68 by 4.
+
+      Deliverable: divide a two-digit number where the tens do not share exactly, using an exchange, and show the blocks.
+
+      Format and size: five short lines: (1) the dividend split into tens and ones, (2) tens divided and the leftover tens, (3) the exchange written as leftover tens = ones, (4) the ones after exchange divided, (5) the quotient and one share in rods and cubes.
+
+      Format example (different topic): for 51 ÷ 3: "51 = 5 tens and 1 one. 5 tens ÷ 3 = 1 ten, 2 tens left. Exchange: 2 tens = 20 ones, and 20 + 1 = 21 ones. 21 ÷ 3 = 7. Quotient 17: each share has 1 rod and 7 cubes."
+
+      Judged on: the leftover tens are found correctly, the exchange is worth the right number of ones, and the quotient puts the digits in the right places.
+    rubric:
+      - name: Tens and leftover
+        max: 40
+        guidance: 68 = 6 tens and 8 ones; 6 ÷ 4 = 1 ten, 2 tens left.
+      - name: Exchange
+        max: 40
+        guidance: 2 tens = 20 ones, plus 8 = 28 ones; 28 ÷ 4 = 7.
+      - name: Quotient
+        max: 20
+        guidance: Quotient 17; one share is 1 rod and 7 cubes.
+    notes: |
+      Practice only. Answer 17. Common slip: 2 tens = 2 ones, or forgetting the original 8 ones. Drill "1 rod is how many cubes?" first. Do not mention remainders.
+
+  - id: s12
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - divide with an exchange
+    task: |
+      Divide the number in your scenario.
+
+      Deliverable: a division of a two-digit number by a one-digit number where the tens do not share exactly, solved with an exchange, plus one sentence on why the exchange keeps the number the same.
+
+      Format and size: five short lines: (1) the dividend split into tens and ones, (2) tens divided and the leftover tens, (3) the exchange written as leftover tens = ones and the ones after exchange, (4) the ones after exchange divided, (5) the quotient and one share in rods and cubes. Then one sentence on why trading a ten for ten ones does not change the number.
+
+      Format example (different topic): for 51 ÷ 3: "51 = 5 tens and 1 one. 5 tens ÷ 3 = 1 ten, 2 tens left. Exchange: 2 tens = 20 ones, and 20 + 1 = 21 ones. 21 ÷ 3 = 7. Quotient 17: each share has 1 rod and 7 cubes."
+
+      Judged on: the leftover tens are found correctly, the exchange is worth 10 ones per ten and added to the original ones, and the quotient puts the digits in the right places.
+    rubric:
+      - name: Tens and leftover tens
+        max: 30
+        guidance: Splits the dividend correctly, divides the tens correctly and counts the leftover tens correctly.
+      - name: Exchange and ones after exchange
+        max: 35
+        guidance: Exchanges at 10 ones per ten, adds the original ones, and divides the total correctly.
+      - name: Quotient and blocks
+        max: 20
+        guidance: Tens answer on the left, ones answer on the right; the share in rods and cubes matches the quotient.
+      - name: Why it works
+        max: 15
+        guidance: Says the value stays the same (1 ten is worth 10 ones, for example 52 = 40 + 12).
+    variants:
+      - id: v1
+        scenario: |
+          Divide 96 by 4.
+      - id: v2
+        scenario: |
+          Divide 85 by 5.
+      - id: v3
+        scenario: |
+          Divide 64 by 4.
+    notes: |
+      Tutor only. Answers: 96 ÷ 4 = 24 (9 ÷ 4 = 2 tens, 1 left, 10 + 6 = 16 ones, 16 ÷ 4 = 4). 85 ÷ 5 = 17 (8 ÷ 5 = 1 ten, 3 left, 30 + 5 = 35 ones, 7). 64 ÷ 4 = 16 (6 ÷ 4 = 1 ten, 2 left, 20 + 4 = 24 ones, 6).
+      Critical misconceptions (fail the gate): exchanging a ten for fewer or more than 10 ones, or forgetting to add the original ones; dropping the leftover tens; putting the ones answer in the tens place or adding the two answers instead of writing them side by side.
+      Accept 40 + 12 style working and tens-and-ones words in place of blocks. Do not require the word "exchange" in the final sentence. Do not mention remainders. If weak, drill "1 rod is how many cubes?" and "7 rods among 5 shares: each, left?". Retest with a different number such as 84 ÷ 6 = 14.

@@ -1,0 +1,271 @@
+steps:
+  - id: s1
+    type: explain
+    title: Hop
+    term: Hop
+    body: |
+      A **hop** is one step a request passes through: browser, DNS, load balancer, app, database, external API. Every hop adds time and can fail.
+
+      Example, library: browser -> load balancer -> API -> database is three hops after the browser.
+
+      To explain why a page is slow, list the hops first. You cannot fix time you cannot place on a hop.
+
+  - id: s2
+    type: explain
+    title: Percentiles and tail latency
+    term: Percentiles (p50, p95, p99) and tail latency
+    body: |
+      **pN** is the time that N% of requests beat. p50 is the typical request, p99 is the slow tail. **Tail latency** is how slow that tail is.
+
+      Example, chat app: p50 40 ms, p99 1 s. One call in 100 takes a second or more.
+
+      Never judge user-facing speed by the average. A few very slow requests hide inside it, and users meet them often. The tail also compounds: if one page makes 10 sequential calls, and each has a 1% chance of being slow, the chance that at least one is slow is 1 - 0.99^10, about 10%. So roughly one user in ten waits over a second.
+
+  - id: s3
+    type: choice
+    title: Check - average or percentile
+    question: A team reports "average checkout time is 250 ms, so we are fine". Checkout p99 is 4 s. What is the best reading?
+    options:
+      - { key: A, text: "Fine: the average is low, so most users are happy." }
+      - { key: B, text: "Not proven: the average hides the tail; 1 in 100 checkouts takes 4 s or more, and users hit it often." }
+      - { key: C, text: "Fine: p99 only matters for batch jobs, not for users." }
+    answer: B
+    why: |
+      The average mixes fast and slow requests and hides the tail. Users who do many requests meet the p99 regularly. User-facing latency is judged by percentiles such as p95 and p99.
+    reason: false
+
+  - id: s4
+    type: explain
+    title: Request path - where time goes
+    body: |
+      A request to a website passes through these steps, each with its own cost:
+      - **DNS**: turns a name into an IP address. Answers are cached for their TTL (time to live), so a change takes as long as the old TTL to spread. That is why DNS changes feel slow.
+      - **TCP handshake**: about one round trip before data flows. New connections also start slowly (slow start) and lost packets are retransmitted.
+      - **TLS handshake**: one or two more round trips to set up encryption. Session resumption makes repeat visits cheaper. It is usually terminated at the load balancer.
+      - **HTTP**: 1.1 keep-alive reuses a connection; HTTP/2 sends many requests over one connection (multiplexing). Caching headers can skip the whole trip.
+      - **Load balancer, app, database, external APIs**: the work itself.
+
+      The cheapest speedup is often fewer new connections: reuse them (keep-alive, pools) so the handshakes are paid once.
+
+  - id: s5
+    type: explain
+    title: Load balancer (L4 vs L7)
+    term: Load balancer (L4 vs L7)
+    body: |
+      A **load balancer** spreads requests over several servers. **L4** routes by network connection (addresses and ports), so it is fast and simple. **L7** routes by HTTP content such as the path or a header.
+
+      Example, library: /search goes to search servers and /loans goes to loan servers. That needs L7.
+
+      Other things it does: algorithms (round robin, or least connections for uneven work), health checks that stop sending traffic to a sick server, and connection draining, which lets in-flight requests finish before a server is removed.
+
+  - id: s6
+    type: explain
+    title: Latency budget
+    term: Latency budget
+    body: |
+      A **latency budget** splits the end-to-end target across hops so the parts add up to the target.
+
+      Example, chat app: 300 ms total = 20 DNS/TLS + 20 load balancer + 100 app + 100 database + 60 slack.
+
+      Rules:
+      - Name the percentile ("p95 300 ms"), not a vague "fast".
+      - Keep some slack for variation.
+      - If a hop cannot fit its slice, you must change the design (cache, parallelize, cut a hop) or change the target. Not hope.
+
+  - id: s7
+    type: short
+    title: Check - slack
+    question: "Target is 400 ms at p95. Budget so far: DNS/TLS 40 ms, load balancer 20 ms, app 120 ms, database 150 ms. How many ms of slack are left?"
+    accept:
+      - { number: 70, tolerance: 0 }
+    why: |
+      40 + 20 + 120 + 150 = 330. 400 - 330 = 70 ms of slack.
+
+  - id: s8
+    type: explain
+    title: Timeout and deadline
+    term: Timeout and deadline
+    body: |
+      A **timeout** is how long one call waits before giving up. A **deadline** is the time limit of the whole request, passed down to every inner call so each timeout is shorter than what is left.
+
+      Example, chat app: the user request has a 2 s deadline. The call to the avatar service times out at 300 ms, and the page shows a default avatar.
+
+      Rules:
+      - Every outbound call has a timeout. With none, one stuck dependency holds your threads and connections forever.
+      - An inner timeout must be shorter than the caller's deadline, or the caller gives up while the inner call is still running and wasting resources.
+      - Retries multiply load. Three retries on every layer of a 3-layer system can turn one request into 27 downstream calls (retry amplification). Retry only with a limit and only if the deadline still allows it.
+
+  - id: s9
+    type: choice
+    title: Check - nesting timeouts
+    question: A checkout request has a 2 s deadline. It calls the payment service. Which timeout for that call is best?
+    options:
+      - { key: A, text: "No timeout: payment must always finish." }
+      - { key: B, text: "5 s, to be generous with a slow provider." }
+      - { key: C, text: "1.5 s, so there is time left to answer the user or fall back." }
+    answer: C
+    why: |
+      The inner timeout must fit inside the deadline and leave time to handle a failure. A has no limit, so one slow provider ties up your resources. B is longer than the deadline, so the user is already gone when it fires.
+    reason: true
+
+  - id: s10
+    type: explain
+    title: Connection pool
+    term: Connection pool
+    body: |
+      A **connection pool** is a fixed set of reusable connections to a downstream such as a database. Opening a connection is slow (handshakes, login), so you open a few once and lend them out.
+
+      Example, library: a pool of 20 database connections. Request 21 waits in line until one is free.
+
+      The danger: when the downstream gets slower, each request holds its connection longer, the pool empties, and requests queue. Slowness turns into waiting, then into timeouts and errors. The pool size must also stay under what the database can accept in total across all app servers.
+
+  - id: s11
+    type: explain
+    title: Little's law
+    term: Little's law
+    body: |
+      **Little's law**: requests in the system at once = arrival rate x time each takes.
+
+      Example, coffee shop: 2 customers per minute x 3 minutes each = 6 people inside at once.
+
+      For a pool: 50 requests/s x 0.2 s per database call = 10 connections busy on average. Add headroom for bursts and slow moments (often 1.5 to 2x), so a pool of about 15 to 20. Then check the total across all app instances against the database limit.
+
+      Use the same units. Use the latency at the percentile you care about, because slow calls hold connections longer.
+
+  - id: s12
+    type: short
+    title: Check - concurrent requests
+    question: "50 requests per second arrive. Each holds a database connection for 0.2 seconds. How many connections are busy on average?"
+    accept:
+      - { number: 10, tolerance: 0 }
+    why: |
+      50 x 0.2 = 10 connections busy on average. A pool of exactly 10 would queue at every burst, so add headroom.
+
+  - id: s13
+    type: choice
+    title: Check - what happens when the database slows down
+    question: Pool of 20 connections, 100 requests/s. The database call goes from 0.1 s to 0.5 s. What happens?
+    options:
+      - { key: A, text: "Nothing: the pool is fixed, so the app is protected." }
+      - { key: B, text: "Needed connections go from 10 to 50, the pool of 20 is exhausted, requests queue and then time out." }
+      - { key: C, text: "The pool grows automatically to 50 connections." }
+    answer: B
+    why: |
+      100 x 0.5 = 50 needed, but only 20 exist. The extra requests wait in line, their latency grows, and they fail on timeout. A fixed pool does not grow, and its size also protects the database from overload. Slowness became an outage.
+    reason: false
+
+  - id: s14
+    type: example
+    title: Worked example - checkout at 900 ms
+    body: |
+      Checkout takes 900 ms at p95. The target is 400 ms at p95. Method: measure each hop, find the biggest slice, change one thing.
+
+      Measured p95 per hop (a trace records the time each hop took):
+      1. DNS + TLS: 50 ms
+      2. Load balancer: 20 ms
+      3. App code: 130 ms
+      4. Database: 100 ms
+      5. Payment call: 600 ms
+      Sum: 900 ms (per-hop p95s do not add exactly, but this is close enough to decide).
+
+      Biggest slice: payment, 600 / 900 = 67%. Optimizing the database from 100 to 80 ms would gain 20 ms and fix nothing.
+
+      Options for payment: cache is not possible (each payment is unique); parallelize is not possible if the order depends on it; so cut it from the waiting path: confirm the order now, and finish payment authorization asynchronously with status PENDING. Also set the payment timeout (for example 1.5 s inside a 2 s deadline) so a slow provider cannot hold a pool connection forever.
+
+      New path: 50 + 20 + 130 + 100 = 300 ms, plus 100 ms slack = 400. Tradeoff: the user sees "pending" and you must handle a failed payment later.
+
+      Point out: we measured before changing anything, we looked at percentiles, and one change addressed the biggest slice.
+
+  - id: s15
+    type: choice
+    title: Check - what to try first
+    question: |
+      Search p95 is 800 ms. Trace: DNS/TLS 30 ms, load balancer 10 ms, app 60 ms, database 90 ms, recommendation service 610 ms. What do you try first?
+    options:
+      - { key: A, text: "Add an index to speed up the database query." }
+      - { key: B, text: "Work on the recommendation call: it is 76% of the time. Try a timeout with a fallback, a cache, or loading it after the results." }
+      - { key: C, text: "Switch the app to a faster language." }
+    answer: B
+    why: |
+      610 / 800 is about 76%. Only the biggest slice can bring the total down meaningfully. A saves a few ms at best and C is a guess with no measurement behind it.
+    reason: false
+
+  - id: s16
+    type: open
+    kind: practice
+    title: Practice - diagnose a slow request
+    task: |
+      Scenario: a "view order history" request has p95 of 1,200 ms and a target of 500 ms at p95. Measured p95 per hop: DNS + TLS 60 ms, load balancer 20 ms, app 200 ms, database 420 ms, loyalty-points service 500 ms (called after the database, one after the other). The request deadline is 2 s. The app handles 40 requests per second, and the database call holds a connection for about 0.42 s.
+
+      Deliverable: a latency diagnosis with a budget and timeouts, plus a connection pool size.
+
+      Format and size: (a) a table of hops: measured time | share of total | budget | timeout, with a one-line diagnosis naming the biggest slice and the single change you would try first; (b) pool size: the arithmetic (arrival rate x time, plus headroom) in 3-5 lines, and what happens when the pool is exhausted. State percentiles and assumptions.
+
+      Format example (different topic): "Hop: database | measured p95 120 ms | 40% of total | budget 80 ms | timeout 150 ms" or "Pool: 30 req/s x 0.05 s = 1.5 concurrent -> pool of 4 with headroom".
+
+      Judged on: diagnosis is based on measured numbers; timeouts nest inside the caller's deadline; pool size is derived, not guessed.
+    rubric:
+      - name: Diagnosis and budget
+        max: 50
+        guidance: Shares computed from the measured numbers; the biggest slice is named; one change is chosen for that slice; budget sums to the target and names the percentile.
+      - name: Timeouts
+        max: 20
+        guidance: Every call has a timeout, each shorter than the 2 s deadline and sensible against its budget.
+      - name: Pool size
+        max: 30
+        guidance: Uses arrival rate x time (40 x 0.42 = about 17), adds headroom, mentions the downstream limit, and says what happens when the pool is exhausted (queueing, then timeouts).
+    notes: |
+      Practice only, not gated. Shares of 1,200: 5%, 1.7%, 17%, 35%, 42%. The loyalty call is the biggest; the database is next. Accept any reasonable first change (fallback, cache, parallelize the loyalty call with the database, load it later) if it is tied to the measurement. Accept rounded arithmetic if assumptions are stated. If Little's law is new, use a shop counter first.
+
+  - id: s17
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - latency budget, timeouts and pool size
+    task: |
+      Work on the system described in your scenario.
+
+      Deliverable: a latency diagnosis with a budget and timeouts, plus a connection pool size, with two defended tradeoffs and one failure mode.
+
+      Format and size: (a) a table of hops: measured time | share of total | budget | timeout, then a one-line diagnosis naming the biggest slice and the single change you would try first; (b) pool size: the arithmetic (arrival rate x time, plus headroom) in 3-5 lines, and what happens when the pool is exhausted; (c) 3-5 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode such as pool exhaustion or retry amplification with its mitigation. State percentiles and assumptions first.
+
+      Format example (different topic): "Hop: database | measured p95 120 ms | 40% of total | budget 80 ms | timeout 150 ms" or "Pool: 30 req/s x 0.05 s = 1.5 concurrent -> pool of 4 with headroom".
+
+      Judged on: diagnosis is based on measured numbers and percentiles; budget sums to the target; timeouts nest inside the caller's deadline; pool size is derived, not guessed; tradeoffs and failure mode are concrete.
+    rubric:
+      - name: Measured diagnosis
+        max: 25
+        guidance: Uses the measured numbers, computes shares correctly, names the biggest slice before proposing any fix, and uses percentiles, not averages. Deduct for fixes proposed without measurement.
+      - name: Budget and timeouts
+        max: 30
+        guidance: Budget sums to the target at a named percentile; every outbound call has a timeout; each timeout is shorter than the caller's deadline and fits its slice.
+      - name: Pool size
+        max: 25
+        guidance: Derived with arrival rate x time, with headroom and a check against the downstream limit; explains queueing and failure when exhausted.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs defended with reasons; one concrete failure mode (pool exhaustion, retry amplification, slow dependency) with a mitigation.
+    variants:
+      - id: v1
+        scenario: |
+          Search request on a shop site. Target 300 ms at p95, request deadline 1 s. Measured p95 per hop: DNS + TLS 40 ms, load balancer 15 ms, app 70 ms, product database 110 ms, then three downstream calls one after the other: pricing 90 ms, stock 80 ms, reviews 195 ms. Total is 600 ms. Load: 120 requests per second at peak. The database call holds a connection about 0.11 s, and the database allows 100 connections in total across 4 app servers.
+      - id: v2
+        scenario: |
+          Ride-booking API. Target 500 ms at p95, request deadline 3 s. Measured p95 per hop: DNS + TLS 60 ms, L7 load balancer 25 ms, app 90 ms, database 140 ms, driver-matching service 385 ms, payment pre-check 300 ms (called after matching). Total is 1,000 ms. Load: 200 requests per second at peak, about 4 times the average of 50. The database call holds a connection about 0.14 s, and the database allows 60 connections across 3 app servers.
+    notes: |
+      Tutor only. Do not read out.
+
+      Strong answer, both variants:
+      - Computes shares from the measured numbers first, names the biggest slice, and picks one change for it. Percentiles are named; peak is used for sizing, not average.
+      - Budget sums to the target. Timeouts are shorter than the deadline and leave time for a fallback.
+      - Pool derived with Little's law, headroom added, and split or checked against the downstream limit.
+
+      v1 arithmetic: shares of 600: reviews 195 = 32.5%, database 110 = 18%, pricing 90 = 15%, stock 80 = 13%, app 70 = 12%, DNS/TLS 7%, LB 2.5%. The three calls run in sequence (365 ms), so parallelizing them cuts to about 195 ms, total about 430 ms; reviews can also be loaded after results or cached to reach 300. Pool: 120 x 0.11 = 13.2 connections at peak; with headroom about 20 total, so about 5 per app server across 4 servers (20 of 100 allowed).
+
+      v2 arithmetic: shares of 1,000: matching 38.5%, payment pre-check 30%, database 14%, app 9%, DNS/TLS 6%, LB 2.5%. Biggest is matching; payment pre-check can move off the waiting path or run in parallel. Pool: 200 x 0.14 = 28 at peak; headroom gives about 40-45 total, about 14 per server across 3 (limit 60). Using the average of 50 would give 7 and be wrong at peak.
+
+      Critical misconceptions (fail the gate):
+      - Calling downstream services with no timeout.
+      - Optimizing without measuring, or judging user-facing latency by averages.
+
+      Accept rounded arithmetic if assumptions are stated. Equivalent fixes (cache, parallelize, async, cut a hop) are fine if tied to the biggest slice. If tail latency is unclear, show that ten sequential calls at p99 1 s mean about one in ten requests is slow. If Little's law is new, use a queue at a shop counter first. On a retest use a different path, for example a request with three downstream calls in another domain.

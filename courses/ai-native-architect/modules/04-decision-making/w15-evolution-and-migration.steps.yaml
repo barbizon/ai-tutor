@@ -1,0 +1,244 @@
+steps:
+  - id: s1
+    type: explain
+    title: Technical debt
+    term: Technical debt
+    body: |
+      **Technical debt** is a shortcut that saves time now and costs extra later. The extra cost is its **interest**: you pay it every time you touch the messy part.
+
+      Example, library: fine rules are copy-pasted in three places, so each change is made three times.
+
+      Debt can be deliberate ("ship now, clean up after the launch") or accidental (we did not know better). Deliberate debt is a fine choice if you write it down, price it and plan to repay it.
+
+      Prioritize repayment by cost of delay and risk, not by how much the code annoys you.
+
+  - id: s2
+    type: choice
+    title: Check - which debt to repay first
+    question: Which debt item should be repaid first?
+    options:
+      - { key: A, text: "Ugly naming in a report module nobody changes; developers dislike it." }
+      - { key: B, text: "Fine rules copied in three places; every month's rule change costs 3 days and has caused two wrong-fine incidents." }
+      - { key: C, text: "An old logging library with a newer version available, no bugs known." }
+    answer: B
+    why: |
+      B has a high, ongoing interest (3 days a month) and real risk (incidents). A and C are annoyances with little cost of delay.
+    reason: false
+
+  - id: s3
+    type: explain
+    title: Strangler pattern
+    term: Strangler pattern
+    body: |
+      The **strangler pattern** puts a facade in front of the old system. You move one capability at a time to the new system and change the facade's routing. The old system shrinks until it can be removed.
+
+      Example, library: route "renewals" to the new service and leave everything else on the old app.
+
+      Why not a big-bang rewrite? It delivers nothing to production until the end, the old system keeps changing meanwhile, and the switch is one huge risky day. A thin first slice reaches production early and proves the approach with real traffic.
+
+  - id: s4
+    type: explain
+    title: Backward and forward compatibility
+    term: Backward and forward compatibility
+    body: |
+      **Backward compatibility**: new code works with old data or old clients. **Forward compatibility**: old code tolerates new data.
+
+      During a gradual rollout, old and new versions run side by side, so you need both.
+
+      Example, library: the new app reads old loan records (backward). The old app ignores a new optional field instead of crashing (forward, a "tolerant reader").
+
+  - id: s5
+    type: choice
+    title: Check - forward compatibility
+    question: You add an optional field "renewal_count" to the loan API. Old clients are still running. Which behavior of the old clients keeps the rollout safe?
+    options:
+      - { key: A, text: "They reject any response with a field they do not know." }
+      - { key: B, text: "They ignore fields they do not know." }
+      - { key: C, text: "They are all upgraded in the same minute as the server." }
+    answer: B
+    why: |
+      Ignoring unknown fields is forward compatibility. A breaks old clients at the first deploy. C is a big-bang switch and cannot be assumed: clients update at different times.
+    reason: false
+
+  - id: s6
+    type: explain
+    title: Expand-contract
+    term: Expand-contract
+    body: |
+      **Expand-contract** changes a schema or API in small safe steps, each deployable and reversible:
+
+      1. **Expand**: add the new column or field (nothing reads it yet).
+      2. Write both old and new.
+      3. Backfill history.
+      4. Switch reads to the new.
+      5. Stop writing the old.
+      6. **Contract**: remove the old.
+
+      Example, library: add `due_date_utc`, write both columns, copy history, read the new one, then drop the old one.
+
+      The destructive step (the drop) comes last, only after everything works. Dropping or renaming a column in one deploy leaves no way back.
+
+  - id: s7
+    type: explain
+    title: Backfill
+    term: Backfill
+    body: |
+      A **backfill** copies historical data into the new structure, with a check that it matches.
+
+      Example, library: fill `due_date_utc` for 2 million old loans, then compare it with the old column row by row (or by counts and checksums).
+
+      Run it in batches so it does not overload the database, and make it safe to repeat. Without the check you only hope the copy is right.
+
+  - id: s8
+    type: choice
+    title: Check - order of the deploys
+    question: Rename the column `due_date` to `due_date_utc` with no downtime. Which order is right?
+    options:
+      - { key: A, text: "Rename the column and deploy the new code at once." }
+      - { key: B, text: "Add the new column and write both; backfill and verify; read the new column; stop writing the old; drop the old." }
+      - { key: C, text: "Drop the old column first, then add the new one and backfill from a backup." }
+    answer: B
+    why: |
+      B keeps every step reversible until the final drop. A breaks old code the moment it runs. C destroys data before the copy exists.
+    reason: true
+
+  - id: s9
+    type: explain
+    title: Dual write
+    term: Dual write
+    body: |
+      A **dual write** writes to the old and the new store at the same time. It looks simple but is risky: one write can succeed while the other fails, and the two stores drift apart.
+
+      Example, library: a loan is saved in the old database but not in the new one.
+
+      Dual write is acceptable only with verification and repair: a compare job that finds differences and fixes them. Alternatives are change data capture (copy changes from the old store's log) or making one store the source of truth.
+
+  - id: s10
+    type: explain
+    title: Shadow read
+    term: Shadow read
+    body: |
+      A **shadow read** reads from the new system in parallel with the old, only to compare results. Users still get the old answer.
+
+      Example, library: the new service computes fines silently; each mismatch is logged and examined.
+
+      It proves the new system is right on real traffic before anyone depends on it.
+
+  - id: s11
+    type: explain
+    title: Cutover criteria
+    term: Cutover criteria
+    body: |
+      **Cutover criteria** are written, measurable conditions, agreed before starting, that decide when traffic moves.
+
+      Example, library: "fines match for 99.99% of 1 million shadow reads, error rate under 0.1%."
+
+      Agreeing them first stops the team from moving "because it feels ready". Pair them with a rollback at each step: a feature flag, a canary percentage (5%, then 25%, then 100%) or a per-tenant cutover, so you can flip back fast.
+
+  - id: s12
+    type: choice
+    title: Check - good cutover criteria
+    question: Which is the best cutover criterion for moving billing to the new service?
+    options:
+      - { key: A, text: "The team feels confident and the demo went well." }
+      - { key: B, text: "Invoice totals match the old system on 99.99% of 500,000 shadow reads for 2 weeks; error rate under 0.1%; flag can be flipped back in 5 minutes." }
+      - { key: C, text: "The new service has been deployed for a month." }
+    answer: B
+    why: |
+      B is measurable, set in advance and includes the way back. A is a feeling. C measures time, not correctness.
+    reason: false
+
+  - id: s13
+    type: choice
+    title: Check - the dual write trap
+    question: A team dual-writes orders to the old and the new database and says "they will stay in sync". What is the most important missing piece?
+    options:
+      - { key: A, text: "A faster new database." }
+      - { key: B, text: "A comparison job that detects drift and a way to repair it." }
+      - { key: C, text: "Nothing; both writes use the same code, so they must match." }
+    answer: B
+    why: |
+      One write can fail while the other succeeds. Without detection and repair, divergence grows silently. This is a critical misconception to avoid.
+    reason: false
+
+  - id: s14
+    type: example
+    title: Worked example - splitting billing out of a monolith
+    body: |
+      1. Add an interface for billing inside the monolith and route all callers through it (the facade). Nothing changes for users.
+      2. Create the new billing service and its tables with expand-contract: add the new tables, dual write with a compare job, backfill history and verify.
+      3. Shadow-read: the new service computes invoices silently; mismatches are logged and fixed.
+      4. Cutover criteria met (for example 99.99% parity). Move one tenant, then 5%, 25%, 100%, with the flag as rollback.
+      5. Stop writing the old tables, wait, then delete the old code and tables (the contract step).
+
+      Point out: each step ships alone and can be undone, except the last, which waits until the evidence is in. For two periods both systems run, so name who operates both.
+
+  - id: s15
+    type: open
+    kind: practice
+    title: Practice - plan a migration
+    task: |
+      Your scenario: a tightly coupled legacy library app (one app, one database) where loans, fines and notifications share tables. Plan moving fines to a new service.
+
+      Deliverable: a migration plan from a tightly coupled legacy system.
+
+      Format and size: a table of 4-6 ordered slices: slice | compatibility approach | schema steps (expand-contract) | rollout (flag, canary %, tenant) | cutover criteria | rollback; above it 2 lines on why not a big-bang rewrite.
+
+      Format example (different topic): "Slice 1: renewals | facade routes to new service | add due_date_utc, dual write | 5% of members | fine parity 99.99% | flip flag back".
+
+      Judged on: slices are small and reversible; each has measurable cutover criteria and a rollback.
+    rubric:
+      - name: Slices and compatibility
+        max: 50
+        guidance: Small ordered slices, a facade or compatibility approach so old and new run together, and the why-not-big-bang lines.
+      - name: Schema, criteria and rollback
+        max: 50
+        guidance: Expand-contract in the right order with verification; measurable criteria; a rollback per slice.
+    notes: |
+      Practice only. If the learner plans a rewrite, ask what the first thing is that reaches production and how it is undone.
+
+  - id: s16
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - plan a safe migration
+    task: |
+      Work on the migration in your scenario.
+
+      Deliverable: a migration plan from a tightly coupled legacy system, plus two defended tradeoffs and one failure mode.
+
+      Format and size: 2 lines on why not a big-bang rewrite; then a table of 4-6 ordered slices: slice | compatibility approach | schema steps (expand-contract) | rollout (flag, canary %, tenant) | cutover criteria | rollback. Then 3-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with how you detect and recover from it.
+
+      Format example (different topic): "Slice 1: renewals | facade routes to new service | add due_date_utc, dual write | 5% of members | fine parity 99.99% | flip flag back".
+
+      Judged on: slices are small and reversible; each has measurable cutover criteria and a rollback; expand-contract is in the right order with verification; the period when both systems run is handled.
+    rubric:
+      - name: Slices and compatibility
+        max: 25
+        guidance: Small ordered slices that each ship and roll back; a facade or compatibility approach so old and new run side by side; a thin first slice.
+      - name: Expand-contract and data
+        max: 30
+        guidance: Correct order (add, write both, backfill with verification, switch reads, stop old, remove old); dual writes come with comparison and repair; shadow reads or equivalent.
+      - name: Cutover and rollback
+        max: 25
+        guidance: Measurable cutover criteria agreed in advance, a flag or canary or per-tenant rollout, a rollback at each slice.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs defended with reasons (for example cost of running two systems vs safety); one concrete failure mode with detection and recovery.
+    variants:
+      - id: v1
+        scenario: |
+          An online shop's monolith handles payments through one provider, with payment fields spread across the orders, refunds and reports tables. You must move to a new payment provider within 6 months, with no downtime and about 40,000 orders a day. Constraint: team of 4, refunds for old orders must keep working with the old provider.
+      - id: v2
+        scenario: |
+          A SaaS company runs one large database for 800 tenants. It must be split so that the "reporting" capability has its own database and service. The reports read from 12 shared tables; the largest has 300 million rows. Constraint: no maintenance window longer than 5 minutes, and big tenants must not see slower pages.
+    notes: |
+      Tutor only. Strong answer: begins with a thin first slice that reaches production; uses a facade or interface; applies expand-contract in order (expand, write both, backfill and verify, switch reads, stop old, remove old); treats dual write as risky with a compare and repair job or CDC; uses shadow reads; gives written numeric cutover criteria and a rollback per slice; handles the cost of running two systems.
+
+      Critical misconceptions (fail the gate):
+      - A destructive schema change (drop or rename) deployed in a single step with no way back.
+      - Dual writes assumed to stay consistent with no verification or repair.
+
+      v1: slices like route one payment method or a small share of orders (canary %), keep old-provider refunds routed by a per-order provider field, idempotency keys on payment calls to avoid double charges. v2: backfill 300M rows in batches, CDC or dual write with verification, per-tenant cutover starting with small tenants, rollback by flipping the read flag.
+
+      Accept equivalent designs. If the expand-contract order is weak, have the learner list the three deploys and what each can safely run against. Retest with a different migration (for example moving to a new payment provider or splitting a database), never the same scenario.
