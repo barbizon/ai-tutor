@@ -23,7 +23,7 @@ import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
 import { addComment, ratingOf, setRating } from './feedback.ts';
-import { COOKIE, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setCourseOwner, signIn, userFromCookie } from './users.ts';
+import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
 import { companiesJson, companyJson, usersJson } from './admin.ts';
@@ -117,8 +117,10 @@ function ownerJson(userId: string | undefined) {
 
 function listJson(user: User) {
   const owners = courseOwners();
-  return listCourses().map((c) => ({
-    owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: user.admin === true || owners[c.id] === user.id,
+  const archived = archivedCourses();
+  // archived courses stay for those who can edit them and for those with a run; the catalog screen hides them from the rest
+  return listCourses().filter((c) => !archived[c.id] || user.admin || owners[c.id] === user.id || runsOf(c.id, user.id).length).map((c) => ({
+    archived: !!archived[c.id], owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: user.admin === true || owners[c.id] === user.id,
     id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
@@ -342,6 +344,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   throw new HttpError(404, 'not found');
 }
 
+const BLOCKED = { error: 'blocked' };
 const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, ...(u.admin ? { admin: true } : {}) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
@@ -358,6 +361,7 @@ async function handleSession(req: http.IncomingMessage, res: http.ServerResponse
       if (known && businessOf(known.id)) throw new HttpError(409, 'already in a company');
     }
     const user = signIn(name, email);
+    if (user.blocked) return send(res, 403, BLOCKED);
     if (code) joinBusiness(code, user.id);
     res.setHeader('set-cookie', `${COOKIE}=${user.id}; Path=/; SameSite=Lax; Max-Age=31536000; HttpOnly`);
     return send(res, 200, userJson(user));
@@ -368,6 +372,7 @@ async function handleSession(req: http.IncomingMessage, res: http.ServerResponse
   }
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });
+  if (user.blocked) return send(res, 403, BLOCKED);
   return send(res, 200, userJson(user));
 }
 
@@ -375,7 +380,9 @@ function businessJson(userId: string) {
   const b = businessOf(userId);
   if (!b) return null;
   const admin = b.admins.includes(userId);
-  return { id: b.id, name: b.name, role: admin ? 'admin' : 'member', ...(admin ? { inviteCode: formatCode(b.inviteCode) } : {}), assigned: assignedJson(b) };
+  const archived = archivedCourses();
+  const assigned = assignedJson(b).filter((a) => !archived[a.courseId] || runsOf(a.courseId, userId).length);   // nobody new starts an archived course
+  return { id: b.id, name: b.name, role: admin ? 'admin' : 'member', ...(admin ? { inviteCode: formatCode(b.inviteCode) } : {}), assigned };
 }
 
 async function handleBusiness(req: http.IncomingMessage, res: http.ServerResponse, parts: string[], user: User): Promise<void> {
@@ -442,6 +449,11 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       setAdmin(id, on === true);
       return send(res, 200, { ok: true });
     }
+    if (action === 'block' && method === 'POST') {
+      if (id === user.id) throw new HttpError(400, 'You cannot block yourself.');
+      setBlocked(id, (await readJson(req)).on === true);
+      return send(res, 200, { ok: true });
+    }
     if (action === 'rename' && method === 'POST') { renameUser(id, cleanName((await readJson(req)).name, 'user')); return send(res, 200, { ok: true }); }
     if (!action && method === 'DELETE') { deleteUser(id, user.id); return send(res, 200, { ok: true }); }
   }
@@ -474,6 +486,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (kind === 'session') return handleSession(req, res);
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });
+  if (user.blocked) return send(res, 403, BLOCKED);
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(courseOr404(id)), rating: ratingOf(id, user.id) });
@@ -485,6 +498,13 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const course = courseOr404(id);
     requireOwner(course.id, user);
     deleteCourse(course);
+    return send(res, 200, { ok: true });
+  }
+
+  if (req.method === 'POST' && kind === 'courses' && (action === 'archive' || action === 'unarchive') && parts.length === 4) {
+    courseOr404(id);
+    requireOwner(id, user);
+    setArchived(id, action === 'archive', user.id);
     return send(res, 200, { ok: true });
   }
 
@@ -507,6 +527,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   // a new run of a course, for both "Start" and "Start over"
   if (req.method === 'POST' && kind === 'courses' && action === 'enroll') {
     const course = courseOr404(id);
+    if (archivedCourses()[course.id]) return send(res, 409, { error: 'archived' });
     const s = validate(await readJson(req));
     if (s.passMark === undefined || !s.model) throw new HttpError(400, 'passMark and model are required');
     const p = createEnrollment(course, s.passMark, s.engine ?? 'claude', s.model, user.id);

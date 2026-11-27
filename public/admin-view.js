@@ -27,6 +27,11 @@ function userRow(u) {
   const self = u.id === currentUser.id;
   const actions = [[u.admin ? 'Remove admin' : 'Make admin', () => adminDo(() => api(`/admin/users/${u.id}/admin`, 'POST', { on: !u.admin }))],
     ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))]];
+  if (!self && !u.admin) actions.push(u.blocked ? ['Unblock', () => adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: false }))] : ['Block', async () => {
+    const ok = await confirmModal({ title: `Block ${u.name}?`, action: 'Block', danger: true,
+      text: 'They cannot open the app until you unblock them. Their courses and progress stay.' });
+    if (ok) adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: true }));
+  }]);
   if (!self) actions.push(['Delete user', async () => {
     const ok = await confirmModal({ title: `Delete ${u.name}?`, action: 'Delete user', danger: true,
       text: `${u.name}’s account and all their runs are removed. The courses they created pass to you.${u.company ? ` They leave ${u.company}.` : ''} This cannot be undone.` });
@@ -34,7 +39,7 @@ function userRow(u) {
   }]);
   const row = el('tr', {},
     adminCell('', el('span', { class: 'member-link' },
-      el('span', { class: 'member-name' }, el('strong', {}, u.name), u.admin && chip('Admin', 'role')),
+      el('span', { class: 'member-name' }, el('strong', {}, u.name), u.admin && chip('Admin', 'role'), u.blocked && chip('Blocked', 'role')),
       el('span', { class: 'muted member-email' }, u.email))),
     adminCell('Company', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)),
     adminCell('Last active', when(u.lastActive)), adminCell('', menu(actions)));

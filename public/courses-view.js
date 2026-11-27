@@ -1,4 +1,6 @@
 /* ---------- screens: my courses, all courses, recycle bin ---------- */
+// archived courses show in All courses only for those who can edit them
+const inCatalog = (c) => !c.archived || c.canEdit;
 const liveRuns = (c) => c.runs.filter((r) => !r.binnedAt);
 const binRuns = (c) => c.runs.filter((r) => r.binnedAt);   // runs come oldest first
 const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
@@ -6,7 +8,7 @@ const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).t
 // the navigation shared by every catalog-style screen (and the builder's full-height page)
 function navSidebar(active, courses) {
   const insightsId = courses.find((c) => c.canEdit)?.id ?? '';
-  const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
+  const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.filter(inCatalog).length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return el('nav', {},
@@ -238,15 +240,19 @@ async function showAll(courses, reload) {
       filters.append(b);
     }
   }
-  for (const c of courses) {
+  for (const c of courses.filter(inCatalog)) {
     const live = liveRuns(c), binned = binRuns(c);
-    let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
+    let badge = null, actions = c.archived ? [] : [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
     if (live.length) {
       badge = el('span', { class: 'ribbon' }, '✓ On my list');
-      actions = [continueBtn(live.at(-1).id), iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c))];
+      actions = [continueBtn(live.at(-1).id), !c.archived && iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c))];
     } else if (binned.length) {
       badge = el('span', { class: 'ribbon bin' }, 'In recycle bin');
       actions = [restoreBtn(binned.at(-1).id, reload)];
+    }
+    if (c.archived) {
+      badge = el('span', { class: 'ribbon bin' }, 'Archived');
+      actions.push(el('button', { class: 'primary', onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); reload(); } }, 'Unarchive'));
     }
     actions.push(iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }));
     if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
@@ -263,7 +269,7 @@ async function showAll(courses, reload) {
   draw();
   return [header('All courses', 'Everything you can learn here.'),
     categories.length >= 2 ? filters : '',
-    courses.length ? grid :  empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
+    courses.some(inCatalog) ? grid :  empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
 }
 
 async function showBin(courses, reload) {

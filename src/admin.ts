@@ -10,7 +10,7 @@ export function usersJson() {
   return listUsers().map((u) => {
     const mine = runs.filter((p) => p.userId === u.id);
     return {
-      id: u.id, name: u.name, email: u.email, admin: u.admin === true, company: businessOf(u.id)?.name ?? null,
+      id: u.id, name: u.name, email: u.email, admin: u.admin === true, blocked: u.blocked === true, company: businessOf(u.id)?.name ?? null,
       coursesCreated: owners.filter((o) => o === u.id).length, runs: mine.length,
       lastActive: mine.map((p) => p.lastActivityAt).sort().at(-1) ?? null,
     };

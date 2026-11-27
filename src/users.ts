@@ -8,7 +8,7 @@ import { listBuilds, saveBuild } from './builds.ts';
 import { dropFromBusiness } from './business.ts';
 
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
-export type User = { id: string; name: string; email: string; createdAt: string; admin?: true };
+export type User = { id: string; name: string; email: string; createdAt: string; admin?: true; blocked?: true };
 
 export class UserError extends Error {
   status: number;
@@ -74,6 +74,15 @@ export function setAdmin(userId: string, on: boolean): void {
   }));
 }
 
+export function setBlocked(userId: string, on: boolean): void {
+  if (on && getUser(userId)?.admin) throw new UserError(400, 'Remove admin first.');
+  saveUsers(listUsers().map((u) => {
+    if (u.id !== userId) return u;
+    const { blocked: _, ...rest } = u;
+    return on ? { ...rest, blocked: true as const } : rest;
+  }));
+}
+
 export function renameUser(userId: string, name: string): void {
   saveUsers(listUsers().map((u) => u.id === userId ? { ...u, name: name.trim() } : u));
 }
@@ -111,6 +120,16 @@ export function setCourseOwner(courseId: string, userId: string): void {
 export function removeCourseOwner(courseId: string): void {
   const { [courseId]: _, ...rest } = courseOwners();
   writeJson(ownersFile(), rest);
+}
+
+// archived courses are hidden from the catalog; runs already started keep working
+export type Archived = Record<string, { by: string; at: string }>;
+const archivedFile = () => path.join(dataDir(), 'archived-courses.json');
+export const archivedCourses = () => readJson<Archived>(archivedFile(), {});
+
+export function setArchived(courseId: string, on: boolean, userId: string): void {
+  const { [courseId]: _, ...rest } = archivedCourses();
+  writeJson(archivedFile(), on ? { ...rest, [courseId]: { by: userId, at: new Date().toISOString() } } : rest);
 }
 
 export function userFromCookie(header: string | undefined): User | null {

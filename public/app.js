@@ -35,6 +35,22 @@ function showEnter() {
   name.focus();
 }
 
+// a blocked account sees only this page
+function showBlocked() {
+  root.classList.remove('in-console');
+  app.replaceChildren(el('div', { class: 'enter-page' }, el('div', { class: 'enter-card' },
+    el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor'),
+    el('h1', {}, 'Account blocked'), el('p', { class: 'muted' }, BLOCKED_TEXT),
+    el('button', { class: 'primary', onclick: logOff }, 'Log off'))));
+}
+
+// a failed page load: sign in again, the blocked page, or the message
+function showFailure(x) {
+  if (x.noUser) showEnter();
+  else if (x.blocked) showBlocked();
+  else app.replaceChildren(el('div', { class: 'content error' }, x.message));
+}
+
 async function logOff() {
   await api('/session', 'DELETE');
   currentUser = null;
@@ -44,9 +60,9 @@ async function logOff() {
 
 async function route() {
   if (!currentUser) {
-    try { currentUser = await api('/session'); } catch { return showEnter(); }
+    try { currentUser = await api('/session'); } catch (x) { return x.blocked ? showBlocked() : showEnter(); }
   }
-  try { currentBusiness = await api('/business'); } catch (x) { if (x.noUser) return showEnter(); }
+  try { currentBusiness = await api('/business'); } catch (x) { if (x.noUser || x.blocked) return showFailure(x); }
   if (activeBuilder) { const leave = activeBuilder; activeBuilder = null; await leave(); }
   const bm = location.hash.match(/^#\/builder(?:\/([\w-]+))?$/);
   const m = location.hash.match(/^#\/run\/([\w-]+)(?:\/item\/([\w.-]+))?$/);
@@ -70,11 +86,11 @@ async function route() {
   const screen = am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
-    catch (x) { if (x.noUser) showEnter(); else app.replaceChildren(el('div', { class: 'content error' }, x.message)); }
+    catch (x) { showFailure(x); }
     return;
   }
   try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, ins?.[1] ?? cm?.[1] ?? tm?.[1] ?? atm?.[2], atm?.[1])); }
-  catch (x) { if (x.noUser) showEnter(); else app.replaceChildren(el('div', { class: 'content error' }, x.message)); }
+  catch (x) { showFailure(x); }
 }
 window.addEventListener('hashchange', route);
 route();

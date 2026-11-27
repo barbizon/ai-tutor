@@ -14,10 +14,13 @@ let currentUser = null;
 // the user's company { id, name, role, inviteCode?, assigned } or null; the router reloads it on every navigation
 let currentBusiness = null;
 
+const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';
+
 async function api(path, method = 'GET', body) {
   const res = await fetch('/api' + path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await res.json();
   if (res.status === 401 && data.error === 'no-user') { currentUser = null; throw Object.assign(new Error('no-user'), { noUser: true }); }
+  if (res.status === 403 && data.error === 'blocked') { currentUser = null; throw Object.assign(new Error(BLOCKED_TEXT), { blocked: true }); }
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }

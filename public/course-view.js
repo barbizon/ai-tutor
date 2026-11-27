@@ -75,6 +75,14 @@ async function deleteCourseDialog(c) {
   location.hash = '#/all';
 }
 
+async function archiveCourse(c) {
+  const ok = await confirmModal({ title: 'Archive this course?', action: 'Archive course',
+    text: 'It disappears from All courses, so nobody new can start it. People already taking it can finish. You can unarchive it any time.' });
+  if (!ok) return;
+  await api(`/courses/${c.id}/archive`, 'POST');
+  route();
+}
+
 async function showCourse(courses, courseId) {
   const c = courses.find((x) => x.id === courseId);
   if (!c) throw new Error('course not found');
@@ -83,11 +91,13 @@ async function showCourse(courses, courseId) {
   const detail = run ? await api(`/enrollments/${run.id}`) : null;
   const states = progressStates(syllabus, detail);
 
-  const actions = [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
-  if (run) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
+  const actions = [run ? continueBtn(run.id) : !c.archived && el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
+  if (run && !c.archived) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
   if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   if (stepsBtn) actions.push(stepsBtn);
+  if (c.canEdit) actions.push(c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
+    : el('button', { onclick: () => archiveCourse(c) }, 'Archive course'));
   if (c.canEdit) actions.push(el('button', { class: 'delete-course', onclick: () => deleteCourseDialog(c) }, 'Delete course'));
 
   const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;
@@ -100,6 +110,7 @@ async function showCourse(courses, courseId) {
         syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
         chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
       run && el('div', { class: 'hero-rate' }, 'Your rating ', starPicker(syllabus.rating.mine, async (n) => { await api(`/courses/${c.id}/rating`, 'POST', { stars: n }); route(); })),
+      c.archived && el('p', { class: 'muted' }, 'This course is archived.'),
       syllabus.description && el('p', { class: 'hero-desc' }, syllabus.description),
       syllabus.audience && el('p', { class: 'hero-aud' }, el('strong', {}, 'Who it is for: '), syllabus.audience)),
     el('div', { class: 'hero-actions' }, ...actions));
