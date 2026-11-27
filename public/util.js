@@ -75,7 +75,7 @@ function tokenNotice(lv) {
   if (old || !col) return;
   const close = () => { try { localStorage.setItem(TOKEN_ALERT_KEY, month); } catch { /* no storage */ } document.getElementById('tok-banner')?.remove(); };
   col.prepend(el('div', { id: 'tok-banner', class: 'tok-banner' },
-    el('span', {}, lv.left === 0 ? NO_TOKENS_TEXT : '30% of your monthly tokens left.'),
+    el('span', {}, lv.left === 0 ? NO_TOKENS_TEXT : `Only ${Math.round(lv.pct * 100)}% of your monthly tokens left (${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)}).`),
     el('button', { onclick: close, ariaLabel: 'Dismiss' }, '\u2715')));
 }
 

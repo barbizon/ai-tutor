@@ -83,6 +83,8 @@ function settingsForm(s) {
   const pick = (value) => el('select', {}, ...['haiku', 'sonnet', 'opus'].map((m) => el('option', { value: m, selected: m === value }, m)));
   const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
   const tokens = el('input', { type: 'number', min: 0, step: 1, value: s.monthlyTokens });
+  const tokensHint = el('p', { class: 'muted' }, `= ${fmtTokens(s.monthlyTokens)} a month`);
+  tokens.addEventListener('input', () => { tokensHint.textContent = `= ${fmtTokens(Number(tokens.value) || 0)} a month`; });
   const saved = el('span', { class: 'muted' });
   return el('form', { class: 'bld-form', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; saved.textContent = '';
@@ -94,7 +96,7 @@ function settingsForm(s) {
     el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
     el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
     el('label', {}, 'Builder model', builder), el('p', { class: 'muted' }, 'Builder: creating and improving courses'),
-    el('label', {}, 'Monthly tokens per user', tokens), err,
+    el('label', {}, 'Monthly tokens per user', tokens), tokensHint, err,
     el('div', { class: 'modal-actions' }, saved, el('button', { class: 'primary', type: 'submit' }, 'Save')));
 }
 
