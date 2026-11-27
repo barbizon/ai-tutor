@@ -35,7 +35,8 @@ const TOKEN_ALERT_KEY = 'ai-tutor.token-alert';
 // { left, allowance, pct (0-1), cls } or null for unlimited users
 function tokenLevel() {
   const t = currentUser?.tokens;
-  if (!t || t.allowance === null) return null;
+  if (!t) return null;
+  if (t.allowance === null) return { unlimited: true, used: t.used };
   const left = Math.max(0, t.allowance - t.used);
   const pct = t.allowance ? left / t.allowance : 0;
   return { left, allowance: t.allowance, pct, cls: left === 0 ? 'out' : pct <= 0.3 ? 'low' : '' };
@@ -52,8 +53,14 @@ function tokenMeter(kind) {
 function paintTokens() {
   const lv = tokenLevel();
   for (const m of document.querySelectorAll('.tok-meter')) {
-    m.hidden = !lv;
-    if (!lv) continue;
+    m.hidden = !lv || (lv.unlimited && m.dataset.kind === 'chip');
+    if (m.hidden) continue;
+    if (lv.unlimited) {        // no allowance (admins): just what was used this month
+      m.className = `tok-meter ${m.dataset.kind}`;
+      m.title = `Tokens used this month: ${fmtTokens(lv.used)} (no limit)`;
+      m.replaceChildren(el('div', { class: 'tok-text' }, `Tokens used this month: ${fmtTokens(lv.used)}`), el('div', { class: 'tok-pct' }, fmtTokens(lv.used)));
+      continue;
+    }
     m.className = `tok-meter ${m.dataset.kind} ${lv.cls}`;
     const pct = Math.round(lv.pct * 100);
     if (m.dataset.kind === 'chip') { m.className += ' tool-chip static'; m.textContent = `${fmtTokens(lv.left)} left`; m.title = `Monthly tokens: ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`; continue; }
@@ -70,7 +77,7 @@ function tokenNotice(lv) {
   let seen = null;
   try { seen = localStorage.getItem(TOKEN_ALERT_KEY); } catch { /* no storage */ }
   const old = document.getElementById('tok-banner');
-  if (!lv || lv.pct > 0.3 || seen === month) { old?.remove(); return; }
+  if (!lv || lv.unlimited || lv.pct > 0.3 || seen === month) { old?.remove(); return; }
   const col = document.querySelector('.main-col');
   if (old || !col) return;
   const close = () => { try { localStorage.setItem(TOKEN_ALERT_KEY, month); } catch { /* no storage */ } document.getElementById('tok-banner')?.remove(); };

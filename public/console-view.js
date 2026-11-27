@@ -131,7 +131,6 @@ async function showConsole(id, startItem = null) {
   activeConsole = id;
   let streaming = false;
   let lastTurn = 0;
-  let sessionNew = 0, sessionCached = 0;
 
   const scroll = el('div', { class: 'scroll' });
   const input = el('textarea', { rows: 1, placeholder: ps ? 'Ask about this step…' : 'Type your answer. Enter sends, Shift+Enter adds a line.' });
@@ -251,8 +250,11 @@ async function showConsole(id, startItem = null) {
     const { course, enrollment: en, scores } = detail;
     const settings = el('button', { class: 'tool-chip', title: 'Change the pass mark',
       onclick: () => showSetup({ ...course, enrollment: en }) }, `Pass ${en.passMark} ✎`);
-    const tokens = el('span', { class: 'tool-chip static', title: 'New = uncached input, cached = input read from the prompt cache; last = new input + output of the last turn' },
-      `${compact(sessionNew)} new · ${compact(sessionCached)} cached · last +${compact(lastTurn)}`);
+    // the whole course so far, every session (new input + output, as the monthly allowance counts them)
+    const t = en.tokens;
+    const tokens = el('span', { class: 'tool-chip static',
+      title: `This course so far: ${compact(t.input)} new input + ${compact(t.output)} output. Also ${compact(t.cached ?? 0)} cached input (cheap, not counted).${lastTurn ? ` Last reply: +${compact(lastTurn)}.` : ''}` },
+      `${compact(t.input + t.output)} tokens in this course${lastTurn ? ` · last +${compact(lastTurn)}` : ''}`);
     const sc = el('button', { class: 'tool-chip', title: 'Last scores', 'aria-haspopup': 'true',
       onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openScores(sc); } },
       `Scores ${scores.length}`);
@@ -471,7 +473,7 @@ async function showConsole(id, startItem = null) {
             tutorBox = null; raw = '';       // text after a tool call starts a new block
             addLine('tool', `· ${TOOL_LABELS[e.name] || e.name}`);
           } else if (e.type === 'usage') {
-            lastTurn = e.input + e.output; sessionNew += e.input; sessionCached += e.cached;
+            lastTurn = e.input + e.output;
           } else if (e.type === 'error') {
             addLine('system', e.message);
           }
