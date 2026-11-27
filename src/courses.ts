@@ -55,7 +55,10 @@ export function listCourses(): Course[] {
   if (!fs.existsSync(root)) return [];
   return fs.readdirSync(root, { withFileTypes: true })
     .filter((d) => d.isDirectory() && fs.existsSync(path.join(root, d.name, 'course.yaml')))
-    .map((d) => loadCourse(d.name));
+    .flatMap((d) => {
+      // one broken folder (say, a copied course with the old id) must not take the catalog down for everyone
+      try { return [loadCourse(d.name)]; } catch (e) { console.error(`skipped course ${d.name}: ${(e as Error).message}`); return []; }
+    });
 }
 
 export function readCourseFile(course: Course, relPath: string): string {

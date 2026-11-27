@@ -1,0 +1,2 @@
+steps:
+  - { id: s1, type: choice, question: q, options: [{ key: A, text: a }], answer: A }

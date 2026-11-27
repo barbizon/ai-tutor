@@ -53,6 +53,8 @@ Each lesson: `id`, `title`, `file`, optional `gate: true`. Each exam: `id`, `tit
   each module's lessons, then its exam.
 - A lesson is **gated** when `gate: true`: the learner cannot move on until a graded assessment reaches the pass mark.
   Exams are always gated. An ungated lesson ends once its exercise has been graded.
+- A gated lesson with a steps file needs an `open` step with `kind: assessment` (the validator checks it), otherwise
+  nobody can pass it. `gate: true` on a step is only for an assessment.
 - `rubricSplit` is the fixed rubric for an exam: item names with points that **sum to 100**. The tutor must publish a
   rubric with exactly these items. Lessons have no fixed split; the tutor writes the rubric from "Rubric guidance".
 - Put a lesson title in the form `"Week 1: Architecture fundamentals"` if the learner should see a prefix; the UI

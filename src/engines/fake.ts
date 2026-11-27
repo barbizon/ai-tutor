@@ -28,7 +28,7 @@ function fakeGrade(o: TurnOptions): void {
 const fakeLessons = (description: string) => {
   const names = ['Lesson one', 'Lesson two'], goals = ['First thing', 'Second thing'];
   const n = Number(description.match(/LESSONS=(\d+)/)?.[1] ?? 2);
-  return Array.from({ length: n }, (_, i) => ({ id: `l${i + 1}`, title: names[i] ?? `Lesson ${i + 1}`, goal: goals[i] ?? `Thing ${i + 1}`, gate: i === 0 }));
+  return Array.from({ length: n }, (_, i) => ({ id: `l${i + 1}`, title: names[i] ?? `Lesson ${i + 1}`, goal: goals[i] ?? `Thing ${i + 1}`, gate: false }));
 };
 
 const fakeOutline = (title: string, description: string): Outline => ({
@@ -122,9 +122,12 @@ async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId:
 
 // the model of every call, so a test can see which one a turn asked for
 export const fakeModels: (string | undefined)[] = [];
+// the system prompt and message of every call
+export const fakeInputs: { systemPrompt: string; message: string }[] = [];
 
 export const runFake: EngineRunner = async (o) => {
   fakeModels.push(o.model);
+  fakeInputs.push({ systemPrompt: o.systemPrompt, message: o.message });
   if (o.systemPrompt.startsWith('# Course builder')) return runFakeBuilder(o);
   o.onEvent({ type: 'session', id: 'fake-1' });
   if (o.message.includes('FAIL')) {

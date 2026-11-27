@@ -77,11 +77,10 @@ function companyRow(c) {
   return row;
 }
 
-// the engine, the models and the monthly allowance, chosen once for everyone
+// the models and the monthly allowance, chosen once for everyone
 function settingsForm(s) {
   const err = el('div', { class: 'error' });
   const pick = (value) => el('select', {}, ...['haiku', 'sonnet', 'opus'].map((m) => el('option', { value: m, selected: m === value }, m)));
-  const engine = el('select', {}, ...['claude', 'codex'].map((m) => el('option', { value: m, selected: m === s.engine }, m)));
   const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
   const tokens = el('input', { type: 'number', min: 0, step: 1, value: s.monthlyTokens });
   const tokensHint = el('p', { class: 'muted' }, `= ${fmtTokens(s.monthlyTokens)} a month`);
@@ -90,11 +89,10 @@ function settingsForm(s) {
   return el('form', { class: 'bld-form', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; saved.textContent = '';
     try {
-      await api('/admin/settings', 'PUT', { engine: engine.value, tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value, monthlyTokens: Number(tokens.value) });
+      await api('/admin/settings', 'PUT', { tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value, monthlyTokens: Number(tokens.value) });
       saved.textContent = 'Saved.';
     } catch (x) { err.textContent = x.message; }
   } },
-    el('label', {}, 'Engine', engine), el('p', { class: 'muted' }, 'The AI CLI new courses run on. A started course keeps its engine.'),
     el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
     el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
     el('label', {}, 'Builder model', builder), el('p', { class: 'muted' }, 'Builder: creating and improving courses'),

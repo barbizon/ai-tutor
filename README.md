@@ -1,7 +1,7 @@
 # AI Tutor
 
 A local browser app that runs ready-made courses with an AI tutor. You pick a course and a pass mark, then talk to the
-tutor in a terminal-style console. The tutor (your local `claude` or `codex` CLI) teaches; the app validates and stores
+tutor in a terminal-style console. The tutor (your local `claude` CLI) teaches; the app validates and stores
 grades, gates and checkpoints as plain files.
 
 ## Run
@@ -13,8 +13,7 @@ npm start
 
 Open http://127.0.0.1:4317 (set `PORT` to change it).
 
-Prerequisites: Node 24+, and the `claude` CLI logged in. `codex` is optional and best-effort: it needs a model your
-account supports (enter it in the setup panel).
+Prerequisites: Node 24+, and the `claude` CLI logged in.
 
 ## Where things live
 

@@ -7,3 +7,4 @@ modules:
     file: module.md
     lessons:
       - { id: a1, title: A1, file: a1.md, gate: true }
+      - { id: a2, title: A2, file: a2.md, gate: true }

@@ -50,6 +50,7 @@ function validateSteps(course: Course, item: Item, terms: string[]): string[] {
     if (s.type === 'explain' && s.term && !terms.includes(String(s.term).toLowerCase())) {
       errors.push(`${at}: term "${s.term}" is not a Key term of this lesson`);
     }
+    if (s.type === 'short' && !(Array.isArray(s.accept) && s.accept.length)) errors.push(`${at}: a short step needs at least one accept answer`);
     if (s.type === 'choice' && !(s.options ?? []).some((o: any) => o.key === s.answer)) {
       errors.push(`${at}: answer "${s.answer}" is not among the options`);
     }
@@ -57,10 +58,15 @@ function validateSteps(course: Course, item: Item, terms: string[]): string[] {
       const bad = validateRubric(s.rubric ?? []);
       if (bad) errors.push(`${at}: ${bad}`);
       if (s.gate && (s.variants ?? []).length < 2) errors.push(`${at}: a gated step needs at least 2 variants`);
+      if (s.gate && s.kind !== 'assessment') errors.push(`${at}: a gated step must be kind: assessment`);
       for (const label of PRACTICE_LINES) {
         if (!new RegExp(`^\\s*(?:[-*]\\s+)?\\*{0,2}${label}`, 'im').test(s.task ?? '')) errors.push(`${at}: task lacks the "${label}" line`);
       }
     }
+  }
+  // a gated lesson only passes on a graded assessment: without one the learner is stuck on it
+  if (item.gated && !(steps as any[]).some((s) => s.type === 'open' && s.kind === 'assessment')) {
+    errors.push(`${item.id}: a gated lesson needs an open step with kind: assessment`);
   }
   return errors;
 }
@@ -76,6 +82,7 @@ export function validateCourse(id: string, root?: string): { errors: string[]; w
     return fs.existsSync(full) ? fs.readFileSync(full, 'utf8') : null;
   };
   if (read('tutor.md') === null) errors.push('tutor.md is missing');
+  if (!course.items.length) errors.push('the course has no lessons');
   for (const m of course.modules) if (read(m.file) === null) errors.push(`module ${m.id}: file missing: ${m.file}`);
 
   const known = new Set<string>();             // key terms of this lesson and all earlier ones

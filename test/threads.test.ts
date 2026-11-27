@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
-import { appendNote, createEnrollment, getProgress, getThread, readAttempts, readMessages } from '../src/enrollment.ts';
+import { appendAttempt, appendNote, createEnrollment, getProgress, getThread, readAttempts, readMessages } from '../src/enrollment.ts';
 import { buildThreadPrompt } from '../src/prompt.ts';
 import { loadSteps } from '../src/steps.ts';
 import { createThread, learnerCount, runThreadTurn, threadMessages, threadOpen } from '../src/threads.ts';
@@ -39,6 +39,16 @@ test('a thread prompt holds the thread rules, the step with its tutor notes and 
   assert.match(prompt, /- \*\*Throughput\*\*: work finished per unit of time/);
   assert.match(prompt, /Known terms: backlog/);
   assert.doesNotMatch(prompt, /Walk through a queue/);       // lesson body outside Key terms stays out
+});
+
+test('an ask thread gets no answer key or tutor notes until the learner has answered', () => {
+  const steps = loadSteps(course(), course().items[0])!;
+  const ask = (stepId: string) => ({ id: 't1', itemId: 'l1', stepId, mode: 'ask' as const, sessionId: null, at: '' });
+  const choice = steps.find((s) => s.id === 's4')!;
+  assert.doesNotMatch(buildThreadPrompt(course(), getProgress(ID)!, ask('s4'), choice, null), /Correct answer/);
+  assert.doesNotMatch(buildThreadPrompt(course(), getProgress(ID)!, ask('s7'), steps.find((s) => s.id === 's7')!, null), /Tutor-only notes/);
+  appendAttempt(ID, { type: 'step', itemId: 'l1', stepId: 's4', answer: 'A', correct: false, at: new Date().toISOString() });
+  assert.match(buildThreadPrompt(course(), getProgress(ID)!, ask('s4'), choice, null), /Correct answer: B/);
 });
 
 test('a thread turn stores both messages tagged with the thread and resumes its own session', async () => {

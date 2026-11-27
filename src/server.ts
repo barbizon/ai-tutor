@@ -8,7 +8,7 @@ import type { Course } from './courses.ts';
 import {
   backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, recordBeat, runNumber, runsOf, saveProgress,
 } from './enrollment.ts';
-import type { AttemptRecord, Engine, Progress } from './enrollment.ts';
+import type { AttemptRecord, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { abortRun, isBusy, runTurn, stopTurn } from './session.ts';
 import { draftFiles, draftRoot, getBuild, listBuilds, readBuildMessages, readLastFix, recoverBuilds, saveBuild, unitsFor, createBuild, buildDir } from './builds.ts';
@@ -64,17 +64,13 @@ async function readJson(req: http.IncomingMessage): Promise<any> {
   try { return raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, 'invalid JSON'); }
 }
 
-type Settings = { passMark?: unknown; engine?: unknown };
+type Settings = { passMark?: unknown };
 
-function validate(s: Settings): { passMark?: number; engine?: Engine } {
-  const out: { passMark?: number; engine?: Engine } = {};
+function validate(s: Settings): { passMark?: number } {
+  const out: { passMark?: number } = {};
   if (s.passMark !== undefined) {
     if (!Number.isInteger(s.passMark) || (s.passMark as number) < 1 || (s.passMark as number) > 100) throw new HttpError(400, 'passMark must be an integer 1-100');
     out.passMark = s.passMark as number;
-  }
-  if (s.engine !== undefined) {
-    if (s.engine !== 'claude' && s.engine !== 'codex') throw new HttpError(400, 'engine must be claude or codex');
-    out.engine = s.engine;
   }
   return out;
 }
@@ -471,8 +467,7 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       const b = await readJson(req);
       for (const k of ['tutorModel', 'gradingModel', 'builderModel'] as const) if (!MODELS.includes(b[k])) throw new HttpError(400, `${k} must be ${MODELS.join(', ')}`);
       if (!Number.isFinite(b.monthlyTokens) || b.monthlyTokens < 0) throw new HttpError(400, 'monthlyTokens must be a number');
-      if (b.engine !== 'claude' && b.engine !== 'codex') throw new HttpError(400, 'engine must be claude or codex');
-      saveSettings({ engine: b.engine, tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens) });
+      saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens) });
       return send(res, 200, getSettings());
     }
   }
@@ -550,7 +545,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (archivedCourses()[course.id]) return send(res, 409, { error: 'archived' });
     const s = validate(await readJson(req));
     if (s.passMark === undefined) throw new HttpError(400, 'passMark is required');
-    const p = createEnrollment(course, s.passMark, getSettings().engine, getSettings().tutorModel, user.id);
+    const p = createEnrollment(course, s.passMark, 'claude', getSettings().tutorModel, user.id);
     return send(res, 200, { id: p.id, runNumber: runNumber(p) });
   }
 

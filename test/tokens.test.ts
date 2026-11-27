@@ -41,23 +41,33 @@ const noop = () => {};
 const usageFile = () => path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl');
 
 test('settings: defaults, admin PUT, validation, non-admins are refused', async () => {
-  assert.deepEqual(getSettings(), { engine: 'claude', tutorModel: 'haiku', gradingModel: 'sonnet', builderModel: 'sonnet', monthlyTokens: 2000000 });
+  assert.deepEqual(getSettings(), { tutorModel: 'haiku', gradingModel: 'sonnet', builderModel: 'sonnet', monthlyTokens: 2000000 });
   assert.deepEqual(await get(A, '/api/admin/settings'), getSettings());
-  const next = { engine: 'codex' as const, tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', monthlyTokens: 1000 };
+  const next = { tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', monthlyTokens: 1000 };
   assert.equal((await call(A, 'PUT', '/api/admin/settings', next)).status, 200);
   assert.deepEqual(getSettings(), next);
   assert.equal((await call(A, 'PUT', '/api/admin/settings', { ...next, tutorModel: 'gpt' })).status, 400);
-  assert.equal((await call(A, 'PUT', '/api/admin/settings', { ...next, engine: 'gpt' })).status, 400);
   assert.equal((await call(B, 'GET', '/api/admin/settings')).status, 403);
   assert.equal((await call(B, 'PUT', '/api/admin/settings', next)).status, 403);
 });
 
-test('a new run gets the engine and tutor model from settings, a new build the builder model; sent ones are ignored', async () => {
-  const run = await (await call(B, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80, engine: 'claude', model: 'opus' })).json() as any;
+test('a new run gets the tutor model and a new build the builder model; a sent model is ignored', async () => {
+  const run = await (await call(B, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80, model: 'opus' })).json() as any;
   assert.equal(getProgress(run.id)!.model, 'sonnet');
-  assert.equal(getProgress(run.id)!.engine, 'codex');
   const b = await (await call(A, 'POST', '/api/builds', { title: 'T', description: 'd', category: 'c', model: 'opus' })).json() as any;
   assert.equal(getBuild(b.id)!.model, 'haiku');
+});
+
+test('a course build pauses before the next unit once the owner is out of tokens; resume is refused', async () => {
+  const b = await (await call(B, 'POST', '/api/builds', { title: 'Paused', description: 'SLOW', category: 'c' })).json() as any;
+  await (await call(B, 'POST', `/api/builds/${b.id}/turn`, { message: 'OUTLINE please' })).text();
+  assert.equal((await call(B, 'POST', `/api/builds/${b.id}/approve`)).status, 200);
+  recordUsage(B, { input: 100_000_000, output: 0 });          // runs out while the course unit is being written
+  let build = getBuild(b.id)!;
+  for (let i = 0; i < 100 && build.phase === 'generating'; i++) { await new Promise((r) => setTimeout(r, 25)); build = getBuild(b.id)!; }
+  assert.equal(build.phase, 'stopped');
+  assert.ok(build.units.filter((u) => u.id !== 'course').every((u) => u.status === 'todo'));
+  assert.equal((await call(B, 'POST', `/api/builds/${b.id}/resume`)).status, 402);
 });
 
 test('a grading turn runs with the grading model, a normal turn and an ask thread with the tutor model', async () => {

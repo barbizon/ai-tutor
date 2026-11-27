@@ -47,7 +47,21 @@ test('a steps file with every kind of mistake lists each one', () => {
     'a1: step s4: rubric must sum to 100, got 90',
     'a1: step s4: a gated step needs at least 2 variants',
     'a1: step s4: task lacks the "Format example" line',
+    'a1: step s5: a short step needs at least one accept answer',
+    'a1: step s6: a gated step must be kind: assessment',
+    'a2: a gated lesson needs an open step with kind: assessment',
   ]);
+});
+
+test('a course with no lessons is an error', () => {
+  assert.deepEqual(validateCourse('no-lessons').errors, ['the course has no lessons']);
+});
+
+test('the catalog skips a course folder the loader rejects instead of failing for everyone', async () => {
+  const { listCourses } = await import('../src/courses.ts');
+  const ids = listCourses().map((c) => c.id);     // wrong-id: a copied folder whose course.yaml still has the old id
+  assert.ok(ids.includes('steps-bad'));
+  assert.ok(!ids.includes('wrong-id'));
 });
 
 test('the steps-demo course validates clean', () => {

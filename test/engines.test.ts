@@ -2,7 +2,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildClaudeArgs, parseClaudeLine, runClaude } from '../src/engines/claude.ts';
-import { buildCodexArgs, parseCodexLine } from '../src/engines/codex.ts';
 import { runFake } from '../src/engines/fake.ts';
 import type { EngineEvent, TurnOptions } from '../src/engines/types.ts';
 
@@ -59,30 +58,6 @@ test('missing claude CLI becomes an error event', async () => {
     process.env.PATH = saved;
   }
   assert.deepEqual(events, [{ type: 'error', message: 'claude CLI not found' }]);
-});
-
-test('codex args: system prompt goes in front of a fresh message, resume passes the thread id', () => {
-  const fresh = buildCodexArgs(opts({ model: 'm1' }));
-  assert.deepEqual(fresh.slice(0, 2), ['exec', '--json']);
-  assert.equal(fresh[fresh.indexOf('-m') + 1], 'm1');
-  assert.match(fresh.at(-1)!, /^SYS[\s\S]*hello$/);
-  assert.ok(fresh.some((x) => x.startsWith('mcp_servers.tutor.args=[')));
-  const resumed = buildCodexArgs(opts({ sessionId: 'T1' }));
-  assert.deepEqual(resumed.slice(0, 2), ['exec', 'resume']);
-  assert.deepEqual(resumed.slice(-2), ['T1', 'hello']);
-});
-
-test('parseCodexLine splits cached input from new input', () => {
-  const line = '{"type":"turn.completed","usage":{"input_tokens":1200,"cached_input_tokens":1000,"output_tokens":4}}';
-  assert.deepEqual(parseCodexLine(line), [{ type: 'usage', input: 200, cached: 1000, output: 4 }]);
-});
-
-test('parseCodexLine maps events', () => {
-  assert.deepEqual(parseCodexLine('{"type":"thread.started","thread_id":"t1"}'), [{ type: 'session', id: 't1' }]);
-  assert.deepEqual(parseCodexLine('{"type":"item.completed","item":{"type":"agent_message","text":"Hello"}}'), [{ type: 'text', delta: 'Hello' }]);
-  assert.deepEqual(parseCodexLine('{"type":"item.completed","item":{"type":"mcp_tool_call","server":"tutor","tool":"advance"}}'), [{ type: 'tool', name: 'advance' }]);
-  assert.deepEqual(parseCodexLine('{"type":"turn.completed","usage":{"input_tokens":9,"output_tokens":2}}'), [{ type: 'usage', input: 9, cached: 0, output: 2 }]);
-  assert.deepEqual(parseCodexLine('{"type":"turn.failed","error":{"message":"model rejected"}}'), [{ type: 'error', message: 'model rejected' }]);
 });
 
 test('fake engine streams text, and fails on FAIL', async () => {

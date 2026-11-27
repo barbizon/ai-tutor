@@ -61,33 +61,37 @@ function passedLessons(course: Course, p: Progress): string[] {
   });
 }
 
-export function buildSystemPrompt(course: Course, p: Progress): string {
+// the learner's state right now: it changes during a session, so a resumed session gets it in the turn message
+export function stateBlock(course: Course, p: Progress): string {
   const attempts = readAttempts(p.id);
   const gates = gateStatus(course, p, attempts);
   const scores = effectiveScores(attempts).slice(-3)
     .map((s) => `- ${s.assessmentId} (${s.kind}): ${s.result.total}/100${s.result.critical ? ' critical misconception' : ''}`);
   const passed = passedLessons(course, p);
-  const current = course.items.find((i) => i.id === p.position);
   const notes = lastNotes(p.id, MAX_NOTES);
   const exercise = exerciseState(p, attempts);
   const checkpoint = readCheckpoint(p.id).trim();
+  return [
+    '# Current state',
+    `Today: ${new Date().toISOString().slice(0, 10)}`,
+    `Position: ${p.position}`,
+    `Pass mark: ${p.passMark} (current; no critical misconception allowed)`,
+    `Gates: ${Object.entries(gates).map(([k, v]) => `${k} ${v}`).join(', ')}`,
+    `Last scores:\n${scores.join('\n') || '- none yet'}`,
+    ...(passed.length ? [`Passed lessons:\n${passed.join('\n')}`] : []),
+    ...(exercise.length ? [`Current item, exercise state:\n${exercise.join('\n')}`] : []),
+    `Learner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
+    `Last checkpoint:\n${checkpoint || 'none'}`,
+  ].join('\n');
+}
 
+export function buildSystemPrompt(course: Course, p: Progress): string {
+  const current = course.items.find((i) => i.id === p.position);
   const parts = [
     fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8').trim(),
     readCourseFile(course, 'tutor.md').trim(),
     outline(course, p),
-    [
-      '# Current state',
-      `Today: ${new Date().toISOString().slice(0, 10)}`,
-      `Position: ${p.position}`,
-      `Pass mark: ${p.passMark} (current; no critical misconception allowed)`,
-      `Gates: ${Object.entries(gates).map(([k, v]) => `${k} ${v}`).join(', ')}`,
-      `Last scores:\n${scores.join('\n') || '- none yet'}`,
-      ...(passed.length ? [`Passed lessons:\n${passed.join('\n')}`] : []),
-      ...(exercise.length ? [`Current item, exercise state:\n${exercise.join('\n')}`] : []),
-      `Learner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
-      `Last checkpoint:\n${checkpoint || 'none'}`,
-    ].join('\n'),
+    stateBlock(course, p),
   ];
   if (current) parts.push(`# Current lesson file (${current.id})\n${readCourseFile(course, current.file).trim()}`);
   if (readMessages(p.id).length === 0 && fs.existsSync(path.join(course.dir, 'placement.md'))) {
@@ -117,30 +121,37 @@ function keyTermsSection(course: Course, itemFile: string): string {
   return (end < 0 ? rest : rest.slice(0, end + 3)).trim();
 }
 
-function stepBlock(step: Step, variant: string | null): string {
+// open: the answer key and tutor notes go in; false while the learner has not answered yet and only asks about the step
+function stepBlock(step: Step, variant: string | null, open = true): string {
   const out = [`Step ${step.id} (${step.type})${step.title ? `: ${step.title}` : ''}`];
   if (step.type === 'explain' || step.type === 'example') out.push(step.body.trim());
   if (step.type === 'choice') {
-    out.push(`Question: ${step.question}`, ...step.options.map((o) => `${o.key}. ${o.text}`),
-      `Correct answer: ${step.answer}`, `Why: ${step.why ?? ''}`);
+    out.push(`Question: ${step.question}`, ...step.options.map((o) => `${o.key}. ${o.text}`));
+    if (open) out.push(`Correct answer: ${step.answer}`, `Why: ${step.why ?? ''}`);
   }
   if (step.type === 'short') {
-    out.push(`Question: ${step.question}`, `Accepted: ${step.accept.map((a) => 'number' in a ? `${a.number} (tolerance ${a.tolerance ?? 0})` : a.text).join('; ')}`,
-      `Why: ${step.why ?? ''}`);
+    out.push(`Question: ${step.question}`);
+    if (open) out.push(`Accepted: ${step.accept.map((a) => 'number' in a ? `${a.number} (tolerance ${a.tolerance ?? 0})` : a.text).join('; ')}`, `Why: ${step.why ?? ''}`);
   }
   if (step.type === 'open') {
     out.push(`Task:\n${step.task.trim()}`);
     if (variant) out.push(`Scenario for this attempt: ${variant}`);
     out.push('Rubric:', ...step.rubric.map((r) => `- ${r.name} ${r.max}: ${r.guidance ?? ''}`));
-    if (step.notes) out.push(`Tutor-only notes:\n${step.notes.trim()}`);
+    if (step.notes && open) out.push(`Tutor-only notes:\n${step.notes.trim()}`);
   }
   return out.join('\n');
 }
 
 // A thread's whole context: the thread rules, the course persona, the one step, the lesson's Key terms and what is known
 // about the learner. No outline, no other lessons, no history outside the thread.
+// The answer key is left out of an ask/explain thread until the learner has answered (choice/short) or been graded (open).
 export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, step: Step, variant: string | null): string {
   const item = course.items.find((i) => i.id === thread.itemId)!;
+  const attempts = readAttempts(p.id);
+  const rubricIds = attempts.filter((a) => a.type === 'rubric' && a.gateId === item.id && a.stepId === step.id).map((a) => a.assessmentId);
+  const answered = attempts.some((a) => (a.type === 'step' && a.itemId === item.id && a.stepId === step.id)
+    || (a.type === 'grade' && rubricIds.includes(a.assessmentId)));
+  const showKey = answered || (thread.mode !== 'ask' && thread.mode !== 'explain');
   const notes = lastNotes(p.id, MAX_NOTES);
   const known = knownTerms(p.id);
   return [
@@ -149,7 +160,7 @@ export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, s
     [`# This thread`, `Mode: ${thread.mode}`, ...(course.category ? [`Category: ${course.category}`] : []), `Lesson: ${item.id} ${item.title}`,
       ...(thread.assessmentId ? [`Assessment id: ${thread.assessmentId}`] : []),
       `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
-    `# The step\n${stepBlock(step, variant)}`,
+    `# The step\n${stepBlock(step, variant, showKey)}`,
     `# Lesson key terms\n${keyTermsSection(course, item.file) || 'none'}`,
     `# Learner\nKnown terms: ${known.join(', ') || 'none'}\nLearner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
   ].join('\n\n');

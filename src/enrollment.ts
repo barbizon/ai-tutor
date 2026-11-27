@@ -4,7 +4,7 @@ import { dataDir } from './paths.ts';
 import type { Course } from './courses.ts';
 import type { Result, RubricItem } from './grading.ts';
 
-export type Engine = 'claude' | 'codex';
+export type Engine = 'claude';
 export type Progress = { id: string;               // enrollment id = directory name, not stored in progress.json
   userId?: string;                  // the learner the run belongs to
   courseId: string; passMark: number; engine: Engine; model: string;

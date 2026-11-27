@@ -4,9 +4,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
-import { createEnrollment, getProgress, readMessages, saveProgress } from '../src/enrollment.ts';
+import { appendNote, createEnrollment, getProgress, readMessages, saveProgress } from '../src/enrollment.ts';
 import { FRESH_AFTER_CONTEXT_TOKENS, isBusy, runTurn, stopTurn } from '../src/session.ts';
 import type { EngineEvent } from '../src/engines/types.ts';
+import { fakeInputs } from '../src/engines/fake.ts';
 
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
@@ -31,6 +32,18 @@ test('first turn creates a session and stores the tutor message', async () => {
   const msgs = readMessages(ID);
   assert.equal(msgs.length, 1);
   assert.equal(msgs[0].role, 'tutor');
+});
+
+test('a resumed session keeps its system prompt; a changed state goes in the message, only when it changed', async () => {
+  await runTurn(ID, null, noop);
+  await runTurn(ID, 'one', noop);
+  appendNote(ID, 'knows: boiling point');
+  await runTurn(ID, 'two', noop);
+  const [first, second, third] = fakeInputs.slice(-3);
+  assert.equal(second.systemPrompt, first.systemPrompt);
+  assert.equal(third.systemPrompt, first.systemPrompt);
+  assert.doesNotMatch(second.message, /State update/);
+  assert.match(third.message, /^\[State update\]\n# Current state[\s\S]*knows: boiling point[\s\S]*\n\ntwo$/);
 });
 
 test('later turns resume the session and store the learner message', async () => {

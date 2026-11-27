@@ -4,7 +4,7 @@ import { loadCourse } from './courses.ts';
 import { appendMessage, enrollmentDir, getProgress, readAttempts, saveProgress } from './enrollment.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
-import { buildSystemPrompt, buildTurnMessage } from './prompt.ts';
+import { buildSystemPrompt, buildTurnMessage, stateBlock } from './prompt.ts';
 import { getSettings } from './settings.ts';
 import { recordUsage } from './usage.ts';
 import { stageOf } from './tools.ts';
@@ -62,8 +62,17 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
     || s.position !== start.position || idle;   // the session's system prompt holds the lesson it started at
   const forPrompt = fresh ? { ...start, session: null } : start;
 
-  const systemPrompt = buildSystemPrompt(course, start);
-  const message = buildTurnMessage(eid, learnerText, forPrompt);
+  // the system prompt stays as the session started, so the CLI reuses it from the prompt cache;
+  // a resumed session gets the state in the message, and only when it changed since the last turn
+  const promptFile = path.join(enrollmentDir(eid), 'session-prompt.md');
+  const stateFile = path.join(enrollmentDir(eid), 'session-state.md');
+  const state = stateBlock(course, start);
+  const kept = fresh || !fs.existsSync(promptFile) ? null : fs.readFileSync(promptFile, 'utf8');
+  const systemPrompt = kept ?? buildSystemPrompt(course, start);
+  if (!kept) fs.writeFileSync(promptFile, systemPrompt);
+  const stateChanged = kept !== null && (!fs.existsSync(stateFile) || fs.readFileSync(stateFile, 'utf8') !== state);
+  fs.writeFileSync(stateFile, state);
+  const message = (stateChanged ? `[State update]\n${state}\n\n` : '') + buildTurnMessage(eid, learnerText, forPrompt);
   if (learnerText !== null) appendMessage(eid, { role: 'learner', text: learnerText, at: new Date().toISOString() });
 
   const events: EngineEvent[] = [];

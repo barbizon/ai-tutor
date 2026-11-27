@@ -17,3 +17,15 @@ steps:
       - **Judged on**: j
     rubric: [{ name: a, max: 60 }, { name: b, max: 30 }]
     variants: [{ id: v1, scenario: only one }]
+  - { id: s5, type: short, question: q }
+  - id: s6
+    type: open
+    kind: practice
+    gate: true
+    task: |
+      - **Deliverable**: d
+      - **Format and size**: f
+      - **Judged on**: j
+      - **Format example**: e
+    rubric: [{ name: a, max: 100 }]
+    variants: [{ id: v1, scenario: one }, { id: v2, scenario: two }]

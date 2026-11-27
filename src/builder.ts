@@ -9,7 +9,8 @@ import {
   appendBuildMessage, buildDir, createBuild, draftRoot, getBuild, readDraftTexts, saveBuild, saveLastFix,
 } from './builds.ts';
 import type { Build, BuildComment, Unit } from './builds.ts';
-import { recordUsage } from './usage.ts';
+import { outOfTokens, recordUsage } from './usage.ts';
+import { getUser } from './users.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
 import { abortRun, runGuarded } from './session.ts';
@@ -249,13 +250,21 @@ async function generate(bid: string): Promise<void> {
   const todo = getBuild(bid)!.units.filter((u) => u.status !== 'done').map((u) => u.id);
   const first = todo.filter((id) => id === 'course');
   const queue = todo.filter((id) => id !== 'course');
+  // the owner's monthly tokens ran out: pause like Stop; resume is refused until there are tokens again
+  const canGo = () => {
+    const b = getBuild(bid);
+    if (b?.phase !== 'generating') return false;
+    const owner = getUser(b.userId);
+    if (owner && outOfTokens(owner)) { b.phase = 'stopped'; saveBuild(b); return false; }
+    return true;
+  };
   const worker = async () => {
     for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
-      if (getBuild(bid)?.phase !== 'generating') return;
+      if (!canGo()) return;
       await runUnit(bid, id);
     }
   };
-  if (first.length && getBuild(bid)?.phase === 'generating') await runUnit(bid, 'course');
+  if (first.length && canGo()) await runUnit(bid, 'course');
   await Promise.all(Array.from({ length: BUILD_PARALLEL_UNITS }, worker));
   const b = getBuild(bid);
   if (b?.phase === 'generating') {
