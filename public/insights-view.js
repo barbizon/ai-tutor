@@ -101,15 +101,6 @@ function downloadJson(data, name) {
   URL.revokeObjectURL(url);
 }
 
-function downloadJson(data, name) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  const a = el('a', { href: url, download: name });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
 async function showInsights(allCourses, courseId) {
   const courses = allCourses.filter((c) => c.canEdit);      // only the creator (and admins) see a course's insights
   const course = courses.find((c) => c.id === courseId) ?? courses[0];
