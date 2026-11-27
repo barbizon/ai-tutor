@@ -22,7 +22,9 @@ import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
-import { COOKIE, courseOwners, getUser, removeCourseOwner, setCourseOwner, signIn, userFromCookie } from './users.ts';
+import { COOKIE, courseOwners, getUser, listUsers, normalizeEmail, removeCourseOwner, setCourseOwner, signIn, userFromCookie } from './users.ts';
+import { businessByCode, businessOf, createBusiness, formatCode, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
+import { assignedJson, memberJson, teamJson } from './team.ts';
 import type { User } from './users.ts';
 import * as player from './player.ts';
 import type { Run } from './player.ts';
@@ -33,6 +35,7 @@ const STATIC: Record<string, [string, string]> = {
   '/util.js': ['util.js', 'text/javascript; charset=utf-8'],
   '/courses-view.js': ['courses-view.js', 'text/javascript; charset=utf-8'],
   '/course-view.js': ['course-view.js', 'text/javascript; charset=utf-8'],
+  '/team-view.js': ['team-view.js', 'text/javascript; charset=utf-8'],
   '/insights-view.js': ['insights-view.js', 'text/javascript; charset=utf-8'],
   '/console-view.js': ['console-view.js', 'text/javascript; charset=utf-8'],
   '/builder-view.js': ['builder-view.js', 'text/javascript; charset=utf-8'],
@@ -339,10 +342,18 @@ const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email });
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   if (req.method === 'POST') {
-    const { name, email } = await readJson(req);
+    const { name, email, inviteCode } = await readJson(req);
     if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'name is required');
     if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, 'a valid email is required');
+    // a bad code stops everything: the user is not created
+    const code = typeof inviteCode === 'string' && inviteCode.trim() ? inviteCode : null;
+    if (code) {
+      businessByCode(code);
+      const known = listUsers().find((u) => u.email === normalizeEmail(email));
+      if (known && businessOf(known.id)) throw new HttpError(409, 'already in a company');
+    }
     const user = signIn(name, email);
+    if (code) joinBusiness(code, user.id);
     res.setHeader('set-cookie', `${COOKIE}=${user.id}; Path=/; SameSite=Lax; Max-Age=31536000; HttpOnly`);
     return send(res, 200, userJson(user));
   }
@@ -353,6 +364,59 @@ async function handleSession(req: http.IncomingMessage, res: http.ServerResponse
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });
   return send(res, 200, userJson(user));
+}
+
+function businessJson(userId: string) {
+  const b = businessOf(userId);
+  if (!b) return null;
+  const admin = b.admins.includes(userId);
+  return { id: b.id, name: b.name, role: admin ? 'admin' : 'member', ...(admin ? { inviteCode: formatCode(b.inviteCode) } : {}), assigned: assignedJson(b) };
+}
+
+async function handleBusiness(req: http.IncomingMessage, res: http.ServerResponse, parts: string[], user: User): Promise<void> {
+  const [, , sub, uid, action] = parts;
+  const method = req.method;
+  if (parts.length === 2 && method === 'GET') return send(res, 200, businessJson(user.id));
+  if (parts.length === 2 && method === 'POST') {
+    const { name } = await readJson(req);
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, 'a company name (up to 60 characters) is required');
+    createBusiness(name, user.id);
+    return send(res, 200, businessJson(user.id));
+  }
+  if (sub === 'join' && method === 'POST') {
+    const { code } = await readJson(req);
+    if (typeof code !== 'string') throw new HttpError(400, 'code is required');
+    joinBusiness(code, user.id);
+    return send(res, 200, businessJson(user.id));
+  }
+  if (sub === 'leave' && method === 'POST') {
+    leaveBusiness(user.id);
+    return send(res, 200, { ok: true });
+  }
+
+  // everything below is for the admins of the caller's own business
+  const b = businessOf(user.id);
+  if (!b || !b.admins.includes(user.id)) throw new HttpError(403, 'not-admin');
+  if (sub === 'team' && method === 'GET') return send(res, 200, teamJson(b));
+  if (sub === 'invite' && uid === 'reset' && method === 'POST') { resetCode(b); return send(res, 200, businessJson(user.id)); }
+  if (sub === 'assigned' && method === 'PUT') {
+    const { courseIds } = await readJson(req);
+    const known = new Set(listCourses().map((c) => c.id));
+    if (!Array.isArray(courseIds) || courseIds.some((c) => typeof c !== 'string' || !known.has(c))) throw new HttpError(400, 'courseIds must be existing course ids');
+    setAssigned(b, courseIds);
+    return send(res, 200, businessJson(user.id));
+  }
+  if (sub === 'members' && uid) {
+    if (!b.members.includes(uid)) throw new HttpError(404, 'member not found');
+    if (method === 'GET' && !action) return send(res, 200, memberJson(b, uid));
+    if (method === 'POST' && action === 'admin') { makeAdmin(b, uid); return send(res, 200, { ok: true }); }
+    if (method === 'POST' && action === 'remove') {
+      if (uid === user.id) throw new HttpError(400, 'use leave to remove yourself');
+      removeMember(b, uid);
+      return send(res, 200, { ok: true });
+    }
+  }
+  throw new HttpError(404, 'not found');
 }
 
 // the owner moves the course folder aside (restorable by hand); other learners' runs stay on disk but drop out of the lists
@@ -373,6 +437,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, syllabusJson(courseOr404(id)));
   if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
+  if (kind === 'business') return handleBusiness(req, res, parts, user);
 
   if (req.method === 'DELETE' && kind === 'courses' && id && parts.length === 3) {
     const course = courseOr404(id);

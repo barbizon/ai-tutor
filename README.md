@@ -54,6 +54,15 @@ Simple users, not an auth system. The first visit shows an "Enter your name" pag
 - The first user created takes over all runs, builds and courses that existed before users.
 - API: `POST/GET/DELETE /api/session`; every other `/api/*` route answers 401 `no-user` without a known cookie.
 
+## Business accounts
+
+A user can create or join one company (at most one; admins are members too). `data/businesses.json` holds `{ id, name, inviteCode, admins, members, assigned, joined, createdAt }`. The invite code is 8 characters shown as `XXXX-XXXX` (dashes and case ignored on entry). Join from the Welcome page (optional "Company invite code", a bad code creates no user) or from the menu under your name in the sidebar, where you can also create or leave a company. The only admin cannot leave while others remain; the last member leaving deletes the company.
+
+- Admins get **Team** (`#/team`): invite code (copy / new code), summary tiles, assigned courses, and a table of members with progress, average grade, on-screen time and per-assigned-course status. A member opens at `#/team/<userId>` (read-only: runs, gates passed with scores, recaps, time). Row actions: make admin, remove.
+- Members see assigned courses under "Assigned by <company>" at the top of My courses and a chip on the course page.
+- API: `POST/GET /api/business`, `POST /api/business/join|leave`; admin only (403 otherwise): `GET /api/business/team`, `GET /api/business/members/:userId`, `POST .../members/:userId/remove|admin`, `POST /api/business/invite/reset`, `PUT /api/business/assigned`. `POST /api/session` also accepts `inviteCode`.
+- Stats reuse the My courses dashboard numbers (`src/dashboard.ts`) over each member's live runs; code in `src/business.ts`, `src/team.ts`, `public/team-view.js`.
+
 ## Course builder
 
 **Course builder** in the sidebar (`#/builder`) creates a course with the AI. Give a title, a description and a model

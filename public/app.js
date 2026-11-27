@@ -15,17 +15,19 @@ window.addEventListener('pagehide', () => {
 function showEnter() {
   const name = el('input', { type: 'text', autocomplete: 'name', placeholder: 'Your name', required: true });
   const email = el('input', { type: 'email', autocomplete: 'email', placeholder: 'you@example.com', required: true });
+  const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
   const err = el('div', { class: 'error' });
   const form = el('form', { class: 'enter-card', onsubmit: async (ev) => {
     ev.preventDefault();
     err.textContent = '';
-    try { currentUser = await api('/session', 'POST', { name: name.value, email: email.value }); route(); }
+    try { currentUser = await api('/session', 'POST', { name: name.value, email: email.value, inviteCode: code.value }); route(); }
     catch (x) { err.textContent = x.message; }
   } },
     el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor'),
     el('h1', {}, 'Welcome'),
     el('p', { class: 'muted' }, 'Tell us who you are to start learning.'),
-    el('label', {}, 'Name', name), el('label', {}, 'Email', email), err,
+    el('label', {}, 'Name', name), el('label', {}, 'Email', email),
+    el('label', {}, el('span', {}, 'Company invite code ', el('span', { class: 'optional' }, '(optional)')), code), err,
     el('button', { class: 'primary', type: 'submit' }, 'Continue'),
     el('p', { class: 'muted enter-note' }, 'No password — your email just keeps your progress yours.'));
   root.classList.remove('in-console');
@@ -36,6 +38,7 @@ function showEnter() {
 async function logOff() {
   await api('/session', 'DELETE');
   currentUser = null;
+  currentBusiness = null;
   route();
 }
 
@@ -43,6 +46,7 @@ async function route() {
   if (!currentUser) {
     try { currentUser = await api('/session'); } catch { return showEnter(); }
   }
+  try { currentBusiness = await api('/business'); } catch (x) { if (x.noUser) return showEnter(); }
   if (activeBuilder) { const leave = activeBuilder; activeBuilder = null; await leave(); }
   const bm = location.hash.match(/^#\/builder(?:\/([\w-]+))?$/);
   const m = location.hash.match(/^#\/run\/([\w-]+)(?:\/item\/([\w.-]+))?$/);
@@ -60,13 +64,14 @@ async function route() {
   document.getElementById('scores-pop')?.remove();
   const ins = location.hash.match(/^#\/insights(?:\/([\w-]*))?$/);
   const cm = location.hash.match(/^#\/course\/([\w-]+)$/);
-  const screen = ins ? 'insights' : cm ? 'course' : location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
+  const tm = location.hash.match(/^#\/team(?:\/([\w-]+))?$/);
+  const screen = ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin)$/)?.[1] ?? 'my';
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
     catch (x) { if (x.noUser) showEnter(); else app.replaceChildren(el('div', { class: 'content error' }, x.message)); }
     return;
   }
-  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, ins?.[1] ?? cm?.[1])); }
+  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, ins?.[1] ?? cm?.[1] ?? tm?.[1])); }
   catch (x) { if (x.noUser) showEnter(); else app.replaceChildren(el('div', { class: 'content error' }, x.message)); }
 }
 window.addEventListener('hashchange', route);

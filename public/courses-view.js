@@ -15,8 +15,15 @@ function navSidebar(active, courses) {
       insightsId && el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
         el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')),
       el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
-        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge())),
+        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
+      currentBusiness?.role === 'admin' && teamLink(active === 'team')),
     userBlock());
+}
+
+function teamLink(active) {
+  const icon = el('span', { class: 'nav-icon' });
+  icon.innerHTML = PEOPLE_ICON;
+  return el('a', { class: 'nav-link' + (active ? ' active' : ''), href: '#/team', title: 'Team' }, icon, el('span', { class: 'nav-label' }, 'Team'));
 }
 
 // bottom of the sidebar: who is signed in and the Log off button (an icon in the rail)
@@ -24,9 +31,11 @@ function userBlock() {
   const out = el('button', { class: 'logoff', title: 'Log off', ariaLabel: 'Log off', onclick: logOff },
     el('span', { class: 'logoff-icon' }), el('span', { class: 'logoff-label' }, 'Log off'));
   out.firstChild.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>';
-  return el('div', { class: 'sb-user' },
-    el('div', { class: 'user-avatar', title: `${currentUser.name} · ${currentUser.email}` }, currentUser.name.trim().charAt(0).toUpperCase()),
-    el('div', { class: 'user-text' }, el('strong', {}, currentUser.name), el('span', { class: 'muted' }, currentUser.email)),
+  const who = el('button', { class: 'user-btn', title: `${currentUser.name} · ${currentUser.email}`, ariaLabel: 'Account and company menu', onclick: () => openUserMenu(who) },
+    el('div', { class: 'user-avatar' }, currentUser.name.trim().charAt(0).toUpperCase()),
+    el('div', { class: 'user-text' }, el('strong', {}, currentUser.name), el('span', { class: 'muted' }, currentUser.email)));
+  return el('div', { class: 'sb-user' }, who,
+    currentBusiness && el('span', { class: 'chip biz-chip', title: currentBusiness.name }, currentBusiness.name),
     out);
 }
 
@@ -155,6 +164,21 @@ function dashCard(c, full, reload) {
   return node;
 }
 
+// "Assigned by <company>": assigned courses that are not started or still running
+function assignedSection(courses) {
+  if (!currentBusiness) return '';
+  const cards = currentBusiness.assigned.flatMap((a) => {
+    const c = courses.find((x) => x.id === a.courseId);
+    const run = c && liveRuns(c).at(-1);
+    if (!c || (run && !run.positionTitle)) return [];      // gone, or completed
+    const body = run ? [...progressBlock(run)] : [el('p', { class: 'desc' }, c.description), el('div', { class: 'chips' }, chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))];
+    return [card(c, { badge: el('span', { class: 'ribbon assigned' }, run ? 'In progress' : 'Not started'), body, link: true,
+      actions: [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')] })];
+  });
+  return cards.length ? el('section', { class: 'assigned-section' },
+    el('h2', { class: 'section-title' }, `Assigned by ${currentBusiness.name}`), el('div', { class: 'grid' }, ...cards)) : '';
+}
+
 async function showMy(courses, reload) {
   const dash = await api('/dashboard');
   const s = dash.summary;
@@ -164,8 +188,9 @@ async function showMy(courses, reload) {
     statTile('Average score', s.averageScore === null ? '—' : String(s.averageScore), 'latest assessments'),
     statTile('Last active', s.lastActivityAt ? timeAgo(s.lastActivityAt) : '—'));
   const list = el('div', { class: 'dash-list' }, ...dash.courses.map((c) => dashCard(c, courses, reload)));
-  return [header('My courses', 'Pick up where you left off.'),
-    dash.courses.length ? el('div', {}, strip, list) : empty('🌱', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
+  const assigned = assignedSection(courses);
+  return [header('My courses', 'Pick up where you left off.'), assigned,
+    dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('🌱', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
       el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse all courses'))];
 }
 
@@ -261,7 +286,8 @@ const SCREENS = { my: showMy, all: showAll, bin: showBin };
 
 async function showCatalog(screen, courseId) {
   const courses = await api('/courses');
-  const content = screen === 'insights' ? await showInsights(courses, courseId)
+  const content = screen === 'team' ? await showTeam(courses, courseId)
+    : screen === 'insights' ? await showInsights(courses, courseId)
     : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
   app.replaceChildren(shell(screen === 'course' ? 'all' : screen, courses, content));
 }

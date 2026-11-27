@@ -14,11 +14,11 @@ export const COOKIE = 'ai_tutor_user';
 const usersFile = () => path.join(dataDir(), 'users.json');
 const ownersFile = () => path.join(dataDir(), 'course-owners.json');
 
-function readJson<T>(p: string, fallback: T): T {
+export function readJson<T>(p: string, fallback: T): T {
   return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) as T : fallback;
 }
 
-function writeJson(p: string, v: unknown): void {
+export function writeJson(p: string, v: unknown): void {
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, JSON.stringify(v, null, 2));
 }

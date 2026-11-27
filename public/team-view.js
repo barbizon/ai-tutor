@@ -1,0 +1,187 @@
+/* ---------- business accounts: the Team page (admins), a member's page, and the sidebar user menu ---------- */
+const PEOPLE_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+
+function fmtTime(sec) {
+  if (!sec) return '—';
+  if (sec < 60) return `${Math.round(sec)} s`;
+  if (sec < 3600) return `${Math.round(sec / 60)} min`;
+  return `${Math.floor(sec / 3600)} h ${Math.round((sec % 3600) / 60)} min`;
+}
+
+const when = (iso) => iso ? timeAgo(iso) : '—';
+const dash = (v, suffix = '') => v === null || v === undefined ? '—' : v + suffix;
+
+// small modal that only tells the user something (errors from the server)
+function notice(title, text) {
+  const close = openModal(el('div', {}, el('h2', {}, title), el('p', { class: 'muted' }, text),
+    el('div', { class: 'modal-actions' }, el('button', { class: 'primary', onclick: () => close() }, 'OK'))));
+}
+
+/* ---- sidebar user menu: join / create a company, or leave the one you are in ---- */
+function openUserMenu(anchor) {
+  document.getElementById('user-pop')?.remove();
+  const err = el('div', { class: 'error' });
+  const close = () => { pop.remove(); document.removeEventListener('click', away); };
+  const away = (ev) => { if (!pop.contains(ev.target) && !anchor.contains(ev.target)) close(); };
+  const run = async (fn) => {
+    err.textContent = '';
+    try { await fn(); close(); route(); } catch (x) { err.textContent = x.message; }
+  };
+  const pop = el('div', { class: 'user-pop', id: 'user-pop' });
+  if (currentBusiness) {
+    pop.append(el('p', { class: 'pop-title' }, currentBusiness.name),
+      el('p', { class: 'muted pop-sub' }, currentBusiness.role === 'admin' ? 'You are an admin of this company.' : 'You are a member of this company.'),
+      el('button', { class: 'danger-text pop-leave', onclick: async () => {
+        close();
+        const ok = await confirmModal({ title: `Leave ${currentBusiness.name}?`, action: 'Leave', danger: true,
+          text: 'You keep your own courses and progress. The company no longer sees your progress and its assigned courses leave your list.' });
+        if (!ok) return;
+        try { await api('/business/leave', 'POST'); route(); } catch (x) { notice('You cannot leave yet', x.message); }
+      } }, `Leave ${currentBusiness.name}`));
+  } else {
+    const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
+    const name = el('input', { type: 'text', placeholder: 'Company name', maxLength: 60 });
+    pop.append(
+      el('form', { class: 'pop-form', onsubmit: (ev) => { ev.preventDefault(); run(() => api('/business/join', 'POST', { code: code.value })); } },
+        el('h3', {}, 'Join a company'), el('p', { class: 'muted pop-sub' }, 'Ask your admin for the invite code.'),
+        el('div', { class: 'pop-row' }, code, el('button', { class: 'primary', type: 'submit' }, 'Join'))),
+      el('form', { class: 'pop-form', onsubmit: (ev) => { ev.preventDefault(); if (name.value.trim()) run(() => api('/business', 'POST', { name: name.value })); } },
+        el('h3', {}, 'Create a company'), el('p', { class: 'muted pop-sub' }, 'See your team’s progress and assign courses.'),
+        el('div', { class: 'pop-row' }, name, el('button', { type: 'submit' }, 'Create'))));
+  }
+  pop.append(err);
+  document.body.append(pop);
+  const r = anchor.getBoundingClientRect();
+  pop.style.left = Math.max(8, r.left) + 'px';
+  pop.style.bottom = (innerHeight - r.top + 8) + 'px';
+  setTimeout(() => document.addEventListener('click', away), 0);
+  pop.querySelector('input')?.focus();
+}
+
+/* ---- Team page ---- */
+function courseCell(a) {
+  const text = a.status === 'in-progress' ? `${a.percent}%` : a.status === 'completed' ? '✓' : 'not started';
+  return el('span', { class: 'cstatus ' + a.status }, text);
+}
+
+function miniProgress(pct) {
+  const fill = el('div', { class: 'bar-fill' });
+  fill.style.width = pct + '%';
+  return el('div', { class: 'mini-progress' }, el('div', { class: 'bar' }, fill), el('strong', {}, pct + '%'));
+}
+
+async function copyCode(btn, code) {
+  try { await navigator.clipboard.writeText(code); btn.textContent = 'Copied'; }
+  catch { btn.textContent = 'Press Ctrl+C'; }
+  setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+}
+
+function assignDialog(courses, assigned, reload) {
+  const picked = new Set(assigned.map((a) => a.courseId));
+  const err = el('div', { class: 'error' });
+  const list = el('div', { class: 'pick-list' }, ...courses.map((c) => {
+    const box = el('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => { box.checked ? picked.add(c.id) : picked.delete(c.id); } });
+    return el('label', { class: 'pick-row' }, box, el('span', { class: 'pick-icon' }, c.icon), el('span', { class: 'pick-text' }, el('strong', {}, c.title), el('span', { class: 'muted' }, c.category || `${c.itemCount} lessons`)));
+  }));
+  const close = openModal(el('div', { class: 'assign' },
+    el('h2', {}, 'Assign courses'), el('p', { class: 'muted' }, 'Members see these at the top of My courses.'), list, err,
+    el('div', { class: 'modal-actions' }, el('button', { onclick: () => close() }, 'Cancel'),
+      el('button', { class: 'primary', onclick: async () => {
+        try { await api('/business/assigned', 'PUT', { courseIds: [...picked] }); close(); reload(); } catch (x) { err.textContent = x.message; }
+      } }, 'Save'))));
+}
+
+function memberRow(m, team, reload) {
+  const actions = [];
+  if (m.userId !== currentUser.id) {
+    if (m.role !== 'admin') actions.push(['Make admin', async () => { await api(`/business/members/${m.userId}/admin`, 'POST'); reload(); }]);
+    actions.push(['Remove from company', async () => {
+      const ok = await confirmModal({ title: `Remove ${m.name}?`, action: 'Remove', danger: true,
+        text: `${m.name} leaves ${currentBusiness.name}. Their account and progress stay theirs, you just stop seeing them.` });
+      if (ok) { await api(`/business/members/${m.userId}/remove`, 'POST'); reload(); }
+    }]);
+  }
+  const td = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
+  const row = el('tr', {},
+    td('', el('a', { class: 'member-link', href: `#/team/${m.userId}` },
+      el('span', { class: 'member-name' }, el('strong', {}, m.name), chip(m.role === 'admin' ? 'Admin' : 'Member', m.role === 'admin' ? 'role' : 'role plain')),
+      el('span', { class: 'muted member-email' }, m.email))),
+    td('Progress', m.runs ? miniProgress(m.progress) : el('span', { class: 'muted' }, '—')),
+    td('Current lesson', el('span', { class: 'lesson-cell' }, m.currentLesson ? m.currentLesson.replace(': ', ' — ') : '—')),
+    td('Avg grade', dash(m.averageGrade)),
+    td('Time on screen', fmtTime(m.timeOnScreen)),
+    td('Last active', when(m.lastActive)),
+    ...team.assigned.map((a, i) => td(a.title, courseCell(m.assigned[i]))),
+    td('', actions.length ? menu(actions) : ''));
+  row.lastChild.classList.add('actions');
+  return row;
+}
+
+async function showTeam(courses, userId) {
+  if (currentBusiness?.role !== 'admin') throw new Error('Only company admins can open this page.');
+  return userId ? showMember(userId) : showTeamHome(courses);
+}
+
+async function showTeamHome(courses) {
+  const reload = () => route();
+  const team = await api('/business/team');
+  const b = currentBusiness;
+  const s = team.summary;
+  const copy = el('button', { onclick: () => copyCode(copy, b.inviteCode) }, 'Copy');
+  const fresh = el('button', { class: 'danger-text', onclick: async () => {
+    const ok = await confirmModal({ title: 'Make a new invite code?', action: 'New code', danger: true,
+      text: 'The current code stops working at once. People already in the company stay.' });
+    if (ok) { await api('/business/invite/reset', 'POST'); reload(); }
+  } }, 'New code');
+  const invite = el('section', { class: 'panel invite' },
+    el('div', {}, el('span', { class: 'stat-label' }, 'Invite code'), el('div', { class: 'invite-code' }, b.inviteCode)),
+    el('p', { class: 'muted invite-hint' }, 'Share it. People enter it on the Welcome page or from the menu under their name.'),
+    el('div', { class: 'invite-actions' }, copy, fresh));
+  const tiles = el('div', { class: 'stats' },
+    statTile('Members', String(s.members)), statTile('Active this week', String(s.activeThisWeek)),
+    statTile('Average progress', s.averageProgress === null ? '—' : s.averageProgress + '%', 'members with a course'),
+    statTile('Average grade', s.averageGrade === null ? '—' : String(s.averageGrade), 'latest assessments'));
+  const assigned = el('section', { class: 'panel' },
+    el('div', { class: 'panel-head' }, el('h2', {}, 'Assigned courses'), el('button', { onclick: () => assignDialog(courses, team.assigned, reload) }, team.assigned.length ? 'Change' : 'Assign courses')),
+    team.assigned.length
+      ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
+      : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
+  const heads = ['Member', 'Progress', 'Current lesson', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
+  const table = el('table', { class: 'team-table' },
+    el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
+    el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload))));
+  return [header(b.name, 'Your team’s progress.'), invite, tiles, assigned,
+    el('section', { class: 'panel table-panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'Members')), el('div', { class: 'table-scroll' }, table))];
+}
+
+/* ---- one member, read-only ---- */
+function memberRun(r) {
+  const gates = r.gates.length
+    ? el('ul', { class: 'gate-list' }, ...r.gates.map((g) => el('li', {}, el('span', {}, '✓ ', g.title.replace(': ', ' — ')), el('strong', {}, String(g.score)))))
+    : el('p', { class: 'muted' }, 'No gates passed yet.');
+  const recaps = r.recaps.length
+    ? el('div', { class: 'recap-list' }, ...r.recaps.map((x) => el('div', { class: 'recap' }, el('strong', {}, x.title.replace(': ', ' — ')), el('p', {}, x.text))))
+    : el('p', { class: 'muted' }, 'No recaps yet.');
+  const node = el('article', { class: 'dash-card member-run' },
+    el('header', { class: 'dash-head' },
+      el('div', { class: 'dash-icon' }, r.icon),
+      el('div', { class: 'dash-title' }, el('h2', {}, r.title, r.runCount > 1 && el('span', { class: 'run-label' }, `Run ${r.runNumber}`)),
+        el('div', { class: 'chips' }, chip(`Pass mark ${r.passMark}`), chip(`On screen ${fmtTime(r.timeOnScreen)}`), chip(`Active ${when(r.lastActive)}`))),
+      ring(r.percent, r.color)),
+    el('section', {}, el('h3', {}, 'Progress'), progressBar(r.passed, r.gated),
+      el('p', { class: 'where-at' }, el('strong', {}, r.completed ? 'Completed' : (r.position.title ?? '').replace(': ', ' — ')),
+        r.position.moduleTitle && !r.completed && el('span', { class: 'muted' }, ` · ${r.position.moduleTitle}`))),
+    el('section', {}, el('h3', {}, 'Gates passed'), gates),
+    el('section', {}, el('h3', {}, 'Recaps'), recaps));
+  node.style.setProperty('--course', r.color);
+  return node;
+}
+
+async function showMember(userId) {
+  const d = await api(`/business/members/${userId}`);
+  const m = d.member;
+  return [el('a', { class: 'back-link', href: '#/team' }, '← Team'),
+    el('header', { class: 'page-head member-head' }, el('div', { class: 'user-avatar big' }, m.name.trim().charAt(0).toUpperCase()),
+      el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
+    d.runs.length ? el('div', { class: 'dash-list' }, ...d.runs.map(memberRun)) : empty('🌱', 'No courses started', `${m.name} has not started a course yet.`)];
+}

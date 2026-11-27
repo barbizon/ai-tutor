@@ -11,6 +11,8 @@ function el(tag, attrs = {}, ...children) {
 
 // the signed-in user { id, name, email }; the router loads it and shows the enter page when there is none
 let currentUser = null;
+// the user's company { id, name, role, inviteCode?, assigned } or null; the router reloads it on every navigation
+let currentBusiness = null;
 
 async function api(path, method = 'GET', body) {
   const res = await fetch('/api' + path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
