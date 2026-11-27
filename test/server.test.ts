@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type http from 'node:http';
 import { createServer } from '../src/server.ts';
+import { signedIn } from './helpers.ts';
 import { appendAttempt, appendCorrection, appendMessage, enrollmentDir, readActivity, writeCheckpoint } from '../src/enrollment.ts';
 
 // tests use fixture courses, never the real ones
@@ -19,6 +20,7 @@ before(async () => {
   server = createServer();
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  signedIn(base);
 });
 after(() => { server.close(); });
 

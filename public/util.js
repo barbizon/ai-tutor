@@ -9,9 +9,13 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+// the signed-in user { id, name, email }; the router loads it and shows the enter page when there is none
+let currentUser = null;
+
 async function api(path, method = 'GET', body) {
   const res = await fetch('/api' + path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await res.json();
+  if (res.status === 401 && data.error === 'no-user') { currentUser = null; throw Object.assign(new Error('no-user'), { noUser: true }); }
   if (!res.ok) throw new Error(data.error || res.statusText);
   return data;
 }

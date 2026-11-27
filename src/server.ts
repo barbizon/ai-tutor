@@ -2,7 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { ROOT, coursesDir } from './paths.ts';
+import { ROOT, coursesDir, dataDir } from './paths.ts';
 import { listCourses, loadCourse, readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import {
@@ -22,6 +22,8 @@ import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
+import { COOKIE, courseOwners, getUser, removeCourseOwner, setCourseOwner, signIn, userFromCookie } from './users.ts';
+import type { User } from './users.ts';
 import * as player from './player.ts';
 import type { Run } from './player.ts';
 
@@ -73,13 +75,18 @@ function validate(s: Settings): { passMark?: number; engine?: Engine; model?: st
   return out;
 }
 
+function requireOwner(courseId: string, user: User): void {
+  if (courseOwners()[courseId] !== user.id) throw new HttpError(403, 'not-owner');
+}
+
 function courseOr404(id: string) {
   try { return loadCourse(id); } catch { throw new HttpError(404, 'course not found'); }
 }
 
-function enrollmentOr404(eid: string): Progress {
+// a run that is not the current user's does not exist for them
+function enrollmentOr404(eid: string, user: User): Progress {
   const p = getProgress(eid);
-  if (!p) throw new HttpError(404, 'enrollment not found');
+  if (!p || p.userId !== user.id) throw new HttpError(404, 'enrollment not found');
   backfillMessages(eid);
   return p;
 }
@@ -97,12 +104,19 @@ function runJson(c: Course, p: Progress) {
   };
 }
 
-function listJson() {
+function ownerJson(userId: string | undefined) {
+  const u = getUser(userId);
+  return u ? { name: u.name } : null;
+}
+
+function listJson(user: User) {
+  const owners = courseOwners();
   return listCourses().map((c) => ({
+    owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id,
     id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
-    runs: runsOf(c.id).map((p) => runJson(c, p)),
+    runs: runsOf(c.id, user.id).map((p) => runJson(c, p)),
   }));
 }
 
@@ -111,8 +125,8 @@ function attemptNumber(assessmentId: string): number {
   return Number(assessmentId.slice(assessmentId.lastIndexOf('-a') + 2));
 }
 
-function detailJson(eid: string) {
-  const p = enrollmentOr404(eid);
+function detailJson(eid: string, user: User) {
+  const p = enrollmentOr404(eid, user);
   const course = courseOr404(p.courseId);
   const attempts = readAttempts(eid);
   const messages = readMessages(eid);
@@ -144,8 +158,8 @@ function keyTerms(course: Course, item: Course['items'][number]): string[] {
 }
 
 // what happened in one lesson
-function itemJson(eid: string, itemId: string) {
-  const p = enrollmentOr404(eid);
+function itemJson(eid: string, itemId: string, user: User) {
+  const p = enrollmentOr404(eid, user);
   const course = courseOr404(p.courseId);
   const messages = readMessages(eid);
   const item = course.items.find((i) => i.id === itemId);
@@ -199,9 +213,9 @@ async function handlePlayer(req: http.IncomingMessage, res: http.ServerResponse,
   return stream(res, eid, started.run);
 }
 
-function buildOr404(bid: string): Build {
+function buildOr404(bid: string, user: User): Build {
   const b = getBuild(bid);
-  if (!b) throw new HttpError(404, 'build not found');
+  if (!b || b.userId !== user.id) throw new HttpError(404, 'build not found');
   return b;
 }
 
@@ -226,31 +240,33 @@ function buildDetailJson(b: Build) {
     changes: b.kind === 'revise' && (b.phase === 'review' || b.phase === 'stopped') ? changedFiles(b) : [] };
 }
 
-async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse, url: URL, parts: string[]): Promise<void> {
+async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse, url: URL, parts: string[], user: User): Promise<void> {
   const [, , bid, action] = parts;
-  if (req.method === 'GET' && parts.length === 2) return send(res, 200, listBuilds().map((b) => ({ ...b, progress: progressOf(b) })));
+  if (req.method === 'GET' && parts.length === 2) return send(res, 200, listBuilds().filter((b) => b.userId === user.id).map((b) => ({ ...b, progress: progressOf(b) })));
   if (req.method === 'POST' && parts.length === 2) {
     const { title, description, category, model } = await readJson(req);
     for (const v of [title, description, category, model]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'title, description, category and model are required');
     if (category.trim().length > 60) throw new HttpError(400, 'category must be at most 60 characters');
-    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), model: model.trim() }));
+    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), model: model.trim(), userId: user.id }));
   }
   if (req.method === 'POST' && bid === 'fill-steps' && parts.length === 3) {
     const { courseId, model } = await readJson(req);
     if (typeof model !== 'string' || !model.trim()) throw new HttpError(400, 'model is required');
     const course = courseOr404(courseId);
+    requireOwner(course.id, user);
     if (!course.items.some((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i)))) throw new HttpError(400, 'every lesson already has steps');
-    return send(res, 200, startFillSteps(course.id, model.trim()));
+    return send(res, 200, startFillSteps(course.id, model.trim(), user.id));
   }
   if (req.method === 'POST' && bid === 'revise' && parts.length === 3) {
     const { courseId, itemId, model } = await readJson(req);
     if (typeof model !== 'string' || !model.trim()) throw new HttpError(400, 'model is required');
     const course = courseOr404(courseId);
+    requireOwner(course.id, user);
     if (!course.items.some((i) => i.id === itemId && i.kind === 'lesson')) throw new HttpError(404, 'lesson not found');
-    return send(res, 200, startRevise(course.id, itemId, model.trim()));
+    return send(res, 200, startRevise(course.id, itemId, model.trim(), user.id));
   }
   if (!bid) throw new HttpError(404, 'not found');
-  const b = buildOr404(bid);
+  const b = buildOr404(bid, user);
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, buildDetailJson(b));
   if (req.method === 'GET' && action === 'file') {
     const r = readFile(bid, { path: url.searchParams.get('path') ?? '' });
@@ -312,21 +328,62 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
     const r = publishBuild(bid);
     if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
+    if (b.kind === 'new') setCourseOwner(b.courseId, user.id);
     return send(res, 200, r);
   }
   throw new HttpError(404, 'not found');
 }
 
+const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email });
+
+// sign in (or sign up) by email, the session cookie is just the user id
+async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+  if (req.method === 'POST') {
+    const { name, email } = await readJson(req);
+    if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'name is required');
+    if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, 'a valid email is required');
+    const user = signIn(name, email);
+    res.setHeader('set-cookie', `${COOKIE}=${user.id}; Path=/; SameSite=Lax; Max-Age=31536000; HttpOnly`);
+    return send(res, 200, userJson(user));
+  }
+  if (req.method === 'DELETE') {
+    res.setHeader('set-cookie', `${COOKIE}=; Path=/; SameSite=Lax; Max-Age=0; HttpOnly`);
+    return send(res, 200, { ok: true });
+  }
+  const user = userFromCookie(req.headers.cookie);
+  if (!user) return send(res, 401, { error: 'no-user' });
+  return send(res, 200, userJson(user));
+}
+
+// the owner moves the course folder aside (restorable by hand); other learners' runs stay on disk but drop out of the lists
+function deleteCourse(course: Course): void {
+  const target = path.join(dataDir(), 'deleted-courses', `${course.id}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.renameSync(course.dir, target);
+  removeCourseOwner(course.id);
+}
+
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
   const parts = url.pathname.split('/').filter(Boolean);          // ['api', 'courses'|'enrollments'|'dashboard', id?, action?]
   const [, kind, id, action] = parts;
-  if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson());
-  if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson());
+  if (kind === 'session') return handleSession(req, res);
+  const user = userFromCookie(req.headers.cookie);
+  if (!user) return send(res, 401, { error: 'no-user' });
+  if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
+  if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, syllabusJson(courseOr404(id)));
-  if (kind === 'builds') return handleBuilds(req, res, url, parts);
+  if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
+
+  if (req.method === 'DELETE' && kind === 'courses' && id && parts.length === 3) {
+    const course = courseOr404(id);
+    requireOwner(course.id, user);
+    deleteCourse(course);
+    return send(res, 200, { ok: true });
+  }
 
   if (req.method === 'GET' && kind === 'courses' && action === 'insights' && parts.length === 4) {
     courseOr404(id);
+    requireOwner(id, user);
     return send(res, 200, courseInsights(id));
   }
 
@@ -335,15 +392,15 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const course = courseOr404(id);
     const s = validate(await readJson(req));
     if (s.passMark === undefined || !s.model) throw new HttpError(400, 'passMark and model are required');
-    const p = createEnrollment(course, s.passMark, s.engine ?? 'claude', s.model);
+    const p = createEnrollment(course, s.passMark, s.engine ?? 'claude', s.model, user.id);
     return send(res, 200, { id: p.id, runNumber: runNumber(p) });
   }
 
   if (kind !== 'enrollments' || !id) throw new HttpError(404, 'not found');
-  if (action === 'player') { enrollmentOr404(id); return handlePlayer(req, res, id, parts); }
-  if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id));
-  if (req.method === 'GET' && action === 'items' && parts.length === 5) return send(res, 200, itemJson(id, decodeURIComponent(parts[4])));
-  const p = enrollmentOr404(id);
+  if (action === 'player') { enrollmentOr404(id, user); return handlePlayer(req, res, id, parts); }
+  if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id, user));
+  if (req.method === 'GET' && action === 'items' && parts.length === 5) return send(res, 200, itemJson(id, decodeURIComponent(parts[4]), user));
+  const p = enrollmentOr404(id, user);
 
   if (req.method === 'PATCH' && action === 'settings') {
     const s = validate(await readJson(req));

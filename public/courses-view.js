@@ -5,17 +5,29 @@ const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).t
 
 // the navigation shared by every catalog-style screen (and the builder's full-height page)
 function navSidebar(active, courses) {
-  const insightsId = courses[0]?.id ?? '';
+  const insightsId = courses.find((c) => c.mine)?.id ?? '';
   const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return el('nav', {},
     sidebarHead(el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor')),
     el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
-      el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
+      insightsId && el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
         el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')),
       el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
-        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge())));
+        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge())),
+    userBlock());
+}
+
+// bottom of the sidebar: who is signed in and the Log off button (an icon in the rail)
+function userBlock() {
+  const out = el('button', { class: 'logoff', title: 'Log off', ariaLabel: 'Log off', onclick: logOff },
+    el('span', { class: 'logoff-icon' }), el('span', { class: 'logoff-label' }, 'Log off'));
+  out.firstChild.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>';
+  return el('div', { class: 'sb-user' },
+    el('div', { class: 'user-avatar', title: `${currentUser.name} · ${currentUser.email}` }, currentUser.name.trim().charAt(0).toUpperCase()),
+    el('div', { class: 'user-text' }, el('strong', {}, currentUser.name), el('span', { class: 'muted' }, currentUser.email)),
+    out);
 }
 
 // courses being written in the background: a live count on the Course builder link, hidden when none
@@ -160,15 +172,18 @@ async function showMy(courses, reload) {
 const CATEGORY_KEY = 'ai-tutor.category-filter';
 
 // the steps-job link of a course (or the offer to add the missing steps); null when there is nothing to do
+// "by <name>" under a course title; "by you" for the learner's own courses
+const ownerLine = (c) => c.owner ? el('p', { class: 'by' }, `by ${c.mine ? 'you' : c.owner.name}`) : '';
+
 function stepsButton(c, stepJobs) {
-  const job = stepJobs.find((b) => b.courseId === c.id);
+  const job = c.mine ? stepJobs.find((b) => b.courseId === c.id) : null;
   if (job) {
     const label = job.phase === 'review' ? 'Steps ready to review →'
       : job.phase === 'stopped' ? `Steps paused (${job.progress.done}/${job.progress.total}) →`
       : `Steps being written… ${job.progress.done}/${job.progress.total} →`;
     return el('button', { class: 'fill-steps', onclick: () => { location.hash = `#/builder/${job.id}`; } }, label);
   }
-  return c.missingSteps > 0 ? el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`) : null;
+  return c.mine && c.missingSteps > 0 ? el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`) : null;
 }
 
 async function showAll(courses, reload) {
@@ -207,12 +222,12 @@ async function showAll(courses, reload) {
       actions = [restoreBtn(binned.at(-1).id, reload)];
     }
     actions.push(iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }));
-    actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
+    if (c.mine) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
     const stepsBtn = stepsButton(c, stepJobs);
     if (stepsBtn) actions.push(stepsBtn);
     grid.append(card(c, {
       badge,
-      body: [el('p', { class: 'desc' }, c.description),
+      body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
         el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))],
       actions, link: true,
     }));

@@ -67,6 +67,14 @@ function progressStates(syllabus, detail) {
   return states;
 }
 
+async function deleteCourseDialog(c) {
+  const ok = await confirmModal({ title: 'Delete this course?', action: 'Delete course', danger: true,
+    text: `"${c.title}" disappears for everyone. The files are moved aside, not erased, and can be restored by hand.` });
+  if (!ok) return;
+  await api(`/courses/${c.id}`, 'DELETE');
+  location.hash = '#/all';
+}
+
 async function showCourse(courses, courseId) {
   const c = courses.find((x) => x.id === courseId);
   if (!c) throw new Error('course not found');
@@ -77,15 +85,17 @@ async function showCourse(courses, courseId) {
 
   const actions = [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
   if (run) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
-  actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
+  if (c.mine) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   if (stepsBtn) actions.push(stepsBtn);
+  if (c.mine) actions.push(el('button', { class: 'delete-course', onclick: () => deleteCourseDialog(c) }, 'Delete course'));
 
   const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;
   const hero = el('section', { class: 'course-hero' },
     el('div', { class: 'hero-icon' }, syllabus.icon),
     el('div', { class: 'hero-text' },
       el('h1', {}, syllabus.title),
+      c.owner && el('p', { class: 'hero-by' }, `by ${c.mine ? 'you' : c.owner.name}`),
       el('div', { class: 'chips' }, syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
         chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`)),
       syllabus.description && el('p', { class: 'hero-desc' }, syllabus.description),

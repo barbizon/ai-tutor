@@ -110,9 +110,10 @@ function downloadJson(data, name) {
   URL.revokeObjectURL(url);
 }
 
-async function showInsights(courses, courseId) {
+async function showInsights(allCourses, courseId) {
+  const courses = allCourses.filter((c) => c.mine);      // only the creator sees a course's insights
   const course = courses.find((c) => c.id === courseId) ?? courses[0];
-  if (!course) return [header('Course insights', 'What to change in a course.'), empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
+  if (!course) return [header('Course insights', 'What to change in a course.'), empty('📭', 'No courses of yours yet', 'Insights are for the courses you created. Build one in the Course builder.')];
   const data = await api(`/courses/${course.id}/insights`);
   const picker = courses.length > 1 && el('select', { class: 'ins-picker', ariaLabel: 'Course', onchange: (ev) => { location.hash = `#/insights/${ev.target.value}`; } },
     ...courses.map((c) => el('option', { value: c.id, selected: c.id === course.id }, c.title)));

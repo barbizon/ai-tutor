@@ -1,7 +1,7 @@
 import { loadCourse } from './courses.ts';
 import type { Course, Item } from './courses.ts';
 import {
-  CAUSES, getProgress, knownTerms, listThreads, readAttempts, readActivity, readCorrections, readMessages, readParked, runNumber, runsOf,
+  CAUSES, getProgress, knownTerms, listThreads, readAttempts, readActivity, readCorrections, readMessages, readParked, runsOf,
 } from './enrollment.ts';
 import type { Activity, AttemptRecord, Cause, Correction, Progress } from './enrollment.ts';
 import { effectiveScores } from './tools.ts';
@@ -251,7 +251,7 @@ export function courseInsights(courseId: string) {
       const steps = itemSteps.get(item.id)!;
       if (steps.length) foldRun(p, activity, course, item, steps, accs.get(item.id)!, attempts, knownWords, summary);
     }
-    const run = `Run ${runNumber(p)}`;
+    const run = `Run ${runs.indexOf(p) + 1}`;
     for (const c of readCorrections(p.id)) {
       if (!known.has(c.itemId)) continue;
       entries.push({ ...c, run });

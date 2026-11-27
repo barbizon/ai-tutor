@@ -44,6 +44,16 @@ The console decides per lesson from `GET /api/enrollments/:eid/player` (`mode: '
 answers 409 `steps-mode`. Questions the tutor parks as off-topic appear in the sidebar under "Later". The steps format and
 how each step is shown are in [docs/course-format.md](docs/course-format.md); the UI lives in `public/player-view.js`.
 
+## Users
+
+Simple users, not an auth system. The first visit shows an "Enter your name" page (name + email); the user id is kept in the `ai_tutor_user` cookie. The email (trimmed, lower-cased) is the key: a new email creates a user, a known one signs in as that user (stored name kept). No password, no verification. **Log off** in the sidebar clears the cookie.
+
+- `data/users.json` holds the users, `data/course-owners.json` maps course id to its creator (course.yaml stays free of user data).
+- Runs and builds are private to their user. Everyone sees and can take every course; only the creator can add steps, improve with AI, see insights or delete it.
+- Deleting a course moves its folder to `data/deleted-courses/<id>-<timestamp>/` (restore by copying it back and re-adding the owner entry by hand).
+- The first user created takes over all runs, builds and courses that existed before users.
+- API: `POST/GET/DELETE /api/session`; every other `/api/*` route answers 401 `no-user` without a known cookie.
+
 ## Course builder
 
 **Course builder** in the sidebar (`#/builder`) creates a course with the AI. Give a title, a description and a model

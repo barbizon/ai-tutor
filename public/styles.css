@@ -653,3 +653,28 @@ label textarea { resize: vertical; line-height: 1.5; }
   .syl-num { min-width: 46px; }
   .syl-detail { padding-left: 0; }
 }
+
+/* users: enter page, sidebar user block, owner lines */
+.enter-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: radial-gradient(circle at 20% 15%, var(--accent-soft), transparent 55%), radial-gradient(circle at 85% 90%, #e4f3ec, transparent 50%), var(--bg); }
+.enter-card { width: 100%; max-width: 400px; display: grid; gap: 14px; padding: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-hover); }
+.enter-card .wordmark { padding: 0; }
+.enter-card h1 { margin: 8px 0 0; font-size: 30px; letter-spacing: -.02em; color: var(--accent-strong); }
+.enter-card p { margin: 0; }
+.enter-card label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.enter-card button.primary { padding: 10px 14px; font-weight: 600; }
+.enter-note { font-size: 12.5px; text-align: center; }
+.sidebar > nav { display: flex; flex-direction: column; min-height: 100%; }
+.sb-user { margin-top: auto; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; padding: 12px 8px 0; border-top: 1px solid var(--border); }
+.user-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-strong); font-weight: 700; }
+.user-text { min-width: 0; display: grid; line-height: 1.3; }
+.user-text strong, .user-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user-text span { font-size: 12px; }
+.logoff { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; padding: 6px 12px; color: var(--muted); font-size: 13px; }
+.logoff:hover { color: var(--accent-strong); border-color: var(--accent); background: var(--accent-soft); }
+.logoff-icon { display: grid; }
+.sb-rail .sb-user { grid-template-columns: 1fr; justify-items: center; padding: 12px 0 0; }
+.sb-rail .user-text, .sb-rail .logoff-label { display: none; }
+.sb-rail .logoff { grid-column: auto; width: 36px; height: 36px; padding: 0; }
+.by { margin: 0; font-size: 12.5px; color: var(--muted); }
+.hero-by { margin: -6px 0 0; font-size: 14px; opacity: .9; }
+.hero-actions .delete-course { border-style: dashed; }

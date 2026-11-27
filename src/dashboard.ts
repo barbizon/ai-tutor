@@ -72,13 +72,13 @@ function gradeRows(course: Course, p: Progress, attempts: AttemptRecord[]) {
   return { rows, notStartedCount };
 }
 
-export function dashboardJson() {
+export function dashboardJson(userId: string) {
   const courses = [];
   const catalog = listCourses();
-  for (const p of listEnrollments()) {
+  for (const p of listEnrollments().filter((r) => r.userId === userId)) {
     const c = catalog.find((x) => x.id === p.courseId);
     if (!c || p.binnedAt) continue;
-    const runs = runsOf(c.id);
+    const runs = runsOf(c.id, userId);
     const attempts = readAttempts(p.id);
     const gates = gateStatus(c, p, attempts);
     const gated = Object.keys(gates).length;

@@ -16,6 +16,7 @@ const { createServer } = await import('../src/server.ts');
 const { buildSystemPrompt } = await import('../src/builder.ts');
 const { getBuild } = await import('../src/builds.ts');
 const { loadCourse } = await import('../src/courses.ts');
+const { signedIn } = await import('./helpers.ts');
 const { appendAttempt, appendCorrection } = await import('../src/enrollment.ts');
 
 let server: http.Server;
@@ -24,6 +25,7 @@ before(async () => {
   server = createServer();
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  signedIn(base);
 });
 after(() => { server.close(); });
 

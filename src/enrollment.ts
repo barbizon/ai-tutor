@@ -6,6 +6,7 @@ import type { Result, RubricItem } from './grading.ts';
 
 export type Engine = 'claude' | 'codex';
 export type Progress = { id: string;               // enrollment id = directory name, not stored in progress.json
+  userId?: string;                  // the learner the run belongs to
   courseId: string; passMark: number; engine: Engine; model: string;
   position: string;                 // item id, or 'completed'
   stepIndex?: number;               // steps mode: index of the current step of the position's lesson (missing = 0)
@@ -66,22 +67,23 @@ export function listEnrollments(): Progress[] {
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
 }
 
-export function runsOf(courseId: string): Progress[] {
-  return listEnrollments().filter((p) => p.courseId === courseId);
+// userId given: only that learner's runs; omitted: everybody's (insights)
+export function runsOf(courseId: string, userId?: string): Progress[] {
+  return listEnrollments().filter((p) => p.courseId === courseId && (userId === undefined || p.userId === userId));
 }
 
-// 1-based order of the course's runs by startedAt
+// 1-based order of the learner's runs of the course by startedAt
 export function runNumber(p: Progress): number {
-  return runsOf(p.courseId).findIndex((r) => r.id === p.id) + 1;
+  return runsOf(p.courseId, p.userId).findIndex((r) => r.id === p.id) + 1;
 }
 
-export function createEnrollment(course: Course, passMark: number, engine: Engine, model: string): Progress {
+export function createEnrollment(course: Course, passMark: number, engine: Engine, model: string, userId?: string): Progress {
   const now = new Date().toISOString();
   const stamp = now.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
   let id = `${course.id}-${stamp}`;
   for (let n = 2; fs.existsSync(enrollmentDir(id)); n++) id = `${course.id}-${stamp}-${n}`;
   const p: Progress = {
-    id, courseId: course.id, passMark, engine, model, position: course.items[0].id,
+    id, ...(userId ? { userId } : {}), courseId: course.id, passMark, engine, model, position: course.items[0].id,
     startedAt: now, lastActivityAt: now, session: null, tokens: { input: 0, output: 0 },
   };
   saveProgress(p);

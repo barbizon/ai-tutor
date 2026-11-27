@@ -320,9 +320,9 @@ export function publishBuild(bid: string): { courseId: string } | { errors: stri
 }
 
 // a build whose draft is a copy of the course and whose units are the lessons without a steps file
-export function startFillSteps(courseId: string, model: string): Build {
+export function startFillSteps(courseId: string, model: string, userId: string): Build {
   const course = loadCourse(courseId);
-  const b = createBuild({ kind: 'fill-steps', title: course.title, description: `Add the missing steps files to ${course.title}`, category: course.category, model, courseId });
+  const b = createBuild({ kind: 'fill-steps', title: course.title, description: `Add the missing steps files to ${course.title}`, category: course.category, model, courseId, userId });
   fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
   b.units = course.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i))).map((i): Unit => ({ id: i.id, status: 'todo' }));
   b.phase = 'generating';
@@ -332,10 +332,10 @@ export function startFillSteps(courseId: string, model: string): Build {
 }
 
 // a build whose draft is a copy of the course and whose single unit is the lesson to rewrite from its insights
-export function startRevise(courseId: string, itemId: string, model: string): Build {
+export function startRevise(courseId: string, itemId: string, model: string, userId: string): Build {
   const course = loadCourse(courseId);
   const item = course.items.find((i) => i.id === itemId)!;
-  const b = createBuild({ kind: 'revise', title: `${course.title} — ${item.title}`, description: `Improve lesson ${item.title} from learner insights`, category: course.category, model, courseId, itemId });
+  const b = createBuild({ kind: 'revise', title: `${course.title} — ${item.title}`, description: `Improve lesson ${item.title} from learner insights`, category: course.category, model, courseId, itemId, userId });
   fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
   const lesson = lessonInsights(courseId, itemId);
   fs.writeFileSync(path.join(buildDir(b.id), 'insights.md'), lesson ? lessonInsightsText(lesson) : '');

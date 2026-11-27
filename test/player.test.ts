@@ -38,7 +38,7 @@ async function walkTo(id: string) {
 beforeEach(() => {
   process.env.AI_TUTOR_FAKE_ENGINE = '1';
   process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
-  ID = createEnrollment(loadCourse('steps-demo'), 90, 'claude', 'sonnet').id;
+  ID = createEnrollment(loadCourse('steps-demo'), 90, 'claude', 'sonnet', 'u1').id;
 });
 
 test('a lesson with steps starts at step 0; tutor-only fields are never in the state', () => {
@@ -236,7 +236,7 @@ test('a lesson without a steps file is in chat mode and the player calls are ref
 });
 
 test('the dashboard shows the current step title as the stopped-at line', async () => {
-  const row = () => (dashboardJson().courses.find((c) => c.id === ID) as any).stoppedAt;
+  const row = () => (dashboardJson('u1').courses.find((c) => c.id === ID) as any).stoppedAt;
   assert.equal(row(), 'Backlog');
   await walkTo('s4');
   assert.equal(row(), 'Which is a throughput?');
