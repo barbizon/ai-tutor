@@ -14,6 +14,7 @@ import type { EngineEvent } from './engines/types.ts';
 import { abortRun, runGuarded } from './session.ts';
 import { stepsFile } from './steps.ts';
 import { lessonInsights, lessonInsightsText } from './insights.ts';
+import { commentsOf } from './feedback.ts';
 import { validateCourse } from './validate.ts';
 
 export const BUILD_FIX_ROUNDS = 2;
@@ -338,7 +339,10 @@ export function startRevise(courseId: string, itemId: string, model: string, use
   const b = createBuild({ kind: 'revise', title: `${course.title} — ${item.title}`, description: `Improve lesson ${item.title} from learner insights`, category: course.category, model, courseId, itemId, userId });
   fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
   const lesson = lessonInsights(courseId, itemId);
-  fs.writeFileSync(path.join(buildDir(b.id), 'insights.md'), lesson ? lessonInsightsText(lesson) : '');
+  const said = commentsOf(courseId).filter((c) => c.itemId === itemId)
+    .map((c) => `- ${c.stepId ? `step ${c.stepId}` : 'whole lesson'}: ${c.text.replace(/\n/g, ' ')}`);
+  fs.writeFileSync(path.join(buildDir(b.id), 'insights.md'),
+    [lesson ? lessonInsightsText(lesson) : '', said.length ? `## Learner comments on this lesson\n${said.join('\n')}` : ''].filter(Boolean).join('\n\n'));
   b.units = [{ id: itemId, status: 'todo' }];
   b.phase = 'generating';
   saveBuild(b);

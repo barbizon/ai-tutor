@@ -194,6 +194,7 @@ test('revise: one unit, the lesson insights in its prompt, a diff to review, pub
   appendAttempt(enrolled.id, { type: 'step', itemId: 'l1', stepId: 's4', answer: 'A', correct: false, at: new Date().toISOString() });
   appendCorrection(enrolled.id, { itemId: 'l1', enrollmentId: enrolled.id, courseId: 'steps-demo', at: new Date().toISOString(), stepId: 's4',
     concept: 'rates', learnerSaid: 'a rate is a total', correction: 'a rate is per time', cause: 'missing-prerequisite' });
+  assert.equal((await post(`/api/enrollments/${enrolled.id}/comments`, { itemId: 'l1', stepId: 's4', text: 'The queue picture confused me' })).status, 200);
 
   assert.equal((await post('/api/builds/revise', { courseId: 'nope', itemId: 'l1', model: 'sonnet' })).status, 404);
   assert.equal((await post('/api/builds/revise', { courseId: 'steps-demo', itemId: 'zzz', model: 'sonnet' })).status, 404);
@@ -214,6 +215,7 @@ test('revise: one unit, the lesson insights in its prompt, a diff to review, pub
   assert.match(prompt, /Your task now: revise lesson l1 \(Queues\)/);
   assert.match(prompt, /Learner evidence for lesson l1/);
   assert.match(prompt, /Teach “rates” earlier/);
+  assert.match(prompt, /Learner comments[\s\S]*step s4: The queue picture confused me/);
   assert.match(prompt, /Which is a throughput\?/);             // the current steps file is in the prompt
   assert.match(prompt, /A \*\*backlog\*\* is work that waits/);
 
