@@ -110,7 +110,7 @@ async function showCourse(courses, courseId) {
         syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
         chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
       run && el('div', { class: 'hero-rate' }, 'Your rating ', starPicker(syllabus.rating.mine, async (n) => { await api(`/courses/${c.id}/rating`, 'POST', { stars: n }); route(); })),
-      c.archived && el('p', { class: 'muted' }, 'This course is archived.'),
+      c.archived && el('p', { class: 'hero-note' }, '🗄️ This course is archived. Nobody new can start it.'),
       syllabus.description && el('p', { class: 'hero-desc' }, syllabus.description),
       syllabus.audience && el('p', { class: 'hero-aud' }, el('strong', {}, 'Who it is for: '), syllabus.audience)),
     el('div', { class: 'hero-actions' }, ...actions));

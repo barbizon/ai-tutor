@@ -613,6 +613,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .hero-text .chips { margin: 0; padding: 0; }
 .hero-text .chip { background: rgba(255, 255, 255, .22); color: #fff; }
 .hero-desc, .hero-aud { margin: 0; max-width: 90ch; opacity: .95; }
+.hero-note { margin: 0; justify-self: start; padding: 6px 12px; border-radius: 999px; background: rgba(0, 0, 0, .22); color: #fff; font-size: 13px; font-weight: 600; }
 .hero-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; max-width: 320px; }
 .hero-actions button { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); color: #fff; }
 .hero-actions button:hover { background: rgba(255, 255, 255, .28); border-color: rgba(255, 255, 255, .6); }
