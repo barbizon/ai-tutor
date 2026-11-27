@@ -3,11 +3,17 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { dataDir } from './paths.ts';
 import { listCourses } from './courses.ts';
-import { listEnrollments, saveProgress } from './enrollment.ts';
+import { deleteEnrollment, listEnrollments, saveProgress } from './enrollment.ts';
 import { listBuilds, saveBuild } from './builds.ts';
+import { dropFromBusiness } from './business.ts';
 
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
-export type User = { id: string; name: string; email: string; createdAt: string };
+export type User = { id: string; name: string; email: string; createdAt: string; admin?: true };
+
+export class UserError extends Error {
+  status: number;
+  constructor(status: number, message: string) { super(message); this.status = status; }
+}
 
 export const COOKIE = 'ai_tutor_user';
 
@@ -41,10 +47,48 @@ export function signIn(name: string, email: string): User {
   const key = normalizeEmail(email);
   const known = users.find((u) => u.email === key);
   if (known) return known;
-  const user: User = { id: crypto.randomBytes(5).toString('hex'), name: name.trim(), email: key, createdAt: new Date().toISOString() };
+  const user: User = { id: crypto.randomBytes(5).toString('hex'), name: name.trim(), email: key, createdAt: new Date().toISOString(),
+    ...(users.length === 0 ? { admin: true as const } : {}) };       // the first user of an install is its admin
   writeJson(usersFile(), [...users, user]);
   if (users.length === 0) claimExisting(user.id);
   return user;
+}
+
+const saveUsers = (users: User[]) => writeJson(usersFile(), users);
+
+// server start: an install without an admin (made before admins existed) gets its earliest user as admin
+export function ensureAdmin(): void {
+  const users = listUsers();
+  if (!users.length || users.some((u) => u.admin)) return;
+  const first = [...users].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
+  saveUsers(users.map((u) => u === first ? { ...u, admin: true } : u));
+}
+
+export function setAdmin(userId: string, on: boolean): void {
+  const users = listUsers();
+  if (!on && users.filter((u) => u.admin).length === 1 && users.find((u) => u.id === userId)?.admin) throw new UserError(409, 'There must be at least one admin.');
+  saveUsers(users.map((u) => {
+    if (u.id !== userId) return u;
+    const { admin: _, ...rest } = u;
+    return on ? { ...rest, admin: true as const } : rest;
+  }));
+}
+
+export function renameUser(userId: string, name: string): void {
+  saveUsers(listUsers().map((u) => u.id === userId ? { ...u, name: name.trim() } : u));
+}
+
+// removes the user and their runs; their courses and builds pass to the acting admin
+export function deleteUser(userId: string, actingAdminId: string): void {
+  if (userId === actingAdminId) throw new UserError(400, 'You cannot delete yourself.');
+  if (getUser(userId)?.admin && listUsers().filter((u) => u.admin).length === 1) throw new UserError(409, 'There must be at least one admin.');
+  for (const p of listEnrollments()) if (p.userId === userId) deleteEnrollment(p.id);
+  for (const b of listBuilds()) if (b.userId === userId) saveBuild({ ...b, userId: actingAdminId });
+  const owners = courseOwners();
+  for (const id of Object.keys(owners)) if (owners[id] === userId) owners[id] = actingAdminId;
+  writeJson(ownersFile(), owners);
+  dropFromBusiness(userId);
+  saveUsers(listUsers().filter((u) => u.id !== userId));
 }
 
 // the first user takes over everything that was created before users existed

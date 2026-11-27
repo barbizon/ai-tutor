@@ -5,7 +5,7 @@ const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).t
 
 // the navigation shared by every catalog-style screen (and the builder's full-height page)
 function navSidebar(active, courses) {
-  const insightsId = courses.find((c) => c.mine)?.id ?? '';
+  const insightsId = courses.find((c) => c.canEdit)?.id ?? '';
   const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0) };
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
@@ -16,7 +16,9 @@ function navSidebar(active, courses) {
         el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')),
       el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
         el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
-      currentBusiness?.role === 'admin' && teamLink(active === 'team')),
+      currentBusiness?.role === 'admin' && teamLink(active === 'team'),
+      currentUser.admin && el('a', { class: 'nav-link' + (active === 'admin' ? ' active' : ''), href: '#/admin', title: 'Admin' },
+        el('span', { class: 'nav-icon' }, '🛡️'), el('span', { class: 'nav-label' }, 'Admin'))),
     userBlock());
 }
 
@@ -201,14 +203,14 @@ const CATEGORY_KEY = 'ai-tutor.category-filter';
 const ownerLine = (c) => c.owner ? el('p', { class: 'by' }, `by ${c.mine ? 'you' : c.owner.name}`) : '';
 
 function stepsButton(c, stepJobs) {
-  const job = c.mine ? stepJobs.find((b) => b.courseId === c.id) : null;
+  const job = c.canEdit ? stepJobs.find((b) => b.courseId === c.id) : null;
   if (job) {
     const label = job.phase === 'review' ? 'Steps ready to review →'
       : job.phase === 'stopped' ? `Steps paused (${job.progress.done}/${job.progress.total}) →`
       : `Steps being written… ${job.progress.done}/${job.progress.total} →`;
     return el('button', { class: 'fill-steps', onclick: () => { location.hash = `#/builder/${job.id}`; } }, label);
   }
-  return c.mine && c.missingSteps > 0 ? el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`) : null;
+  return c.canEdit && c.missingSteps > 0 ? el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`) : null;
 }
 
 async function showAll(courses, reload) {
@@ -247,7 +249,7 @@ async function showAll(courses, reload) {
       actions = [restoreBtn(binned.at(-1).id, reload)];
     }
     actions.push(iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }));
-    if (c.mine) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
+    if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
     const stepsBtn = stepsButton(c, stepJobs);
     if (stepsBtn) actions.push(stepsBtn);
     grid.append(card(c, {
@@ -284,9 +286,10 @@ async function showBin(courses, reload) {
 
 const SCREENS = { my: showMy, all: showAll, bin: showBin };
 
-async function showCatalog(screen, courseId) {
+async function showCatalog(screen, courseId, companyId) {
   const courses = await api('/courses');
-  const content = screen === 'team' ? await showTeam(courses, courseId)
+  const content = screen === 'admin' ? (companyId ? await showTeam(courses, courseId, companyId) : await showAdmin())
+    : screen === 'team' ? await showTeam(courses, courseId)
     : screen === 'insights' ? await showInsights(courses, courseId)
     : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
   app.replaceChildren(shell(screen === 'course' ? 'all' : screen, courses, content));

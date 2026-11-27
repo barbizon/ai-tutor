@@ -91,9 +91,9 @@ function assignDialog(courses, assigned, reload) {
       } }, 'Save'))));
 }
 
-function memberRow(m, team, reload) {
+function memberRow(m, team, reload, ctx) {
   const actions = [];
-  if (m.userId !== currentUser.id) {
+  if (!ctx.admin && m.userId !== currentUser.id) {
     if (m.role !== 'admin') actions.push(['Make admin', async () => { await api(`/business/members/${m.userId}/admin`, 'POST'); reload(); }]);
     actions.push(['Remove from company', async () => {
       const ok = await confirmModal({ title: `Remove ${m.name}?`, action: 'Remove', danger: true,
@@ -103,7 +103,7 @@ function memberRow(m, team, reload) {
   }
   const td = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
   const row = el('tr', {},
-    td('', el('a', { class: 'member-link', href: `#/team/${m.userId}` },
+    td('', el('a', { class: 'member-link', href: `${ctx.href}/${m.userId}` },
       el('span', { class: 'member-name' }, el('strong', {}, m.name), chip(m.role === 'admin' ? 'Admin' : 'Member', m.role === 'admin' ? 'role' : 'role plain')),
       el('span', { class: 'muted member-email' }, m.email))),
     td('Progress', m.runs ? miniProgress(m.progress) : el('span', { class: 'muted' }, '—')),
@@ -117,18 +117,20 @@ function memberRow(m, team, reload) {
   return row;
 }
 
-async function showTeam(courses, userId) {
-  if (currentBusiness?.role !== 'admin') throw new Error('Only company admins can open this page.');
-  return userId ? showMember(userId) : showTeamHome(courses);
+// companyId: a platform admin looking at that company (read-only, through /admin/companies); otherwise the caller's own company
+async function showTeam(courses, userId, companyId) {
+  if (!companyId && currentBusiness?.role !== 'admin') throw new Error('Only company admins can open this page.');
+  const ctx = companyId ? { admin: true, api: `/admin/companies/${companyId}`, href: `#/team/c/${companyId}` } : { api: '/business', href: '#/team' };
+  return userId ? showMember(userId, ctx) : showTeamHome(courses, ctx);
 }
 
-async function showTeamHome(courses) {
+async function showTeamHome(courses, ctx) {
   const reload = () => route();
-  const team = await api('/business/team');
-  const b = currentBusiness;
+  const team = await api(`${ctx.api}/team`);
+  const b = ctx.admin ? team.company : currentBusiness;
   const s = team.summary;
   const copy = el('button', { onclick: () => copyCode(copy, b.inviteCode) }, 'Copy');
-  const fresh = el('button', { class: 'danger-text', onclick: async () => {
+  const fresh = ctx.admin ? '' : el('button', { class: 'danger-text', onclick: async () => {
     const ok = await confirmModal({ title: 'Make a new invite code?', action: 'New code', danger: true,
       text: 'The current code stops working at once. People already in the company stay.' });
     if (ok) { await api('/business/invite/reset', 'POST'); reload(); }
@@ -142,15 +144,15 @@ async function showTeamHome(courses) {
     statTile('Average progress', s.averageProgress === null ? '—' : s.averageProgress + '%', 'members with a course'),
     statTile('Average grade', s.averageGrade === null ? '—' : String(s.averageGrade), 'latest assessments'));
   const assigned = el('section', { class: 'panel' },
-    el('div', { class: 'panel-head' }, el('h2', {}, 'Assigned courses'), el('button', { onclick: () => assignDialog(courses, team.assigned, reload) }, team.assigned.length ? 'Change' : 'Assign courses')),
+    el('div', { class: 'panel-head' }, el('h2', {}, 'Assigned courses'), !ctx.admin && el('button', { onclick: () => assignDialog(courses, team.assigned, reload) }, team.assigned.length ? 'Change' : 'Assign courses')),
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
   const heads = ['Member', 'Progress', 'Current lesson', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
-    el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload))));
-  return [header(b.name, 'Your team’s progress.'), invite, tiles, assigned,
+    el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload, ctx))));
+  return [ctx.admin && el('a', { class: 'back-link', href: '#/admin' }, '← Admin'), header(b.name, ctx.admin ? 'This company’s progress.' : 'Your team’s progress.'), invite, tiles, assigned,
     el('section', { class: 'panel table-panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'Members')), el('div', { class: 'table-scroll' }, table))];
 }
 
@@ -177,10 +179,10 @@ function memberRun(r) {
   return node;
 }
 
-async function showMember(userId) {
-  const d = await api(`/business/members/${userId}`);
+async function showMember(userId, ctx) {
+  const d = await api(`${ctx.api}/members/${userId}`);
   const m = d.member;
-  return [el('a', { class: 'back-link', href: '#/team' }, '← Team'),
+  return [el('a', { class: 'back-link', href: ctx.href }, ctx.admin ? `← ${d.company.name}` : '← Team'),
     el('header', { class: 'page-head member-head' }, el('div', { class: 'user-avatar big' }, m.name.trim().charAt(0).toUpperCase()),
       el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
     d.runs.length ? el('div', { class: 'dash-list' }, ...d.runs.map(memberRun)) : empty('🌱', 'No courses started', `${m.name} has not started a course yet.`)];

@@ -22,9 +22,10 @@ import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
-import { COOKIE, courseOwners, getUser, listUsers, normalizeEmail, removeCourseOwner, setCourseOwner, signIn, userFromCookie } from './users.ts';
-import { businessByCode, businessOf, createBusiness, formatCode, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
+import { COOKIE, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setCourseOwner, signIn, userFromCookie } from './users.ts';
+import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
+import { companiesJson, companyJson, usersJson } from './admin.ts';
 import type { User } from './users.ts';
 import * as player from './player.ts';
 import type { Run } from './player.ts';
@@ -36,6 +37,7 @@ const STATIC: Record<string, [string, string]> = {
   '/courses-view.js': ['courses-view.js', 'text/javascript; charset=utf-8'],
   '/course-view.js': ['course-view.js', 'text/javascript; charset=utf-8'],
   '/team-view.js': ['team-view.js', 'text/javascript; charset=utf-8'],
+  '/admin-view.js': ['admin-view.js', 'text/javascript; charset=utf-8'],
   '/insights-view.js': ['insights-view.js', 'text/javascript; charset=utf-8'],
   '/console-view.js': ['console-view.js', 'text/javascript; charset=utf-8'],
   '/builder-view.js': ['builder-view.js', 'text/javascript; charset=utf-8'],
@@ -79,7 +81,7 @@ function validate(s: Settings): { passMark?: number; engine?: Engine; model?: st
 }
 
 function requireOwner(courseId: string, user: User): void {
-  if (courseOwners()[courseId] !== user.id) throw new HttpError(403, 'not-owner');
+  if (!user.admin && courseOwners()[courseId] !== user.id) throw new HttpError(403, 'not-owner');
 }
 
 function courseOr404(id: string) {
@@ -115,7 +117,7 @@ function ownerJson(userId: string | undefined) {
 function listJson(user: User) {
   const owners = courseOwners();
   return listCourses().map((c) => ({
-    owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id,
+    owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: user.admin === true || owners[c.id] === user.id,
     id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
@@ -337,7 +339,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   throw new HttpError(404, 'not found');
 }
 
-const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email });
+const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, ...(u.admin ? { admin: true } : {}) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -419,6 +421,42 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
   throw new HttpError(404, 'not found');
 }
 
+const cleanName = (name: unknown, what: string): string => {
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, `a ${what} name (up to 60 characters) is required`);
+  return name.trim();
+};
+
+// platform admins: every user and company
+async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, parts: string[], user: User): Promise<void> {
+  if (!user.admin) throw new HttpError(403, 'not-admin');
+  const [, , sub, id, action, uid] = parts;
+  const method = req.method;
+  if (sub === 'users') {
+    if (parts.length === 3 && method === 'GET') return send(res, 200, usersJson());
+    if (!getUser(id)) throw new HttpError(404, 'user not found');
+    if (action === 'admin' && method === 'POST') {
+      const { on } = await readJson(req);
+      setAdmin(id, on === true);
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'rename' && method === 'POST') { renameUser(id, cleanName((await readJson(req)).name, 'user')); return send(res, 200, { ok: true }); }
+    if (!action && method === 'DELETE') { deleteUser(id, user.id); return send(res, 200, { ok: true }); }
+  }
+  if (sub === 'companies') {
+    if (parts.length === 3 && method === 'GET') return send(res, 200, companiesJson());
+    const b = getBusiness(id);
+    if (!b) throw new HttpError(404, 'company not found');
+    if (action === 'team' && method === 'GET') return send(res, 200, { ...teamJson(b), company: companyJson(b) });
+    if (action === 'members' && uid && method === 'GET') {
+      if (!b.members.includes(uid)) throw new HttpError(404, 'member not found');
+      return send(res, 200, { ...memberJson(b, uid), company: companyJson(b) });
+    }
+    if (action === 'rename' && method === 'POST') { renameBusiness(b, cleanName((await readJson(req)).name, 'company')); return send(res, 200, { ok: true }); }
+    if (!action && method === 'DELETE') { deleteBusiness(b); return send(res, 200, { ok: true }); }
+  }
+  throw new HttpError(404, 'not found');
+}
+
 // the owner moves the course folder aside (restorable by hand); other learners' runs stay on disk but drop out of the lists
 function deleteCourse(course: Course): void {
   const target = path.join(dataDir(), 'deleted-courses', `${course.id}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
@@ -438,6 +476,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, syllabusJson(courseOr404(id)));
   if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
   if (kind === 'business') return handleBusiness(req, res, parts, user);
+  if (kind === 'admin') return handleAdmin(req, res, parts, user);
 
   if (req.method === 'DELETE' && kind === 'courses' && id && parts.length === 3) {
     const course = courseOr404(id);
@@ -532,6 +571,7 @@ export function createServer(): http.Server {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const port = Number(process.env.PORT ?? 4317);
+  ensureAdmin();
   backfillAllMessages();
   recoverBuilds();
   createServer().listen(port, '127.0.0.1', () => console.log(`AI Tutor on http://127.0.0.1:${port}`));

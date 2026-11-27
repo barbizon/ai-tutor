@@ -96,3 +96,23 @@ export function resetCode(b: Business): Business {
 export function setAssigned(b: Business, courseIds: string[]): void {
   save({ ...b, assigned: [...new Set(courseIds)] });
 }
+
+export const getBusiness = (id: string): Business | null => listBusinesses().find((b) => b.id === id) ?? null;
+
+export function renameBusiness(b: Business, name: string): void {
+  save({ ...b, name: name.trim() });
+}
+
+export function deleteBusiness(b: Business): void {
+  writeJson(file(), listBusinesses().filter((x) => x.id !== b.id));
+}
+
+// a user is being deleted: they leave their company; an empty one goes, a company left without an admin gets its earliest member
+export function dropFromBusiness(userId: string): void {
+  const b = businessOf(userId);
+  if (!b) return;
+  if (b.members.length === 1) return deleteBusiness(b);
+  const next = withoutMember(b, userId);
+  if (!next.admins.length) next.admins = [[...next.members].sort((x, y) => (next.joined[x] ?? '').localeCompare(next.joined[y] ?? ''))[0]];
+  save(next);
+}

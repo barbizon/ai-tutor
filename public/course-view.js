@@ -85,10 +85,10 @@ async function showCourse(courses, courseId) {
 
   const actions = [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
   if (run) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
-  if (c.mine) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
+  if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   if (stepsBtn) actions.push(stepsBtn);
-  if (c.mine) actions.push(el('button', { class: 'delete-course', onclick: () => deleteCourseDialog(c) }, 'Delete course'));
+  if (c.canEdit) actions.push(el('button', { class: 'delete-course', onclick: () => deleteCourseDialog(c) }, 'Delete course'));
 
   const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;
   const hero = el('section', { class: 'course-hero' },

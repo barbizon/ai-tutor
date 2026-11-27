@@ -784,3 +784,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 /* keep dashboard cards inside the viewport on phones */
 .dash-list, .dash-card, .dash-card > * { min-width: 0; }
 .dash-head { flex-wrap: wrap; }
+
+/* Admin page */
+.admin-empty { padding: 8px; }
+@media (max-width: 1180px) { .admin-tabs + .table-panel .team-table td { white-space: normal; overflow-wrap: anywhere; } }
