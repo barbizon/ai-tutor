@@ -125,7 +125,7 @@ test('team stats come from the members runs: progress, grade, time, assigned sta
   recordBeat(two.id, 'x1', null, false, 1_020_000);
   team = await get(admin, '/api/business/team');
   assert.deepEqual([row(member).runs, row(member).progress, row(member).averageGrade, row(member).timeOnScreen, row(member).coursesInProgress, row(member).coursesCompleted], [1, 50, 90, 20, 1, 0]);
-  assert.equal(row(member).currentLesson, 'Lesson X1');
+  assert.deepEqual([row(member).currentCourse, row(member).currentLesson], ['Two Modules', 'Lesson X1']);
   assert.deepEqual(row(member).assigned[0], { courseId: 'two-modules', status: 'in-progress', percent: 50 });
   assert.equal(row(member).assigned[1].status, 'not-started');
   assert.ok(row(member).lastActive);

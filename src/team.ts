@@ -33,6 +33,7 @@ function memberStats(b: Business, userId: string) {
     coursesInProgress: s.coursesInProgress,
     coursesCompleted: d.courses.length - s.coursesInProgress,
     progress: s.gatesTotal ? Math.round((s.gatesPassed / s.gatesTotal) * 100) : 0,
+    currentCourse: latest?.title ?? null,
     currentLesson: latest ? latest.position.title ?? 'Completed' : null,
     averageGrade: s.averageScore,
     timeOnScreen: seconds(d.courses.map((c) => c.id)),

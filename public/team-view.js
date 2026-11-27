@@ -107,7 +107,7 @@ function memberRow(m, team, reload, ctx) {
       el('span', { class: 'member-name' }, el('strong', {}, m.name), chip(m.role === 'admin' ? 'Admin' : 'Member', m.role === 'admin' ? 'role' : 'role plain')),
       el('span', { class: 'muted member-email' }, m.email))),
     td('Progress', m.runs ? miniProgress(m.progress) : el('span', { class: 'muted' }, '—')),
-    td('Current lesson', el('span', { class: 'lesson-cell' }, m.currentLesson ? m.currentLesson.replace(': ', ' — ') : '—')),
+    td('Current course', m.currentCourse ? el('span', { class: 'lesson-cell' }, el('strong', {}, m.currentCourse), el('span', { class: 'muted' }, m.currentLesson.replace(': ', ' — '))) : el('span', { class: 'lesson-cell' }, '—')),
     td('Avg grade', dash(m.averageGrade)),
     td('Time on screen', fmtTime(m.timeOnScreen)),
     td('Last active', when(m.lastActive)),
@@ -148,7 +148,7 @@ async function showTeamHome(courses, ctx) {
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
-  const heads = ['Member', 'Progress', 'Current lesson', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
+  const heads = ['Member', 'Progress', 'Current course', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload, ctx))));
