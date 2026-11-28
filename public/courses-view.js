@@ -18,19 +18,18 @@ function navSidebar(active, courses) {
     el('div', { class: 'nav' }, link('my', 'course', 'My courses'), link('all', 'book', 'All courses'),
       currentUser.canAuthor && el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
         el('span', { class: 'nav-icon' }, icon('practice')), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
+      currentBusiness?.role === 'admin' && teamLink(active === 'team'),
       link('bin', 'trash', 'Recycle bin')),
     manageNav(active, insightsId, counts, link),
     el('div', { class: 'sb-bottom' }, creditMeter('side'), userBlock()));
 }
 
-// the second group: course insights and archive for course creators, My Team for a team's main users,
-// Teams and Admin for platform admins; hidden when the user has none of them
+// the second group: course insights and archive for course creators, Teams and Admin for platform admins; hidden when the user has none of them
 function manageNav(active, insightsId, counts, link) {
   const items = [
     insightsId && el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
       el('span', { class: 'nav-icon' }, icon('progress')), el('span', { class: 'nav-label' }, 'Course insights')),
     counts.archived > 0 && link('archived', 'archive', 'Archived'),
-    currentBusiness?.role === 'admin' && teamLink(active === 'team'),
     currentUser.admin && teamsLink(active === 'teams'),
     currentUser.admin && el('a', { class: 'nav-link' + (active === 'admin' ? ' active' : ''), href: '#/admin', title: 'Admin' },
       el('span', { class: 'nav-icon' }, icon('shield')), el('span', { class: 'nav-label' }, 'Admin')),
