@@ -13,7 +13,8 @@ import { TOOL_NAMES } from '../src/tools.ts';
 // tests use fixture courses, never the real ones
 process.env.AI_TUTOR_COURSES = path.join(import.meta.dirname, 'fixtures', 'courses');
 
-test('MCP server exposes exactly the tutor tools', async () => {
+// the tool names an MCP server started with TUTOR_TOOLS=only lists, and a read_course call to prove it still works
+async function listedTools(only: string | undefined): Promise<string[]> {
   const dataRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
   process.env.AI_TUTOR_DATA = dataRoot;
   const enrollmentId = createEnrollment(loadCourse('boiled-eggs'), 80, 'claude', 'sonnet').id;
@@ -22,17 +23,27 @@ test('MCP server exposes exactly the tutor tools', async () => {
     args: [path.join(ROOT, 'src', 'mcp-server.ts')],
     env: {
       PATH: process.env.PATH ?? '', ENROLLMENT_ID: enrollmentId, AI_TUTOR_COURSES: coursesDir(),
-      AI_TUTOR_DATA: dataRoot,
+      AI_TUTOR_DATA: dataRoot, ...(only ? { TUTOR_TOOLS: only } : {}),
     },
   });
   const client = new Client({ name: 'test', version: '1.0.0' });
   await client.connect(transport);
   try {
-    const listed = await client.listTools();
-    assert.deepEqual(listed.tools.map((t) => t.name).sort(), [...TOOL_NAMES].sort());
-    const res = await client.callTool({ name: 'read_course', arguments: { path: 'course.yaml' } });
-    assert.match(JSON.stringify(res.content), /boiled-eggs/);
+    const names = (await client.listTools()).tools.map((t) => t.name).sort();
+    if (!only) {
+      const res = await client.callTool({ name: 'read_course', arguments: { path: 'course.yaml' } });
+      assert.match(JSON.stringify(res.content), /boiled-eggs/);
+    }
+    return names;
   } finally {
     await client.close();
   }
+}
+
+test('MCP server exposes exactly the tutor tools', async () => {
+  assert.deepEqual(await listedTools(undefined), [...TOOL_NAMES].sort());
+});
+
+test('MCP server registers only the tools named in TUTOR_TOOLS', async () => {
+  assert.deepEqual(await listedTools('log_correction,park_question'), ['log_correction', 'park_question']);
 });

@@ -2,6 +2,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildClaudeArgs, parseClaudeLine, runClaude } from '../src/engines/claude.ts';
+import { THREAD_TOOLS } from '../src/threads.ts';
 import { runFake } from '../src/engines/fake.ts';
 import type { EngineEvent, TurnOptions } from '../src/engines/types.ts';
 
@@ -21,6 +22,17 @@ test('claude args isolate the CLI', () => {
   assert.ok(!a.includes('--safe-mode') && !a.includes('--bare'));
   assert.equal(a[a.indexOf('--session-id') + 1], 'new-id');
   assert.match(a[a.indexOf('--allowedTools') + 1], /mcp__tutor__record_grade/);
+});
+
+test('claude args register only the wanted tutor tools', () => {
+  const a = buildClaudeArgs(opts({ tools: ['log_correction', 'park_question'] }), 'new-id');
+  assert.equal(a[a.indexOf('--allowedTools') + 1], 'mcp__tutor__log_correction,mcp__tutor__park_question');
+  assert.equal(JSON.parse(a[a.indexOf('--mcp-config') + 1]).mcpServers.tutor.env.TUTOR_TOOLS, 'log_correction,park_question');
+  const none = buildClaudeArgs(opts({ tools: [] }), 'new-id');
+  assert.equal(none[none.indexOf('--allowedTools') + 1], '');
+  assert.deepEqual(JSON.parse(none[none.indexOf('--mcp-config') + 1]).mcpServers, {});
+  assert.deepEqual(THREAD_TOOLS.variant, []);
+  assert.deepEqual(THREAD_TOOLS.grade.slice(0, 2), ['record_grade', 'correct_grade']);
 });
 
 test('claude args resume an existing session', () => {

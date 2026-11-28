@@ -32,6 +32,15 @@ export function createThread(eid: string, a: { itemId: string; stepId: string; m
   return t;
 }
 
+// the tools each thread mode's rules call (every tool the MCP server registers is paid for in the prompt)
+export const THREAD_TOOLS: Record<ThreadMode, string[]> = {
+  ask: ['log_correction', 'park_question'],
+  explain: ['log_correction', 'park_question'],
+  reason: ['log_correction', 'park_question'],
+  grade: ['record_grade', 'correct_grade', 'log_correction', 'park_question'],
+  variant: [],
+};
+
 // `variant`: the scenario of the current attempt, for the step block of the prompt
 export function runThreadTurn(eid: string, tid: string, learnerText: string | null, variant: string | null,
                               onEvent: (e: EngineEvent) => void): Promise<void> {
@@ -64,7 +73,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   let error: string | null = null;
   let usage = { input: 0, cached: 0, output: 0 };
   const result = await getRunner(start.engine)({
-    enrollmentId: eid, threadId: tid, cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
+    enrollmentId: eid, threadId: tid, tools: THREAD_TOOLS[thread.mode], cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
     model: thread.mode === 'grade' ? getSettings().gradingModel : getSettings().tutorModel, sessionId: thread.sessionId, signal,
     onEvent: (e) => {
       events.push(e);

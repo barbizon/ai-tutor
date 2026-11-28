@@ -6,6 +6,7 @@ export type EngineEvent = { type: 'text'; delta: string } | { type: 'tool'; name
 export type TurnOptions = { enrollmentId: string; cwd: string; systemPrompt: string; message: string;
   model: string; sessionId: string | null; signal: AbortSignal; onEvent: (e: EngineEvent) => void;
   threadId?: string;     // the step thread this turn belongs to
+  tools?: string[];      // the tutor MCP tools this turn may use (default all; empty: no MCP server at all)
   mcp?: { name: string; script: string; env: Record<string, string>; tools: string[] }; builtinTools?: string[] };
 
 export type EngineRunner = (o: TurnOptions) => Promise<{ ok: boolean; sessionId: string | null }>;

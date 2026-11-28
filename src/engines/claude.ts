@@ -5,11 +5,13 @@ import { runCli } from './spawn.ts';
 import type { EngineEvent, EngineRunner, TurnOptions } from './types.ts';
 
 export function buildClaudeArgs(o: TurnOptions, newSessionId: string): string[] {
+  const tools = o.tools ?? TOOL_NAMES;
   const mcp = o.mcp ?? {
-    name: 'tutor', script: `${ROOT}/src/mcp-server.ts`, tools: TOOL_NAMES,
-    env: { ENROLLMENT_ID: o.enrollmentId, ...(o.threadId ? { THREAD_ID: o.threadId } : {}), AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() },
+    name: 'tutor', script: `${ROOT}/src/mcp-server.ts`, tools,
+    env: { ENROLLMENT_ID: o.enrollmentId, TUTOR_TOOLS: tools.join(','), ...(o.threadId ? { THREAD_ID: o.threadId } : {}), AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() },
   };
-  const mcpConfig = { mcpServers: { [mcp.name]: { command: 'node', args: [mcp.script], env: mcp.env } } };
+  // no tools, no server: an MCP server with zero tools would still cost its instructions
+  const mcpConfig = { mcpServers: mcp.tools.length ? { [mcp.name]: { command: 'node', args: [mcp.script], env: mcp.env } } : {} };
   const builtin = o.builtinTools ?? [];
   return [
     '-p', o.message,
