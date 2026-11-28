@@ -77,7 +77,6 @@ a.rail-item:hover { background: var(--accent-soft); }
 .sb-toggle { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border-radius: 10px; color: var(--muted); }
 .sb-toggle:hover { color: var(--accent-strong); background: var(--accent-soft); }
 .sb-toggle svg { width: 20px; height: 20px; }
-.wordmark { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; color: var(--accent-strong); padding: 0 8px; letter-spacing: -.01em; }
 .nav { display: grid; gap: 4px; }
 .nav-link { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; color: var(--text); font-weight: 500; transition: all .15s ease; }
 .nav-link:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -907,3 +906,27 @@ label textarea { resize: vertical; line-height: 1.5; }
   .certificate, .cert-points { box-shadow: none; break-inside: avoid; }
   .certificate, .cert-seal { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* brand: wordmark, welcome page, Aura */
+.wordmark { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-family: var(--heading); font-weight: 700; font-size: 19px; color: var(--accent-strong); letter-spacing: -.01em; }
+.brand-mark { width: 34px; height: auto; flex: none; }
+.sb-rail .wordmark { padding: 0; }
+.sb-rail .wordmark-text { display: none; }
+.sb-rail .sb-head .wordmark { display: flex; }
+.sb-rail .brand-mark { width: 32px; }
+.enter-card.welcome { max-width: 860px; grid-template-columns: 1fr 1fr; gap: 32px; padding: 40px; align-items: center; }
+.welcome-brand { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.brand-lockup { display: flex; align-items: center; gap: 12px; }
+.brand-mark-big { width: 84px; height: auto; }
+.brand-name { font-family: var(--heading); font-weight: 700; font-size: 34px; letter-spacing: -.02em; color: var(--text); }
+.tagline { font-family: var(--heading); font-weight: 600; font-size: 20px; color: var(--text); }
+.tag-word { color: var(--teal); }
+.subline { font-size: 15px; }
+.aura-hero { width: 160px; height: auto; max-height: 160px; margin-top: 8px; border-radius: 28px; object-fit: cover; box-shadow: var(--shadow); }
+.welcome-form { display: grid; gap: 14px; }
+.enter-card.welcome h1 { margin: 0; }
+@media (max-width: 760px) {
+  .enter-card.welcome { grid-template-columns: 1fr; gap: 20px; padding: 24px 20px; max-width: 420px; }
+  .brand-name { font-size: 28px; } .brand-mark-big { width: 64px; } .aura-hero { width: 120px; }
+}
+.aura { flex: none; border-radius: 50%; object-fit: cover; object-position: 50% 40%; background: #f1eefb; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--border); }

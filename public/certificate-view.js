@@ -12,7 +12,7 @@ async function showCertificate(courses, runId) {
   const sheet = el('section', { class: 'certificate' },
     el('div', { class: 'cert-frame' },
       el('div', { class: 'cert-seal', ariaHidden: 'true' }, '★'),
-      el('p', { class: 'cert-kicker' }, 'AI Tutor'),
+      el('p', { class: 'cert-kicker' }, 'Maestrivo'),
       el('h1', { class: 'cert-title' }, 'Certificate of Completion'),
       el('p', { class: 'cert-line' }, 'This certifies that'),
       el('p', { class: 'cert-name' }, c.learner),

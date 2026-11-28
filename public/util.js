@@ -14,6 +14,22 @@ let currentUser = null;
 // the user's company { id, name, role, inviteCode?, assigned } or null; the router reloads it on every navigation
 let currentBusiness = null;
 
+// the Maestrivo logo: the ribbon-M mark and the name (the name hides in the thin rail, the mark stays)
+const BRAND = { name: 'Maestrivo', tagline: 'Don\u2019t just learn. ', tagWord: 'Master.', subline: 'Your personal AI mentor for true mastery.' };
+function wordmark(animated = false) {
+  return el('div', { class: 'wordmark' },
+    el('img', { class: 'brand-mark', src: animated ? '/brand/animated-mark.svg' : '/brand/mark-light.svg', alt: '', width: 150, height: 120 }),
+    el('span', { class: 'wordmark-text' }, BRAND.name));
+}
+
+// Aura, the mascot: a small round avatar for a mood (teaching, thinking, evaluating, celebrating, challenging)
+const AURA_ALT = { teaching: 'Aura, your tutor', thinking: 'Aura is thinking', evaluating: 'Aura is checking your answer',
+  celebrating: 'Aura is celebrating', challenging: 'Aura has a challenge for you' };
+function aura(mood = 'teaching', size = 32) {
+  return el('img', { class: `aura aura-${mood}`, src: `/brand/aura/${mood}.png`, alt: AURA_ALT[mood], width: size, height: size });
+}
+function setAura(img, mood) { img.src = `/brand/aura/${mood}.png`; img.alt = AURA_ALT[mood]; img.className = `aura aura-${mood}`; }
+
 const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';
 
 const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s tokens. Ask the admin for more.';

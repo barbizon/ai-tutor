@@ -13,7 +13,7 @@ function navSidebar(active, courses) {
   const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
     el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return el('nav', {},
-    sidebarHead(el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor')),
+    sidebarHead(wordmark()),
     el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
       counts.archived > 0 && link('archived', '🗄️', 'Archived'),
       insightsId && el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },

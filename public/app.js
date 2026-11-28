@@ -17,19 +17,26 @@ function showEnter() {
   const email = el('input', { type: 'email', autocomplete: 'email', placeholder: 'you@example.com', required: true });
   const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
   const err = el('div', { class: 'error' });
-  const form = el('form', { class: 'enter-card', onsubmit: async (ev) => {
+  const form = el('form', { class: 'enter-card welcome', onsubmit: async (ev) => {
     ev.preventDefault();
     err.textContent = '';
     try { currentUser = await api('/session', 'POST', { name: name.value, email: email.value, inviteCode: code.value }); route(); }
     catch (x) { err.textContent = x.message; }
   } },
-    el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor'),
-    el('h1', {}, 'Welcome'),
-    el('p', { class: 'muted' }, 'Tell us who you are to start learning.'),
-    el('label', {}, 'Name', name), el('label', {}, 'Email', email),
-    el('label', {}, el('span', {}, 'Company invite code ', el('span', { class: 'optional' }, '(optional)')), code), err,
-    el('button', { class: 'primary', type: 'submit' }, 'Continue'),
-    el('p', { class: 'muted enter-note' }, 'No password — your email just keeps your progress yours.'));
+    el('div', { class: 'welcome-brand' },
+      el('div', { class: 'brand-lockup' },
+        el('img', { class: 'brand-mark-big', src: '/brand/animated-mark.svg', alt: 'Maestrivo logo', width: 150, height: 120 }),
+        el('span', { class: 'brand-name' }, BRAND.name)),
+      el('p', { class: 'tagline' }, BRAND.tagline, el('span', { class: 'tag-word' }, BRAND.tagWord)),
+      el('p', { class: 'muted subline' }, BRAND.subline),
+      el('img', { class: 'aura-hero', src: '/brand/aura/hero.png', alt: 'Aura, the Maestrivo mentor', width: 160, height: 140 })),
+    el('div', { class: 'welcome-form' },
+      el('h1', {}, 'Welcome'),
+      el('p', { class: 'muted' }, 'Tell us who you are to start learning.'),
+      el('label', {}, 'Name', name), el('label', {}, 'Email', email),
+      el('label', {}, el('span', {}, 'Company invite code ', el('span', { class: 'optional' }, '(optional)')), code), err,
+      el('button', { class: 'primary', type: 'submit' }, 'Continue'),
+      el('p', { class: 'muted enter-note' }, 'No password — your email just keeps your progress yours.')));
   root.classList.remove('in-console');
   app.replaceChildren(el('div', { class: 'enter-page' }, form));
   name.focus();
@@ -39,7 +46,7 @@ function showEnter() {
 function showBlocked() {
   root.classList.remove('in-console');
   app.replaceChildren(el('div', { class: 'enter-page' }, el('div', { class: 'enter-card' },
-    el('div', { class: 'wordmark' }, el('span', { class: 'logo' }, 'A'), 'AI Tutor'),
+    wordmark(),
     el('h1', {}, 'Account blocked'), el('p', { class: 'muted' }, BLOCKED_TEXT),
     el('button', { class: 'primary', onclick: logOff }, 'Log off'))));
 }

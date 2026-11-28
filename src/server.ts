@@ -690,5 +690,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   backfillAllMessages();
   recoverBuilds();
   void scan(false);        // the CLI's auth status is free; model probes wait for the admin's Re-scan
-  createServer().listen(port, '127.0.0.1', () => console.log(`AI Tutor on http://127.0.0.1:${port}`));
+  createServer().listen(port, '127.0.0.1', () => console.log(`Maestrivo on http://127.0.0.1:${port}`));
 }
