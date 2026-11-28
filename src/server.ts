@@ -28,8 +28,8 @@ import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, 
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms } from './business.ts';
 import { canApprove, canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, resubmitCourse, submitCourse, visibility } from './access.ts';
 import { approvals, clearApproval, markRejected, pendingJson } from './approvals.ts';
-import { MODELS, RATE_KINDS, getSettings, saveSettings } from './settings.ts';
-import type { Plan, Rates } from './settings.ts';
+import { LIST_RATES, MODELS, RATE_KINDS, getSettings, planPrice, saveSettings } from './settings.ts';
+import type { Plan, Rates, Settings as AdminSettings } from './settings.ts';
 import { certificateJson } from './certificate.ts';
 import { courseIdOf, exportCourse, installCourse } from './course-file.ts';
 import { exportProgress, importProgress, progressFileName } from './progress-file.ts';
@@ -502,23 +502,43 @@ const num = (v: unknown, what: string, min = 0, max = Infinity): number => {
   return v;
 };
 
-// the credit part of the settings body: rates per model (null = empty), margin, free starts, alert percent, plans
-function creditSettings(b: any) {
-  const rates: Record<string, Rates> = {};
-  for (const m of MODELS) {
-    const r = b.rates?.[m];
-    if (!r) throw new HttpError(400, `rates for ${m} are missing`);
-    rates[m] = Object.fromEntries(RATE_KINDS.map((k) => [k, r[k] === null ? null : num(r[k], `${m} ${k} rate`)])) as Rates;
+// the settings body is partial: each Settings card saves only its own fields; whatever is present is checked and applied
+function applySettings(cur: AdminSettings, b: any): AdminSettings {
+  const s = { ...cur };
+  for (const k of ['tutorModel', 'gradingModel', 'builderModel'] as const) if (k in b) {
+    if (!MODELS.includes(b[k])) throw new HttpError(400, `${k} must be ${MODELS.join(', ')}`);
+    s[k] = b[k];
   }
-  if (!Array.isArray(b.plans)) throw new HttpError(400, 'plans must be a list');
-  const plans: Plan[] = b.plans.map((p: any) => {
-    if (typeof p?.name !== 'string' || !p.name.trim() || p.name.trim().length > 40) throw new HttpError(400, 'Every plan needs a name (up to 40 characters).');
-    if (typeof p.price !== 'string' || !p.price.trim() || p.price.trim().length > 20) throw new HttpError(400, 'Every plan needs a price label (up to 20 characters).');
-    return { id: typeof p.id === 'string' && p.id ? p.id : crypto.randomBytes(4).toString('hex'), name: p.name.trim(), credits: num(p.credits, 'plan credits', 1), price: p.price.trim() };
-  });
-  return { rates, margin: num(b.margin, 'margin', 0.01), freeStartUser: num(b.freeStartUser, 'freeStartUser'), freeStartTeam: num(b.freeStartTeam, 'freeStartTeam'),
-    alertPercent: num(b.alertPercent, 'alertPercent', 0, 100), plans };
+  for (const k of ['learnerCourseLimit', 'authorCreateLimit'] as const) if (k in b) {
+    if ((b[k] ?? null) !== null && (!Number.isInteger(b[k]) || b[k] < 0)) throw new HttpError(400, `${k} must be a whole number or null`);
+    s[k] = b[k] ?? null;
+  }
+  if ('rates' in b) {                                  // a null rate means the list price
+    const rates: Record<string, Rates> = {};
+    for (const m of MODELS) {
+      const r = b.rates?.[m];
+      if (!r) throw new HttpError(400, `rates for ${m} are missing`);
+      rates[m] = Object.fromEntries(RATE_KINDS.map((k) => [k, r[k] === null ? LIST_RATES[m][k] : num(r[k], `${m} ${k} rate`)])) as Rates;
+    }
+    s.rates = rates;
+  }
+  if ('markupPercent' in b) s.markupPercent = num(b.markupPercent, 'markupPercent');
+  if ('freeStartUser' in b) s.freeStartUser = num(b.freeStartUser, 'freeStartUser');
+  if ('freeStartTeam' in b) s.freeStartTeam = num(b.freeStartTeam, 'freeStartTeam');
+  if ('alertPercent' in b) s.alertPercent = num(b.alertPercent, 'alertPercent', 0, 100);
+  if ('plans' in b) {
+    if (!Array.isArray(b.plans)) throw new HttpError(400, 'plans must be a list');
+    s.plans = b.plans.map((p: any) => {
+      if (typeof p?.name !== 'string' || !p.name.trim() || p.name.trim().length > 40) throw new HttpError(400, 'Every plan needs a name (up to 40 characters).');
+      return { id: typeof p.id === 'string' && p.id ? p.id : crypto.randomBytes(4).toString('hex'), name: p.name.trim(), credits: num(p.credits, 'plan credits', 1),
+        discountPercent: num(p.discountPercent ?? 0, 'plan discount', 0, 99) };
+    });
+  }
+  return s;
 }
+
+// a plan as the pages show it: its price in USD comes from the credits and the discount
+const planJson = (p: Plan) => ({ ...p, price: planPrice(p) });
 
 const scanJson = (s: Scan | null) => ({ ...s, available: availableModels(s) });
 
@@ -559,11 +579,7 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
   if (sub === 'settings' && parts.length === 3) {
     if (method === 'GET') return send(res, 200, getSettings());
     if (method === 'PUT') {
-      const b = await readJson(req);
-      for (const k of ['tutorModel', 'gradingModel', 'builderModel'] as const) if (!MODELS.includes(b[k])) throw new HttpError(400, `${k} must be ${MODELS.join(', ')}`);
-      for (const k of ['learnerCourseLimit', 'authorCreateLimit'] as const) if ((b[k] ?? null) !== null && (!Number.isInteger(b[k]) || b[k] < 0)) throw new HttpError(400, `${k} must be a whole number or null`);
-      saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel,
-        learnerCourseLimit: b.learnerCourseLimit ?? null, authorCreateLimit: b.authorCreateLimit ?? null, ...creditSettings(b) });
+      saveSettings(applySettings(getSettings(), await readJson(req)));
       return send(res, 200, getSettings());
     }
   }
@@ -633,7 +649,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   // the main page before sign-in: the plans and the free credits a new user starts with
   if (kind === 'public-plans' && req.method === 'GET') {
     const st = getSettings();
-    return send(res, 200, { freeCredits: Math.round(st.freeStartUser * st.margin * 100), plans: st.plans.map((p) => ({ id: p.id, name: p.name, credits: p.credits, price: p.price })) });
+    return send(res, 200, { freeCredits: Math.round(st.freeStartUser * 100), plans: st.plans.map(planJson) });
   }
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });
@@ -688,7 +704,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     requestPlan(user, (await readJson(req)).planId);
     return send(res, 200, creditsJson(user));
   }
-  if (kind === 'plans' && parts.length === 2 && req.method === 'GET') return send(res, 200, getSettings().plans);
+  if (kind === 'plans' && parts.length === 2 && req.method === 'GET') return send(res, 200, getSettings().plans.map(planJson));
   if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
   if (kind === 'business') return handleBusiness(req, res, parts, user);
   if (kind === 'admin') return handleAdmin(req, res, parts, user);

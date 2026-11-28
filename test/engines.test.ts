@@ -49,7 +49,7 @@ test('parseClaudeLine maps stream events', () => {
   const init = JSON.stringify({ type: 'system', subtype: 'init', session_id: 'abc' });
   assert.deepEqual(parseClaudeLine(text), [{ type: 'text', delta: 'Hi' }]);
   assert.deepEqual(parseClaudeLine(tool), [{ type: 'tool', name: 'record_grade' }]);
-  assert.deepEqual(parseClaudeLine(result), [{ type: 'usage', input: 103, cached: 1000, output: 7 }]);
+  assert.deepEqual(parseClaudeLine(result), [{ type: 'usage', input: 3, written: 100, cached: 1000, output: 7 }]);
   assert.deepEqual(parseClaudeLine(init), [{ type: 'session', id: 'abc' }]);
   assert.deepEqual(parseClaudeLine('not json'), []);
 });
@@ -60,7 +60,7 @@ test('parseClaudeLine reports the last API call prompt size as the context', () 
     { input_tokens: 3, cache_creation_input_tokens: 100, cache_read_input_tokens: 2000, output_tokens: 20 },
   ] };
   assert.deepEqual(parseClaudeLine(JSON.stringify({ type: 'result', is_error: false, usage: u })),
-    [{ type: 'usage', input: 205, cached: 3000, output: 40, context: 2103 }]);
+    [{ type: 'usage', input: 5, written: 200, cached: 3000, output: 40, context: 2103 }]);
 });
 
 test('parseClaudeLine reports an error result', () => {

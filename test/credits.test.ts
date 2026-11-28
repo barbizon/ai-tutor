@@ -14,9 +14,9 @@ fs.cpSync(path.join(import.meta.dirname, 'fixtures', 'courses'), process.env.AI_
 const { createServer } = await import('../src/server.ts');
 const { signIn } = await import('../src/users.ts');
 const { createBusiness, joinBusiness } = await import('../src/business.ts');
-const { getSettings, saveSettings } = await import('../src/settings.ts');
+const { LIST_RATES, getSettings, planPrice, saveSettings } = await import('../src/settings.ts');
 const { recordUsage } = await import('../src/usage.ts');
-const { creditsFor, creditsJson, gift, readHistory } = await import('../src/credits.ts');
+const { costFor, creditsFor, creditsJson, gift, readHistory } = await import('../src/credits.ts');
 const { createEnrollment, getProgress } = await import('../src/enrollment.ts');
 const { loadCourse } = await import('../src/courses.ts');
 const { runTurn } = await import('../src/session.ts');
@@ -49,50 +49,95 @@ const get = async (who: string, url: string) => (await call(who, 'GET', url)).js
 const noop = () => {};
 const bal = (who: string): number => creditsJson(getUser(who)!)!.balance;
 const usageLines = () => fs.readFileSync(path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
-const RATES = { haiku: { input: 1, cached: 0.1, output: 5 }, sonnet: { input: 3, cached: 0.3, output: 15 }, opus: { input: 15, cached: 1.5, output: 75 } };
+const RATES = { haiku: { input: 1, written: 2, cached: 0.1, output: 5 }, sonnet: { input: 3, written: 6, cached: 0.3, output: 15 }, opus: { input: 15, written: 30, cached: 1.5, output: 75 } };
 const setSettings = (patch: object) => saveSettings({ ...getSettings(), ...patch });
 
 test('settings: credit defaults, admin PUT, validation, non-admins are refused', async () => {
   const s = getSettings();
-  assert.deepEqual([s.margin, s.freeStartUser, s.freeStartTeam, s.alertPercent], [3, 0.1, 0, 30]);
-  assert.deepEqual(s.plans.map((p) => [p.name, p.credits, p.price]), [['Starter', 500, '$5'], ['Plus', 2000, '$18'], ['Pro', 5000, '$40']]);
-  assert.deepEqual(s.rates.sonnet, { input: null, cached: null, output: null });
-  const next = { ...s, tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', rates: RATES, margin: 2.5, freeStartUser: 0.2, freeStartTeam: 0.5, alertPercent: 25,
-    plans: [{ id: 'starter', name: 'Starter', credits: 500, price: '$5' }, { name: 'Big', credits: 9000, price: '$70' }] };
+  assert.deepEqual([s.markupPercent, s.freeStartUser, s.freeStartTeam, s.alertPercent], [200, 0.3, 0, 30]);
+  assert.deepEqual(s.plans.map((p) => [p.name, p.credits, p.discountPercent]), [['Starter', 500, 0], ['Plus', 2000, 10], ['Pro', 5000, 20]]);
+  assert.deepEqual(s.rates.sonnet, { input: 2, written: 4, cached: 0.1, output: 10 });     // the list prices are the defaults
+  const next = { ...s, tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', rates: RATES, markupPercent: 150, freeStartUser: 0.2, freeStartTeam: 0.5, alertPercent: 25,
+    plans: [{ id: 'starter', name: 'Starter', credits: 500, discountPercent: 0 }, { name: 'Big', credits: 9000, discountPercent: 15 }] };
   assert.equal((await call(A, 'PUT', '/api/admin/settings', next)).status, 200);
   const saved = getSettings();
-  assert.deepEqual([saved.margin, saved.freeStartUser, saved.freeStartTeam, saved.alertPercent, saved.rates.opus.output], [2.5, 0.2, 0.5, 25, 75]);
+  assert.deepEqual([saved.markupPercent, saved.freeStartUser, saved.freeStartTeam, saved.alertPercent, saved.rates.opus.output, saved.rates.opus.written], [150, 0.2, 0.5, 25, 75, 30]);
   assert.equal(saved.plans[1].name, 'Big');
+  assert.equal(saved.plans[1].discountPercent, 15);
   assert.ok(saved.plans[1].id);                                    // a new plan gets an id
-  for (const bad of [{ ...next, tutorModel: 'gpt' }, { ...next, margin: 0 }, { ...next, alertPercent: 101 }, { ...next, freeStartUser: -1 },
-    { ...next, rates: { ...RATES, opus: { input: -1, cached: 0, output: 0 } } }, { ...next, rates: { haiku: RATES.haiku } },
-    { ...next, plans: [{ name: '', credits: 5, price: '$1' }] }, { ...next, plans: [{ name: 'X', credits: 0, price: '$1' }] }, { ...next, plans: 'x' }]) {
+  // each card saves only its own fields
+  assert.equal((await call(A, 'PUT', '/api/admin/settings', { markupPercent: 100, alertPercent: 40 })).status, 200);
+  assert.deepEqual([getSettings().markupPercent, getSettings().alertPercent, getSettings().tutorModel, getSettings().plans.length], [100, 40, 'sonnet', 2]);
+  // a null rate means the list price
+  assert.equal((await call(A, 'PUT', '/api/admin/settings', { rates: { ...RATES, opus: { input: null, written: null, cached: null, output: null } } })).status, 200);
+  assert.deepEqual(getSettings().rates.opus, LIST_RATES.opus);
+  for (const bad of [{ ...next, tutorModel: 'gpt' }, { ...next, markupPercent: -1 }, { ...next, alertPercent: 101 }, { ...next, freeStartUser: -1 },
+    { ...next, rates: { ...RATES, opus: { input: -1, written: 0, cached: 0, output: 0 } } }, { ...next, rates: { haiku: RATES.haiku } },
+    { ...next, plans: [{ name: '', credits: 5 }] }, { ...next, plans: [{ name: 'X', credits: 0 }] }, { ...next, plans: [{ name: 'X', credits: 5, discountPercent: 100 }] },
+    { ...next, plans: [{ name: 'X', credits: 5, discountPercent: -5 }] }, { ...next, plans: 'x' }]) {
     assert.equal((await call(A, 'PUT', '/api/admin/settings', bad)).status, 400);
   }
   assert.equal((await call(B, 'GET', '/api/admin/settings')).status, 403);
   assert.equal((await call(B, 'PUT', '/api/admin/settings', next)).status, 403);
   // back to the numbers the tests below use
-  setSettings({ rates: RATES, margin: 3, freeStartUser: 0.1, freeStartTeam: 0, alertPercent: 30, plans: s.plans });
+  setSettings({ rates: RATES, markupPercent: 200, freeStartUser: 0.3, freeStartTeam: 0, alertPercent: 30, plans: s.plans });
 });
 
-test('cost math: rates per model, cached input, margin, 2 decimals; empty rates cost nothing', () => {
-  // sonnet: (1000 × 3 + 2000 × 0.3 + 500 × 15) / 1e6 = 0.0111 USD, × margin 3 × 100 = 3.33 credits
-  assert.equal(creditsFor('sonnet', { input: 1000, cached: 2000, output: 500 }), 3.33);
-  assert.equal(creditsFor('haiku', { input: 1000, cached: 2000, output: 500 }), round((1000 + 200 + 2500) / 1e6 * 300));
-  assert.equal(creditsFor('opus', { input: 0, cached: 1_000_000, output: 0 }), 450);
-  setSettings({ margin: 2 });
-  assert.equal(creditsFor('sonnet', { input: 1000, cached: 2000, output: 500 }), 2.22);
-  setSettings({ margin: 3, rates: { ...RATES, sonnet: { input: null, cached: null, output: null } } });
-  assert.equal(creditsFor('sonnet', { input: 1_000_000, cached: 1_000_000, output: 1_000_000 }), 0);
+test('plan price comes from the credits (1 credit = 1 cent) minus the discount', async () => {
+  assert.equal(planPrice({ credits: 500, discountPercent: 0 }), 5);
+  assert.equal(planPrice({ credits: 2000, discountPercent: 10 }), 18);
+  assert.equal(planPrice({ credits: 5000, discountPercent: 20 }), 40);
+  assert.equal(planPrice({ credits: 999, discountPercent: 15 }), 8.49);
+  assert.equal(planPrice({ credits: 700 }), 7);
+  const plans = await get(B, '/api/plans');
+  assert.deepEqual(plans.map((p: any) => [p.name, p.price]), [['Starter', 5], ['Plus', 18], ['Pro', 40]]);
+  const pub = await (await fetch(base + '/api/public-plans')).json() as any;
+  assert.deepEqual([pub.freeCredits, pub.plans.map((p: any) => [p.credits, p.discountPercent, p.price])], [30, [[500, 0, 5], [2000, 10, 18], [5000, 20, 40]]]);
+});
+
+test('settings stored by an older install are migrated and nulls take the defaults', () => {
+  const file = path.join(process.env.AI_TUTOR_DATA!, 'settings.json');
+  const keep = fs.readFileSync(file, 'utf8');
+  // margin 3 = 200% markup; the free starts (AI cost then) become what the user gets; no write rate = 2x that model's input; nulls = list price; the price label is dropped
+  fs.writeFileSync(file, JSON.stringify({ tutorModel: 'haiku', margin: 3, freeStartUser: 0.1, freeStartTeam: 0.5,
+    rates: { haiku: { input: 0.3, cached: null, output: 1 }, sonnet: { input: null, cached: null, output: null } },
+    plans: [{ id: 'plus', name: 'Plus', credits: 2000, price: '$18' }] }));
+  const s = getSettings();
+  assert.deepEqual([s.markupPercent, s.freeStartUser, s.freeStartTeam], [200, 0.3, 1.5]);
+  assert.deepEqual(s.rates.haiku, { input: 0.3, written: 0.6, cached: 0.01, output: 1 });
+  assert.deepEqual(s.rates.sonnet, LIST_RATES.sonnet);
+  assert.deepEqual(s.rates.opus, LIST_RATES.opus);                  // a model missing from the file
+  assert.deepEqual(s.plans, [{ id: 'plus', name: 'Plus', credits: 2000, discountPercent: 0 }]);
+  assert.equal('margin' in s, false);
+  fs.writeFileSync(file, JSON.stringify({ margin: 1.5 }));
+  assert.equal(getSettings().markupPercent, 50);
+  fs.writeFileSync(file, '{}');
+  assert.deepEqual(getSettings().rates, LIST_RATES);                // an empty install gets the list prices
+  fs.writeFileSync(file, keep);
+});
+
+test('cost math: four rates per model, markup %, 2 decimals', () => {
+  // sonnet: (1000 × 3 + 500 × 6 + 2000 × 0.3 + 500 × 15) / 1e6 = 0.0141 USD, × (1 + 200%) × 100 = 4.23 credits
+  assert.equal(creditsFor('sonnet', { input: 1000, written: 500, cached: 2000, output: 500 }), 4.23);
+  assert.equal(creditsFor('sonnet', { input: 1000, written: 0, cached: 2000, output: 500 }), 3.33);
+  assert.equal(creditsFor('haiku', { input: 1000, written: 0, cached: 2000, output: 500 }), round((1000 + 200 + 2500) / 1e6 * 300));
+  assert.equal(creditsFor('opus', { input: 0, written: 1_000_000, cached: 0, output: 0 }), 9000);     // a cache write is its own rate
+  assert.equal(creditsFor('opus', { input: 0, written: 0, cached: 1_000_000, output: 0 }), 450);
+  setSettings({ markupPercent: 100 });
+  assert.equal(creditsFor('sonnet', { input: 1000, written: 0, cached: 2000, output: 500 }), 2.22);
+  setSettings({ markupPercent: 0 });
+  assert.equal(creditsFor('sonnet', { input: 1000, written: 0, cached: 2000, output: 500 }), 1.11);   // no markup: our cost in cents
+  setSettings({ markupPercent: 200 });
+  assert.equal(costFor(undefined, { input: 5, written: 5, cached: 5, output: 5 }), 0);
   setSettings({ rates: RATES });
 });
 const round = (n: number) => Math.round(n * 100) / 100;
 
-test('free start: once per user on first sign-in, converted with the margin; admins get it too; a team starts with the team setting', async () => {
+test('free start: once per user on first sign-in, converted at 100 credits per dollar; admins get it too; a team starts with the team setting', async () => {
   assert.equal((await call(B, 'GET', '/api/session')).status, 200);
-  assert.equal(bal(B), 30);                                         // 0.10 USD × 3 × 100
+  assert.equal(bal(B), 30);                                         // $0.30 × 100
   assert.equal(creditsJson(getUser(B)!)!.lastAdded, 30);
-  recordUsage(B, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  recordUsage(B, 'sonnet', { input: 1000, written: 0, cached: 2000, output: 500 });
   assert.equal(bal(B), 26.67);
   await call(B, 'GET', '/api/session');
   assert.equal(bal(B), 26.67);                                      // not given again
@@ -104,7 +149,7 @@ test('free start: once per user on first sign-in, converted with the margin; adm
   setSettings({ freeStartTeam: 0.5 });
   const tim = signIn('Tim', 'tim@x.test').id;
   createBusiness('Beta', tim);
-  assert.equal(bal(tim), 150);                                      // 0.50 USD × 3 × 100, in the new team's wallet
+  assert.equal(bal(tim), 50);                                       // $0.50 × 100, in the new team's wallet
   setSettings({ freeStartTeam: 0 });
 });
 
@@ -113,24 +158,24 @@ test('a team member is charged to the team wallet, everyone else to their own, a
   const own = bal(M);
   assert.equal(own, 100);
   const bobBefore = bal(B);
-  recordUsage(M, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  recordUsage(M, 'sonnet', { input: 1000, written: 0, cached: 2000, output: 500 });
   assert.equal(bal(M), 96.67);                                      // the team wallet went down
   assert.equal(bal(B), bobBefore);
-  recordUsage(B, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  recordUsage(B, 'sonnet', { input: 1000, written: 0, cached: 2000, output: 500 });
   assert.equal(bal(B), round(bobBefore - 3.33));
   assert.equal(bal(LEAD), 96.67);                                   // the Team admin shares the team wallet
   const adminBefore = bal(A);
-  recordUsage(A, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  recordUsage(A, 'sonnet', { input: 1000, written: 0, cached: 2000, output: 500 });
   assert.equal(bal(A), round(adminBefore - 3.33));                  // an admin pays like anyone, from their own wallet
   assert.equal(readHistory().filter((h) => h.kind === 'use' && h.userId === A).at(-1)!.key, `user:${A}`);
   assert.equal(bal(M), 96.67);                                      // no team wallet was touched
   assert.equal(readHistory().filter((h) => h.kind === 'use' && h.userId === M).at(-1)!.key, `team:${TEAM}`);
 });
 
-test('every AI turn records its model, new, cached and output tokens, and the credits used', async () => {
+test('every AI turn records its model, new, written, cached and output tokens, and the credits used', async () => {
   fs.rmSync(path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl'), { force: true });
-  recordUsage(B, 'opus', { input: 10, cached: 20, output: 5 });
-  assert.deepEqual(usageLines().map(({ at: _, ...l }) => l), [{ userId: B, model: 'opus', input: 10, cached: 20, output: 5, credits: creditsFor('opus', { input: 10, cached: 20, output: 5 }) }]);
+  recordUsage(B, 'opus', { input: 10, written: 7, cached: 20, output: 5 });
+  assert.deepEqual(usageLines().map(({ at: _, ...l }) => l), [{ userId: B, model: 'opus', input: 10, written: 7, cached: 20, output: 5, credits: creditsFor('opus', { input: 10, written: 7, cached: 20, output: 5 }) }]);
 
   // real turns: the tutor model for a normal turn and an ask thread, the grading model for grading
   setSettings({ tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku' });
@@ -162,7 +207,7 @@ test('alerts use what was added last: the percentage of lastAdded, the amber and
   assert.equal(c.alertPercent, 30);
   assert.ok(c.balance > 200);                                       // what was left plus the gift
   assert.ok(c.topUpAt);
-  recordUsage(B, 'opus', { input: 0, cached: 0, output: 1_000_000 });   // 75 USD of AI: far more than the wallet holds
+  recordUsage(B, 'opus', { input: 0, written: 0, cached: 0, output: 1_000_000 });   // 75 USD of AI: far more than the wallet holds
   const after = await get(B, '/api/credits');
   assert.ok(after.balance <= 0);
   assert.equal(after.lastAdded, 200);                               // a use does not change what was added last
@@ -175,7 +220,7 @@ test('at 0 AI routes return 402 no-credits before the CLI; non-AI routes keep wo
   assert.equal(res.status, 402);
   assert.deepEqual(await res.json(), { error: 'no-credits' });
   const out = signIn('Oli', 'oli@x.test').id;
-  recordUsage(out, 'opus', { input: 0, cached: 0, output: 1_000_000 });
+  recordUsage(out, 'opus', { input: 0, written: 0, cached: 0, output: 1_000_000 });
   const outRun = await (await call(out, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80 })).json() as any;
   assert.equal((await call(out, 'POST', `/api/enrollments/${outRun.id}/turn`, { message: 'hi' })).status, 402);
   assert.equal(fakeModels.length, before);
@@ -193,7 +238,7 @@ test('at 0 AI routes return 402 no-credits before the CLI; non-AI routes keep wo
   // admins are blocked too once their own wallet is empty, and run again after a gift
   const run2 = await (await call(A, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80 })).json() as any;
   assert.equal((await call(A, 'POST', `/api/enrollments/${run2.id}/turn`, { message: 'hi' })).status, 200);
-  recordUsage(A, 'opus', { input: 0, cached: 0, output: 1_000_000 });
+  recordUsage(A, 'opus', { input: 0, written: 0, cached: 0, output: 1_000_000 });
   assert.equal((await call(A, 'POST', `/api/enrollments/${run2.id}/turn`, { message: 'hi' })).status, 402);
   assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: A, credits: 100000 })).status, 200);
   assert.equal((await call(A, 'POST', `/api/enrollments/${run2.id}/turn`, { message: 'hi' })).status, 200);
@@ -209,7 +254,7 @@ test('a team out of credits stops its members, and a build pauses before the nex
   const b = await (await call(lead2, 'POST', '/api/builds', { title: 'Paused', description: 'SLOW', category: 'c' })).json() as any;
   await (await call(lead2, 'POST', `/api/builds/${b.id}/turn`, { message: 'OUTLINE please' })).text();
   assert.equal((await call(lead2, 'POST', `/api/builds/${b.id}/approve`)).status, 200);
-  recordUsage(lead2, 'opus', { input: 0, cached: 0, output: 1_000_000 });     // runs out while the course unit is being written
+  recordUsage(lead2, 'opus', { input: 0, written: 0, cached: 0, output: 1_000_000 });     // runs out while the course unit is being written
   let build = getBuild(b.id)!;
   for (let i = 0; i < 100 && build.phase === 'generating'; i++) { await new Promise((r) => setTimeout(r, 25)); build = getBuild(b.id)!; }
   assert.equal(build.phase, 'stopped');

@@ -45,7 +45,8 @@ export function parseClaudeLine(line: string): EngineEvent[] {
     const last = Array.isArray(u.iterations) ? u.iterations[u.iterations.length - 1] : undefined;
     const usage: EngineEvent = {
       type: 'usage',
-      input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+      input: u.input_tokens ?? 0,
+      written: u.cache_creation_input_tokens ?? 0,
       cached: u.cache_read_input_tokens ?? 0,
       output: u.output_tokens ?? 0,
     };

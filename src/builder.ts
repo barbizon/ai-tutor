@@ -10,6 +10,7 @@ import {
 } from './builds.ts';
 import type { Build, BuildComment, Unit } from './builds.ts';
 import { outOfCredits } from './credits.ts';
+import type { Tokens } from './credits.ts';
 import { recordUsage } from './usage.ts';
 import { getUser } from './users.ts';
 import { getRunner } from './engines/index.ts';
@@ -139,10 +140,10 @@ export function buildTaskMessage(b: Build, mode: Exclude<Mode, 'interview'>, uni
 
 type Call = { ok: boolean; sessionId: string | null; text: string; error: string | null };
 
-function addUsage(bid: string, u: Build['usage']): void {
+function addUsage(bid: string, u: Tokens): void {
   const b = getBuild(bid);
   if (!b) return;
-  b.usage = { input: b.usage.input + u.input, cached: b.usage.cached + u.cached, output: b.usage.output + u.output };
+  b.usage = { input: b.usage.input + u.input + u.written, cached: b.usage.cached + u.cached, output: b.usage.output + u.output };
   saveBuild(b);
 }
 
@@ -150,7 +151,7 @@ async function callEngine(b: Build, mode: Mode, unitId: string | undefined, mess
                           signal: AbortSignal, onEvent: (e: EngineEvent) => void): Promise<Call> {
   let reply = '';
   let error: string | null = null;
-  const usage = { input: 0, cached: 0, output: 0 };
+  const usage = { input: 0, written: 0, cached: 0, output: 0 };
   const r = await getRunner('claude')({
     enrollmentId: b.id, cwd: buildDir(b.id), systemPrompt: buildSystemPrompt(b, mode), message, model: b.model, sessionId, signal,
     mcp: { name: 'builder', script: `${ROOT}/src/builder-mcp.ts`, tools: BUILDER_TOOL_NAMES,
@@ -159,7 +160,7 @@ async function callEngine(b: Build, mode: Mode, unitId: string | undefined, mess
     onEvent: (e) => {
       if (e.type === 'text') reply += e.delta;
       if (e.type === 'error') error = e.message;
-      if (e.type === 'usage') { usage.input += e.input; usage.cached += e.cached; usage.output += e.output; }
+      if (e.type === 'usage') { usage.input += e.input; usage.written += e.written; usage.cached += e.cached; usage.output += e.output; }
       onEvent(e);
     },
   });

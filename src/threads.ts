@@ -71,7 +71,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   const events: EngineEvent[] = [];
   let text = '';
   let error: string | null = null;
-  let usage = { input: 0, cached: 0, output: 0 };
+  let usage = { input: 0, written: 0, cached: 0, output: 0 };
   const model = thread.mode === 'grade' ? getSettings().gradingModel : getSettings().tutorModel;
   const result = await getRunner(start.engine)({
     enrollmentId: eid, threadId: tid, tools: THREAD_TOOLS[thread.mode], cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
@@ -80,7 +80,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
       events.push(e);
       if (e.type === 'text') text += e.delta;
       if (e.type === 'error') error = e.message;
-      if (e.type === 'usage') usage = { input: e.input, cached: e.cached, output: e.output };
+      if (e.type === 'usage') usage = { input: e.input, written: e.written, cached: e.cached, output: e.output };
       onEvent(e);
     },
   });
@@ -107,7 +107,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   p.lastActivityAt = now;
   if (result.ok) {
     p.tokens = {
-      input: p.tokens.input + usage.input, cached: (p.tokens.cached ?? 0) + usage.cached, output: p.tokens.output + usage.output,
+      input: p.tokens.input + usage.input + usage.written, cached: (p.tokens.cached ?? 0) + usage.cached, output: p.tokens.output + usage.output,
     };
   }
   saveProgress(p);

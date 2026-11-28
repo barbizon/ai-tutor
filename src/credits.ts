@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { dataDir } from './paths.ts';
 import { getSettings } from './settings.ts';
-import type { Plan } from './settings.ts';
+import type { Plan, Rates } from './settings.ts';
 import { effectivePerms, isTeamAdmin } from './access.ts';
 import { businessOf, getBusiness } from './business.ts';
 import { getUser, readJson, setUserPlan, writeJson } from './users.ts';
@@ -14,7 +14,7 @@ import type { User } from './users.ts';
 // (for the alert percentage); every change is a line in wallet-history.jsonl.
 export type Wallet = { balance: number; lastAdded: number; topUpAt: string | null };
 export type Kind = 'free' | 'plan' | 'gift' | 'use';
-export type Tokens = { input: number; cached: number; output: number };
+export type Tokens = { input: number; written: number; cached: number; output: number };   // new input, cache writes, cache reads, output
 export type CreditRequest = { id: string; walletKey: string; userId: string; plan: Plan; at: string; status: 'pending' | 'approved' | 'declined'; handledAt?: string };
 
 export class CreditError extends Error {
@@ -30,11 +30,15 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
 const userKey = (userId: string) => `user:${userId}`;
 const teamKey = (teamId: string) => `team:${teamId}`;
 
-// credits for one turn: our cost from the model's rates (an empty rate counts as 0), times the margin, in cents
+// our cost of one turn in USD, from the model's four rates
+export function costFor(r: Rates | undefined, t: Tokens): number {
+  return r ? (t.input * r.input + t.written * r.written + t.cached * r.cached + t.output * r.output) / 1e6 : 0;
+}
+
+// credits for one turn: our cost plus the markup, in cents
 export function creditsFor(model: string, t: Tokens): number {
-  const r = getSettings().rates[model];
-  const cost = ((t.input * (r?.input ?? 0)) + (t.cached * (r?.cached ?? 0)) + (t.output * (r?.output ?? 0))) / 1e6;
-  return round2(cost * getSettings().margin * 100);
+  const s = getSettings();
+  return round2(costFor(s.rates[model], t) * (1 + s.markupPercent / 100) * 100);
 }
 
 const readWallets = () => readJson<Record<string, Wallet>>(walletsFile(), {});
@@ -58,7 +62,7 @@ function walletOf(key: string, freeStartUsd: number): Wallet {
   const w = readWallets()[key];
   if (w) return w;
   writeJson(walletsFile(), { ...readWallets(), [key]: EMPTY });
-  const credits = round2(freeStartUsd * getSettings().margin * 100);
+  const credits = round2(freeStartUsd * 100);
   return credits > 0 ? change(key, credits, 'free') : EMPTY;
 }
 

@@ -115,6 +115,6 @@ test('the main page lists the 2 latest courses without sign-in and leaves archiv
 
 test('the main page gets the plans and the free start credits without sign-in', async () => {
   const d = await (await call(null, 'GET', '/api/public-plans')).json() as any;
-  assert.equal(d.freeCredits, 30);                       // $0.10 of AI cost × margin 3 × 100
+  assert.equal(d.freeCredits, 30);                       // $0.30 of credits × 100
   assert.deepEqual(d.plans.map((p: any) => p.name), ['Starter', 'Plus', 'Pro']);
 });

@@ -1,6 +1,6 @@
 // context: the prompt size of the turn's last API call (the real session size); absent when the engine does not report it
 export type EngineEvent = { type: 'text'; delta: string } | { type: 'tool'; name: string }
-  | { type: 'usage'; input: number; cached: number; output: number; context?: number } | { type: 'session'; id: string } | { type: 'error'; message: string };
+  | { type: 'usage'; input: number; written: number; cached: number; output: number; context?: number } | { type: 'session'; id: string } | { type: 'error'; message: string };
 
 // mcp and builtinTools replace the tutor's MCP server and the empty built-in tool list (the course builder uses them)
 export type TurnOptions = { enrollmentId: string; cwd: string; systemPrompt: string; message: string;
