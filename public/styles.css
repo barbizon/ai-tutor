@@ -1189,7 +1189,8 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .land-plan:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .land-plan.free { background: color-mix(in srgb, var(--teal) 14%, var(--surface)); }
 .land-plan.free:has(input:checked) { background: color-mix(in srgb, var(--teal) 14%, var(--surface)); border-color: var(--accent); }
-.land-plan-note { margin: 6px 0 0; font-size: 12px; }
+.land-plan-foot { margin: 6px 0 0; font-size: 12.5px; line-height: 1.4; }
+.land-plan-note { font-size: 12px; }
 .land-plan-credits { font-family: var(--heading); font-weight: 700; font-size: 17px; color: var(--accent-strong); }
 @media (max-width: 760px) { .land-plans { grid-template-columns: 1fr; text-align: center; padding: 16px 12px; } .land-plan-list { grid-template-columns: repeat(2, 1fr); } }
 /* plans and Aura side by side on wide screens, each with its heading above */
@@ -1205,7 +1206,7 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
   .land-row .land-mood img { width: 52px; height: 52px; }
 }
 /* laptop height: trim the main page so it fits one screen */
-@media (min-width: 1100px) and (max-height: 860px) {
+@media (min-width: 1100px) and (max-height: 940px) {
   .land-page { gap: 10px; padding: 10px 16px; }
   .land-hero { padding-top: 18px; padding-bottom: 18px; grid-template-columns: 1fr minmax(200px, 300px) 390px; }
   .land-form { max-width: 390px; padding: 20px 26px; gap: 8px; }
@@ -1240,7 +1241,7 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .plan-estimate { font-size: 13.5px; }
 .plan-card:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 .estimate-line { min-height: 1.4em; margin: 0 0 20px; font-size: 15px; color: var(--muted, inherit); }
-.land-plan-pick .estimate-line { margin: 10px 0 0; font-size: 14px; }
+.land-plan-pick .estimate-line { margin: 0; font-size: inherit; min-height: 0; }
 .credit-custom { display: grid; gap: 10px; }
 .custom-row { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 16px; }
 .custom-row label { display: grid; gap: 4px; }

@@ -71,7 +71,7 @@ function showEnter() {
 
   // plans: start free, then buy credits as you go (filled from the server, public)
   const plans = el('section', { class: 'land-plans', hidden: true });
-  const hint = el('p', { class: 'estimate-line' });
+  const hint = el('span', { class: 'estimate-line' });
   fetch('/api/public-plans').then((r) => r.ok ? r.json() : null).then((d) => {
     if (!d) return;
     plans.replaceChildren(
@@ -82,8 +82,7 @@ function showEnter() {
           ...[{ id: 'free', name: 'Free start', credits: d.freeCredits }, ...d.plans].map((p) => el('label', { class: 'land-plan' + (p.id === 'free' ? ' free' : '') },
             el('input', { type: 'radio', name: 'plan', value: p.id, checked: p.id === planId, onchange: () => { planId = p.id; hint.textContent = estimateSentence(p.credits, p.id === 'free' ? d.freeEstimates : p.estimates, d.repliesPerLesson); } }),
             el('strong', {}, p.name), el('span', { class: 'land-plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('span', { class: 'muted' }, p.id === 'free' ? 'on sign-up' : planPriceText(p))))),
-        hint,
-        el('p', { class: 'muted land-plan-note' }, 'Already a member? Your credits stay as they are.')));
+        el('p', { class: 'land-plan-foot' }, hint, el('span', { class: 'muted land-plan-note' }, ' Already a member? Your credits stay as they are.'))));
     hint.textContent = estimateSentence(d.freeCredits, d.freeEstimates, d.repliesPerLesson);
     plans.hidden = false;
   }).catch(() => {});
