@@ -1,4 +1,5 @@
-import { signIn } from '../src/users.ts';
+import { changePerms, signIn } from '../src/users.ts';
+import { createBusiness, joinBusiness, listBusinesses } from '../src/business.ts';
 
 // Signs a test user in and makes every fetch() to `base` carry their cookie, so route tests need no per-call headers.
 // Call it after AI_TUTOR_DATA and the courses are set: the first user owns every existing course.
@@ -11,4 +12,12 @@ export function signedIn(base: string, email = 'test@example.com') {
     return real(input, { ...init, headers });
   };
   return user;
+}
+
+// a Team Author needs a team, so the authors of a test file share one
+export function makeAuthor(userId: string): void {
+  const team = listBusinesses()[0];
+  if (!team) { createBusiness('Authors', userId); return; }
+  joinBusiness(team.inviteCode, userId);
+  changePerms(userId, ['teamAuthor']);
 }

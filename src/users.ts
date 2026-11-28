@@ -5,13 +5,17 @@ import { dataDir } from './paths.ts';
 import { listCourses } from './courses.ts';
 import { deleteEnrollment, listEnrollments, saveProgress } from './enrollment.ts';
 import { listBuilds, saveBuild } from './builds.ts';
-import { dropFromBusiness } from './business.ts';
+import { businessOf, dropFromBusiness } from './business.ts';
 
-export type Role = 'learner' | 'author' | 'admin';
-export const ROLES: readonly Role[] = ['learner', 'author', 'admin'];
+// Permissions combine. Learner is platform-wide; the team ones mean the user's own team and are ignored while they have none.
+// admin stands alone: it overrides the rest.
+export type Perm = 'learner' | 'teamLearner' | 'teamAuthor' | 'teamAdmin';
+export const PERMS: readonly Perm[] = ['learner', 'teamLearner', 'teamAuthor', 'teamAdmin'];
+export const TEAM_PERMS: readonly Perm[] = ['teamLearner', 'teamAuthor', 'teamAdmin'];
+export type Perms = { [P in Perm]?: true };
 
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
-export type User = { id: string; name: string; email: string; createdAt: string; role: Role; blocked?: true; tokenAllowance?: number; courseLimit?: number; createLimit?: number };
+export type User = { id: string; name: string; email: string; createdAt: string; perms: Perms; admin?: true; blocked?: true; tokenAllowance?: number; courseLimit?: number; createLimit?: number };
 
 export class UserError extends Error {
   status: number;
@@ -32,14 +36,29 @@ export function writeJson(p: string, v: unknown): void {
   fs.writeFileSync(p, JSON.stringify(v, null, 2));
 }
 
-// a user stored before groups existed: admin: true is an admin, an owner of a course is an author, anyone else a learner;
-// the role is written back with the next save, which also drops the old admin field
-type StoredUser = Omit<User, 'role'> & { role?: Role; admin?: true };
+// a user stored before permissions existed has a role (or admin: true) instead of perms: everyone is a learner, a team member
+// a team learner, a business admin a team admin, a course owner in a team a team author; the perms are written with the next save
+type StoredUser = Omit<User, 'perms'> & { perms?: Perms; role?: string };
+type StoredBusiness = { members: string[]; admins?: string[] };
+
+function migrate(u: StoredUser, teams: StoredBusiness[], owners: Set<string>): User {
+  const { role, ...rest } = u;
+  const admin = u.admin === true || role === 'admin';
+  const { admin: _, ...plain } = rest;
+  if (u.perms) return { ...plain, perms: u.perms, ...(admin ? { admin: true as const } : {}) };
+  const team = teams.find((t) => t.members.includes(u.id));
+  const perms: Perms = { learner: true };
+  if (team) perms.teamLearner = true;
+  if (team?.admins?.includes(u.id)) perms.teamAdmin = true;
+  if (team && owners.has(u.id)) perms.teamAuthor = true;
+  return { ...plain, perms, ...(admin ? { admin: true as const } : {}) };
+}
 
 export function listUsers(): User[] {
   const stored = readJson<StoredUser[]>(usersFile(), []);
+  const teams = readJson<StoredBusiness[]>(path.join(dataDir(), 'businesses.json'), []);
   const owners = new Set(Object.values(courseOwners()));
-  return stored.map(({ admin, ...u }) => ({ ...u, role: u.role ?? (admin ? 'admin' : owners.has(u.id) ? 'author' : 'learner') }));
+  return stored.map((u) => migrate(u, teams, owners));
 }
 
 export function getUser(id: string | undefined): User | null {
@@ -57,7 +76,7 @@ export function signIn(name: string, email: string): User {
   const known = users.find((u) => u.email === key);
   if (known) return known;
   const user: User = { id: crypto.randomBytes(5).toString('hex'), name: name.trim(), email: key, createdAt: new Date().toISOString(),
-    role: users.length === 0 ? 'admin' : 'learner' };       // the first user of an install is its admin, everyone after is a learner
+    perms: { learner: true }, ...(users.length === 0 ? { admin: true as const } : {}) };       // the first user of an install is its admin, everyone after is a learner
   writeJson(usersFile(), [...users, user]);
   if (users.length === 0) claimExisting(user.id);
   return user;
@@ -68,19 +87,43 @@ const saveUsers = (users: User[]) => writeJson(usersFile(), users);
 // server start: an install without an admin (made before admins existed) gets its earliest user as admin
 export function ensureAdmin(): void {
   const users = listUsers();
-  if (!users.length || users.some((u) => u.role === 'admin')) return;
+  if (!users.length || users.some((u) => u.admin)) return;
   const first = [...users].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-  saveUsers(users.map((u) => u === first ? { ...u, role: 'admin' as const } : u));
+  saveUsers(users.map((u) => u === first ? { ...u, admin: true as const } : u));
 }
 
-export function setRole(userId: string, role: Role): void {
+// the team perms a user has only count inside a team
+export const teamPermsOf = (u: User): Perms => ({ ...(u.perms.teamLearner ? { teamLearner: true as const } : {}), ...(u.perms.teamAuthor ? { teamAuthor: true as const } : {}), ...(u.perms.teamAdmin ? { teamAdmin: true as const } : {}) });
+
+// replaces the user's permissions; team perms of someone without a team are dropped, a team keeps a Team Admin, the platform an Admin
+export function setPerms(userId: string, perms: Perms, admin: boolean): void {
   const users = listUsers();
-  if (role !== 'admin' && getUser(userId)?.role === 'admin' && users.filter((u) => u.role === 'admin').length === 1) throw new UserError(409, 'There must be at least one admin.');
-  saveUsers(users.map((u) => u.id === userId ? { ...u, role } : u));
+  const user = users.find((u) => u.id === userId)!;
+  const team = businessOf(userId);
+  const next: Perms = {};
+  for (const p of PERMS) if (perms[p] && (p === 'learner' || team)) next[p] = true;
+  if (!admin && user.admin && users.filter((u) => u.admin).length === 1) throw new UserError(409, 'There must be at least one admin.');
+  if (team && user.perms.teamAdmin && !next.teamAdmin && !team.members.some((m) => m !== userId && getUser(m)?.perms.teamAdmin)) throw new UserError(409, 'A team needs at least one Team Admin.');
+  saveUsers(users.map((u) => {
+    if (u.id !== userId) return u;
+    const { admin: _, ...rest } = u;
+    return { ...rest, perms: next, ...(admin ? { admin: true as const } : {}) };
+  }));
+}
+
+// adds or removes some perms, leaving the others; for joining, creating and leaving a team
+export function changePerms(userId: string, add: Perm[], remove: Perm[] = []): void {
+  saveUsers(listUsers().map((u) => {
+    if (u.id !== userId) return u;
+    const perms = { ...u.perms };
+    for (const p of remove) delete perms[p];
+    for (const p of add) perms[p] = true;
+    return { ...u, perms };
+  }));
 }
 
 export function setBlocked(userId: string, on: boolean): void {
-  if (on && getUser(userId)?.role === 'admin') throw new UserError(400, 'Make them a learner or author first.');
+  if (on && getUser(userId)?.admin) throw new UserError(400, 'Take their admin permission away first.');
   saveUsers(listUsers().map((u) => {
     if (u.id !== userId) return u;
     const { blocked: _, ...rest } = u;
@@ -113,7 +156,7 @@ export function renameUser(userId: string, name: string): void {
 // removes the user and their runs; their courses and builds pass to the acting admin
 export function deleteUser(userId: string, actingAdminId: string): void {
   if (userId === actingAdminId) throw new UserError(400, 'You cannot delete yourself.');
-  if (getUser(userId)?.role === 'admin' && listUsers().filter((u) => u.role === 'admin').length === 1) throw new UserError(409, 'There must be at least one admin.');
+  if (getUser(userId)?.admin && listUsers().filter((u) => u.admin).length === 1) throw new UserError(409, 'There must be at least one admin.');
   for (const p of listEnrollments()) if (p.userId === userId) deleteEnrollment(p.id);
   for (const b of listBuilds()) if (b.userId === userId) saveBuild({ ...b, userId: actingAdminId });
   const owners = courseOwners();
@@ -140,9 +183,25 @@ export function setCourseOwner(courseId: string, userId: string): void {
   writeJson(ownersFile(), { ...courseOwners(), [courseId]: userId });
 }
 
+// course-teams.json: courseId -> team id; a course missing there is public
+const teamsFile = () => path.join(dataDir(), 'course-teams.json');
+export const courseTeams = () => readJson<Record<string, string>>(teamsFile(), {});
+
+export function setCourseTeam(courseId: string, teamId: string | null): void {
+  const { [courseId]: _, ...rest } = courseTeams();
+  writeJson(teamsFile(), teamId ? { ...rest, [courseId]: teamId } : rest);
+}
+
+// the team is gone: its courses become public
+export function releaseTeamCourses(teamId: string): void {
+  const rest = Object.fromEntries(Object.entries(courseTeams()).filter(([, t]) => t !== teamId));
+  writeJson(teamsFile(), rest);
+}
+
 export function removeCourseOwner(courseId: string): void {
   const { [courseId]: _, ...rest } = courseOwners();
   writeJson(ownersFile(), rest);
+  setCourseTeam(courseId, null);
 }
 
 // archived courses are hidden from the catalog; runs already started keep working

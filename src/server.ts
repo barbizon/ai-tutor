@@ -23,8 +23,9 @@ import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
 import { readPeriods } from './study-time.ts';import { addComment, ratingOf, setRating } from './feedback.ts';
-import { COOKIE, ROLES, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setLimits, setRole, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
-import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
+import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
+import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms } from './business.ts';
+import { canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, visibility } from './access.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
 import { certificateJson } from './certificate.ts';
 import { courseIdOf, exportCourse, installCourse } from './course-file.ts';
@@ -87,22 +88,31 @@ function validate(s: Settings): { passMark?: number } {
   return out;
 }
 
+// a course the user cannot see is a missing course; one they see but may not manage is 403
 function requireOwner(courseId: string, user: User): void {
-  if (user.role !== 'admin' && courseOwners()[courseId] !== user.id) throw new HttpError(403, 'not-owner');
+  if (!canOpen(user, courseId)) throw new HttpError(404, 'course not found');
+  if (!canManage(user, courseId)) throw new HttpError(403, 'not-owner');
 }
 
-// the Course builder and Upload course are for authors and admins
+// the Course builder and Upload course are for Team Authors and Admins
 function requireAuthor(user: User): void {
-  if (user.role === 'learner') throw new HttpError(403, 'not-author');
+  if (!canAuthor(user)) throw new HttpError(403, 'not-author');
 }
 
 // 409 course-limit / 403 create-limit with the limit, so the page can say it in words
-function refuse(res: http.ServerResponse, e: { status: number; error: string; limit: number; other: boolean }): void {
-  send(res, e.status, { error: e.error, limit: e.limit, other: e.other });
+function refuse(res: http.ServerResponse, e: { status: number; error: string; limit: number }): void {
+  send(res, e.status, { error: e.error, limit: e.limit });
 }
 
 function courseOr404(id: string) {
   try { return loadCourse(id); } catch { throw new HttpError(404, 'course not found'); }
+}
+
+// a course the user can see or already has a run of
+function openCourseOr404(id: string, user: User) {
+  const course = courseOr404(id);
+  if (!canOpen(user, id)) throw new HttpError(404, 'course not found');
+  return course;
 }
 
 // a run that is not the current user's does not exist for them
@@ -134,9 +144,12 @@ function ownerJson(userId: string | undefined) {
 function listJson(user: User) {
   const owners = courseOwners();
   const archived = archivedCourses();
-  // archived courses stay for those who can edit them and for those with a run; the catalog screen hides them from the rest
-  return listCourses().filter((c) => !archived[c.id] || user.role === 'admin' || owners[c.id] === user.id || runsOf(c.id, user.id).length).map((c) => ({
-    archived: !!archived[c.id], owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: user.role === 'admin' || owners[c.id] === user.id,
+  const visible = visibility(user);
+  const teams = courseTeams();
+  // hidden courses and archived ones stay for those who can edit them and for those with a run; the catalog screen hides them from the rest
+  return listCourses().filter((c) => (visible(c.id) || runsOf(c.id, user.id).length) && (!archived[c.id] || canManage(user, c.id) || runsOf(c.id, user.id).length)).map((c) => ({
+    archived: !!archived[c.id], visible: visible(c.id), team: teams[c.id] ? { id: teams[c.id], name: getBusiness(teams[c.id])?.name ?? '' } : null,
+    owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: canManage(user, c.id),
     id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
@@ -362,14 +375,20 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
     const r = publishBuild(bid);
     if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
-    if (b.kind === 'new') setCourseOwner(b.courseId, user.id);
+    if (b.kind === 'new') claimCourse(b.courseId, user);
     return send(res, 200, r);
   }
   throw new HttpError(404, 'not found');
 }
 
+// a new course belongs to its creator, and to their team unless a platform Admin made it (then it is public)
+function claimCourse(courseId: string, user: User): void {
+  setCourseOwner(courseId, user.id);
+  setCourseTeam(courseId, newCourseTeam(user));
+}
+
 const BLOCKED = { error: 'blocked' };
-const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, role: u.role, ...(u.role === 'admin' ? { admin: true } : {}), tokens: tokensOf(u) });
+const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, perms: effectivePerms(u), canAuthor: canAuthor(u), ...(u.admin ? { admin: true } : {}), tokens: tokensOf(u) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -403,9 +422,12 @@ async function handleSession(req: http.IncomingMessage, res: http.ServerResponse
 function businessJson(userId: string) {
   const b = businessOf(userId);
   if (!b) return null;
-  const admin = b.admins.includes(userId);
+  const u = getUser(userId)!;
+  const admin = isTeamAdmin(u);
   const archived = archivedCourses();
-  const assigned = assignedJson(b).filter((a) => !archived[a.courseId] || runsOf(a.courseId, userId).length);   // nobody new starts an archived course
+  const visible = visibility(u);
+  // nobody new starts an archived course, and a course the member cannot see is not theirs to start
+  const assigned = assignedJson(b).filter((a) => (!archived[a.courseId] || runsOf(a.courseId, userId).length) && (visible(a.courseId) || runsOf(a.courseId, userId).length));
   return { id: b.id, name: b.name, role: admin ? 'admin' : 'member', ...(admin ? { inviteCode: formatCode(b.inviteCode) } : {}), assigned };
 }
 
@@ -430,22 +452,24 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
     return send(res, 200, { ok: true });
   }
 
-  // everything below is for the admins of the caller's own business
+  // everything below is for the Team Admins of the caller's own business
   const b = businessOf(user.id);
-  if (!b || !b.admins.includes(user.id)) throw new HttpError(403, 'not-admin');
+  if (!b || !isTeamAdmin(user)) throw new HttpError(403, 'not-admin');
   if (sub === 'team' && method === 'GET') return send(res, 200, teamJson(b));
   if (sub === 'invite' && uid === 'reset' && method === 'POST') { resetCode(b); return send(res, 200, businessJson(user.id)); }
   if (sub === 'assigned' && method === 'PUT') {
     const { courseIds } = await readJson(req);
-    const known = new Set(listCourses().map((c) => c.id));
-    if (!Array.isArray(courseIds) || courseIds.some((c) => typeof c !== 'string' || !known.has(c))) throw new HttpError(400, 'courseIds must be existing course ids');
+    // a Team Admin assigns the team's own courses (ones assigned before stay assignable)
+    const teams = courseTeams();
+    const known = new Set(listCourses().map((c) => c.id).filter((c) => teams[c] === b.id || b.assigned.includes(c)));
+    if (!Array.isArray(courseIds) || courseIds.some((c) => typeof c !== 'string' || !known.has(c))) throw new HttpError(400, 'courseIds must be courses of your team');
     setAssigned(b, courseIds);
     return send(res, 200, businessJson(user.id));
   }
   if (sub === 'members' && uid) {
     if (!b.members.includes(uid)) throw new HttpError(404, 'member not found');
     if (method === 'GET' && !action) return send(res, 200, memberJson(b, uid));
-    if (method === 'POST' && action === 'admin') { makeAdmin(b, uid); return send(res, 200, { ok: true }); }
+    if (method === 'POST' && action === 'perms') { setMemberPerms(b, uid, permsFrom(await readJson(req))); return send(res, 200, { ok: true }); }
     if (method === 'POST' && action === 'remove') {
       if (uid === user.id) throw new HttpError(400, 'use leave to remove yourself');
       removeMember(b, uid);
@@ -453,6 +477,13 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
     }
   }
   throw new HttpError(404, 'not found');
+}
+
+// the team perms of a request body, each a boolean
+function permsFrom(body: any): { teamLearner: boolean; teamAuthor: boolean; teamAdmin: boolean } {
+  const p = body?.perms;
+  if (!p || typeof p !== 'object' || (['teamLearner', 'teamAuthor', 'teamAdmin'] as const).some((k) => typeof p[k] !== 'boolean')) throw new HttpError(400, 'perms must give teamLearner, teamAuthor and teamAdmin as true or false');
+  return { teamLearner: p.teamLearner, teamAuthor: p.teamAuthor, teamAdmin: p.teamAdmin };
 }
 
 const scanJson = (s: Scan | null) => ({ ...s, available: availableModels(s) });
@@ -464,7 +495,7 @@ const cleanName = (name: unknown, what: string): string => {
 
 // platform admins: every user and company
 async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, parts: string[], user: User): Promise<void> {
-  if (user.role !== 'admin') throw new HttpError(403, 'not-admin');
+  if (!user.admin) throw new HttpError(403, 'not-admin');
   const [, , sub, id, action, uid] = parts;
   const method = req.method;
   if (sub === 'users') {
@@ -482,10 +513,10 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       setLimits(id, courseLimit, createLimit);
       return send(res, 200, { ok: true });
     }
-    if (action === 'role' && method === 'POST') {
-      const { role } = await readJson(req);
-      if (!ROLES.includes(role)) throw new HttpError(400, 'role must be learner, author or admin');
-      setRole(id, role);
+    if (action === 'perms' && method === 'POST') {
+      const { perms, admin } = await readJson(req);
+      if (!perms || typeof perms !== 'object' || typeof admin !== 'boolean' || PERMS.some((p) => typeof perms[p] !== 'boolean')) throw new HttpError(400, 'perms must give every permission as true or false, and admin too');
+      setPerms(id, Object.fromEntries(PERMS.filter((p) => perms[p]).map((p) => [p, true])), admin);
       return send(res, 200, { ok: true });
     }
     if (action === 'block' && method === 'POST') {
@@ -502,9 +533,9 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       const b = await readJson(req);
       for (const k of ['tutorModel', 'gradingModel', 'builderModel'] as const) if (!MODELS.includes(b[k])) throw new HttpError(400, `${k} must be ${MODELS.join(', ')}`);
       if (!Number.isFinite(b.monthlyTokens) || b.monthlyTokens < 0) throw new HttpError(400, 'monthlyTokens must be a number');
-      for (const k of ['learnerCourseLimit', 'authorCourseLimit', 'authorCreateLimit'] as const) if ((b[k] ?? null) !== null && (!Number.isInteger(b[k]) || b[k] < 0)) throw new HttpError(400, `${k} must be a whole number or null`);
+      for (const k of ['learnerCourseLimit', 'authorCreateLimit'] as const) if ((b[k] ?? null) !== null && (!Number.isInteger(b[k]) || b[k] < 0)) throw new HttpError(400, `${k} must be a whole number or null`);
       saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens),
-        learnerCourseLimit: b.learnerCourseLimit ?? null, authorCourseLimit: b.authorCourseLimit ?? null, authorCreateLimit: b.authorCreateLimit ?? null });
+        learnerCourseLimit: b.learnerCourseLimit ?? null, authorCreateLimit: b.authorCreateLimit ?? null });
       return send(res, 200, getSettings());
     }
   }
@@ -543,10 +574,11 @@ function deleteCourse(course: Course): void {
   removeCourseOwner(course.id);
 }
 
-// the main page before sign-in: the two courses added last (course.yaml creation time), archived ones left out
+// the main page before sign-in: the two public courses added last (course.yaml creation time), archived and team ones left out
 export function latestCourses(n = 2) {
   const archived = archivedCourses();
-  return listCourses().filter((c) => !archived[c.id])
+  const teams = courseTeams();
+  return listCourses().filter((c) => !archived[c.id] && !teams[c.id])
     .map((c) => ({ c, at: fs.statSync(path.join(c.dir, 'course.yaml')).birthtimeMs }))
     .sort((a, b) => b.at - a.at).slice(0, n)
     .map(({ c }) => ({ id: c.id, title: c.title, icon: c.icon, color: c.color, category: c.category || null,
@@ -564,19 +596,19 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (user.blocked) return send(res, 403, BLOCKED);
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
-  if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(courseOr404(id)), rating: ratingOf(id, user.id) });
+  if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(openCourseOr404(id, user)), rating: ratingOf(id, user.id) });
   // an uploaded course file: a new course is owned by the uploader, an existing one can only be replaced by its owner or an admin
   if (req.method === 'POST' && kind === 'courses' && id === 'upload' && parts.length === 3) {
     requireAuthor(user);
     const body = await readJson(req);
     const courseId = courseIdOf(body);
     const exists = fs.existsSync(path.join(coursesDir(), courseId, 'course.yaml'));
-    if (exists) requireOwner(courseId, user);
+    if (exists && !canManage(user, courseId)) throw new HttpError(403, 'not-owner');
     const over = !exists && checkCreateLimit(user);
     if (over) return refuse(res, over);
     const r = installCourse(body);
     if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
-    if (!exists) setCourseOwner(courseId, user.id);
+    if (!exists) claimCourse(courseId, user);
     return send(res, 200, { courseId, replaced: exists });
   }
   if (req.method === 'GET' && kind === 'courses' && action === 'export' && parts.length === 4) {
@@ -587,7 +619,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   }
   // a downloaded progress file comes back as a new run of this user
   if (req.method === 'POST' && kind === 'courses' && action === 'progress' && parts.length === 4) {
-    const course = courseOr404(id);
+    const course = openCourseOr404(id, user);
     const over = checkCourseLimit(user, course.id);
     if (over) return refuse(res, over);
     const p = importProgress(await readJson(req), course.id, user.id);
@@ -630,7 +662,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
 
   // a new run of a course, for both "Start" and "Start over"
   if (req.method === 'POST' && kind === 'courses' && action === 'enroll') {
-    const course = courseOr404(id);
+    const course = openCourseOr404(id, user);
     if (archivedCourses()[course.id]) return send(res, 409, { error: 'archived' });
     const over = checkCourseLimit(user, course.id);
     if (over) return refuse(res, over);

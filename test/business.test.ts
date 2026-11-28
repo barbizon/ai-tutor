@@ -14,6 +14,8 @@ fs.cpSync(path.join(import.meta.dirname, 'fixtures', 'courses'), process.env.AI_
 const { createServer } = await import('../src/server.ts');
 const { createEnrollment, appendAttempt, saveProgress, recordBeat } = await import('../src/enrollment.ts');
 const { loadCourse } = await import('../src/courses.ts');
+const { setCourseTeam } = await import('../src/users.ts');
+const { listBusinesses } = await import('../src/business.ts');
 
 let server: http.Server;
 let base: string;
@@ -42,6 +44,7 @@ function grade(eid: string, gateId: string, total: number, n = 1) {
     result: { total, critical: false, items: [{ name: 'All', max: 100, earned: total, deductions: [] }] } });
 }
 
+const teamPerms = { perms: { teamLearner: true, teamAuthor: false, teamAdmin: false } };
 let admin: string, member: string, member2: string, outsider: string, code: string;
 
 test('anybody can create a company: they become admin and member, the code looks like XXXX-XXXX', async () => {
@@ -94,7 +97,7 @@ test('the Welcome page can join with a code; a bad code does not create the user
 test('team routes are for admins: members and outsiders get 403', async () => {
   outsider = (await login('Otto', 'otto@nowhere.test')).id;
   const routes: [string, string, unknown?][] = [['GET', '/api/business/team'], ['GET', `/api/business/members/${member}`], ['POST', `/api/business/members/${member}/remove`],
-    ['POST', `/api/business/members/${member}/admin`], ['POST', '/api/business/invite/reset'], ['PUT', '/api/business/assigned', { courseIds: [] }]];
+    ['POST', `/api/business/members/${member}/perms`, teamPerms], ['POST', '/api/business/invite/reset'], ['PUT', '/api/business/assigned', { courseIds: [] }]];
   for (const [m, u, b] of routes) {
     assert.equal(await status(member, m, u, b), 403, `member ${m} ${u}`);
     assert.equal(await status(outsider, m, u, b), 403, `outsider ${m} ${u}`);
@@ -102,9 +105,11 @@ test('team routes are for admins: members and outsiders get 403', async () => {
   assert.equal(await status(null, 'GET', '/api/business/team'), 401);
 });
 
-test('assigned courses must exist', async () => {
+test('only the team\'s own courses can be assigned', async () => {
   assert.equal(await status(admin, 'PUT', '/api/business/assigned', { courseIds: ['nope'] }), 400);
   assert.equal(await status(admin, 'PUT', '/api/business/assigned', { courseIds: 'two-modules' }), 400);
+  assert.equal(await status(admin, 'PUT', '/api/business/assigned', { courseIds: ['two-modules'] }), 400);      // public, not the team's
+  for (const id of ['two-modules', 'boiled-eggs']) setCourseTeam(id, listBusinesses()[0].id);
   const res = await call(admin, 'PUT', '/api/business/assigned', { courseIds: ['two-modules', 'boiled-eggs', 'two-modules'] });
   assert.equal(res.status, 200);
   assert.deepEqual((await res.json() as any).assigned, [{ courseId: 'two-modules', title: 'Two Modules' }, { courseId: 'boiled-eggs', title: 'How to Boil Eggs' }]);
@@ -170,8 +175,8 @@ test('a member\'s study time lists periods of all their runs with the course tit
   assert.equal(periods[0].start, new Date(t).toISOString());
 });
 
-test('make admin, then the new admin can read the team', async () => {
-  assert.equal(await status(admin, 'POST', `/api/business/members/${member}/admin`), 200);
+test('make Team Admin, then the new Team Admin can read the team', async () => {
+  assert.equal(await status(admin, 'POST', `/api/business/members/${member}/perms`, { perms: { teamLearner: true, teamAuthor: false, teamAdmin: true } }), 200);
   assert.equal((await get(member, '/api/business')).role, 'admin');
   assert.equal(await status(member, 'GET', '/api/business/team'), 200);
 });
@@ -183,8 +188,8 @@ test('leave: the only admin must hand over first; the last member closes the com
   const helper = (await login('Hal', 'hal@solo.test', soloCode)).id;
   const res = await call(solo, 'POST', '/api/business/leave');
   assert.equal(res.status, 409);
-  assert.match(((await res.json()) as any).error, /only admin/);
-  await call(solo, 'POST', `/api/business/members/${helper}/admin`);
+  assert.match(((await res.json()) as any).error, /only Team Admin/);
+  await call(solo, 'POST', `/api/business/members/${helper}/perms`, { perms: { teamLearner: true, teamAuthor: false, teamAdmin: true } });
   assert.equal(await status(solo, 'POST', '/api/business/leave'), 200);
   assert.equal(await get(solo, '/api/business'), null);
   assert.equal(await status(helper, 'POST', '/api/business/leave'), 200);        // last member: the company is deleted
@@ -215,7 +220,7 @@ test('admins of another company never see these members', async () => {
   assert.deepEqual(team.members.map((m: any) => m.name), ['Bea']);
   assert.equal(await status(b, 'GET', `/api/business/members/${member}`), 404);
   assert.equal(await status(b, 'POST', `/api/business/members/${member}/remove`), 404);
-  assert.equal(await status(b, 'POST', `/api/business/members/${member}/admin`), 404);
+  assert.equal(await status(b, 'POST', `/api/business/members/${member}/perms`, teamPerms), 404);
   assert.deepEqual((await get(member, '/api/business')).name, 'Acme');
 });
 

@@ -15,8 +15,9 @@ const { createServer } = await import('../src/server.ts');
 const { createEnrollment, getProgress } = await import('../src/enrollment.ts');
 const { createBuild, getBuild } = await import('../src/builds.ts');
 const { loadCourse } = await import('../src/courses.ts');
-const { courseOwners, setCourseOwner, listUsers, ensureAdmin, setRole, deleteUser, UserError } = await import('../src/users.ts');
-const { listBusinesses, getBusiness } = await import('../src/business.ts');
+const { courseOwners, setCourseOwner, listUsers, ensureAdmin, setPerms, deleteUser, UserError } = await import('../src/users.ts');
+const { listBusinesses, getBusiness, adminsOf, businessOf, deleteBusiness } = await import('../src/business.ts');
+const { makeAuthor } = await import('./helpers.ts');
 
 let server: http.Server;
 let base: string;
@@ -36,7 +37,7 @@ const login = async (name: string, email: string, inviteCode?: string) => {
   return (res.headers.get('set-cookie') ?? '').match(/ai_tutor_user=([^;]*)/)?.[1] ?? '';
 };
 const status = async (who: string | null, method: string, url: string, body?: unknown) => (await call(who, method, url, body)).status;
-const admin = (id: string) => listUsers().find((u) => u.id === id)?.role === 'admin';
+const admin = (id: string) => listUsers().find((u) => u.id === id)?.admin === true;
 
 let A: string, B: string, C: string, D: string, code: string;
 
@@ -54,7 +55,7 @@ test('ensureAdmin makes the earliest user admin only when there is none', () => 
   assert.equal(admin(A), true);
   const file = path.join(process.env.AI_TUTOR_DATA!, 'users.json');
   const original = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(file, JSON.stringify(listUsers().map(({ role: _, ...u }) => u)));
+  fs.writeFileSync(file, JSON.stringify(listUsers().map(({ admin: _, perms: __, ...u }) => u)));
   ensureAdmin();
   assert.equal(admin(A), true);
   assert.equal(admin(B), false);
@@ -72,6 +73,7 @@ test('every /api/admin route is 403 not-admin for a plain user', async () => {
 
 test('admins can edit any course: canEdit is true for them, mine stays "I own it"', async () => {
   setCourseOwner('boiled-eggs', B);
+  makeAuthor(B);        // an author needs a team; it is removed again below
   const forA = (await get(A, '/api/courses')).find((c: any) => c.id === 'boiled-eggs');
   assert.equal(forA.mine, false);
   assert.equal(forA.canEdit, true);
@@ -82,6 +84,7 @@ test('admins can edit any course: canEdit is true for them, mine stays "I own it
   assert.equal(await status(A, 'GET', '/api/courses/boiled-eggs/insights'), 200);
   assert.equal(await status(B, 'GET', '/api/courses/steps-demo/insights'), 403);
   assert.equal(await status(A, 'POST', '/api/builds/fill-steps', { courseId: 'boiled-eggs', model: 'sonnet' }) !== 403, true);
+  deleteBusiness(businessOf(B)!);
 });
 
 test('users list: company, courses created, runs, last active', async () => {
@@ -95,14 +98,15 @@ test('users list: company, courses created, runs, last active', async () => {
   assert.equal(rows.find((r: any) => r.id === B).lastActive, null);
 });
 
-test('change groups; the last admin stays', async () => {
-  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/role`, { role: 'admin' }), 200);
+test('change admin; the last admin stays', async () => {
+  const learner = { learner: true, teamLearner: false, teamAuthor: false, teamAdmin: false };
+  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/perms`, { perms: learner, admin: true }), 200);
   assert.equal(admin(B), true);
-  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/role`, { role: 'learner' }), 200);
+  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/perms`, { perms: learner, admin: false }), 200);
   assert.equal(admin(B), false);
-  assert.equal(await status(A, 'POST', `/api/admin/users/${A}/role`, { role: 'author' }), 409);
+  assert.equal(await status(A, 'POST', `/api/admin/users/${A}/perms`, { perms: learner, admin: false }), 409);
   assert.equal(admin(A), true);
-  assert.throws(() => setRole(A, 'learner'), UserError);
+  assert.throws(() => setPerms(A, { learner: true }, false), UserError);
 });
 
 test('rename a user', async () => {
@@ -139,7 +143,7 @@ test('deleting a user removes their runs, passes courses and builds to the admin
   assert.equal(courseOwners()['boiled-eggs'], A);
   assert.ok(!listUsers().some((u) => u.id === B));
   const b = listBusinesses()[0];
-  assert.deepEqual([b.members, b.admins], [[D], [D]]);          // the only admin left: the earliest remaining member takes over
+  assert.deepEqual([b.members, adminsOf(b)], [[D], [D]]);          // the only Team Admin left: the earliest remaining member takes over
   assert.throws(() => deleteUser(A, D), UserError);              // the last admin cannot be deleted
 });
 
@@ -155,7 +159,7 @@ test('deleting the last member removes the company; deleting a company keeps its
 });
 
 test('an admin creates a team with its main user; a user already in a team or a missing name is refused', async () => {
-  const admin = listUsers().find((u) => u.role === 'admin')!.id;
+  const admin = listUsers().find((u) => u.admin)!.id;
   const lead = await login('Lea Lead', 'lea@x.test');
   const plain = await login('Pat Plain', 'pat@x.test');
   assert.equal(await status(plain, 'POST', '/api/admin/companies', { name: 'Nope', adminId: plain }), 403);

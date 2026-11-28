@@ -6,15 +6,15 @@ import type { User } from './users.ts';
 
 // Course limits set by the admin. null = no limit, 0 = none allowed. Admins have no limits.
 
-// how many courses of other people the user may take (a learner: any course)
+// how many courses the user may take (their own never count)
 export function courseLimitOf(u: User): number | null {
-  if (u.role === 'admin') return null;
-  return u.courseLimit ?? (u.role === 'author' ? getSettings().authorCourseLimit : getSettings().learnerCourseLimit);
+  if (u.admin) return null;
+  return u.courseLimit ?? getSettings().learnerCourseLimit;
 }
 
-// how many courses an author may create
+// how many courses a Team Author may create
 export function createLimitOf(u: User): number | null {
-  if (u.role === 'admin') return null;
+  if (u.admin) return null;
   return u.createLimit ?? getSettings().authorCreateLimit;
 }
 
@@ -24,14 +24,14 @@ function takenCourses(u: User): Set<string> {
   return new Set(listEnrollments().filter((p) => p.userId === u.id && !p.binnedAt && owners[p.courseId] !== u.id).map((p) => p.courseId));
 }
 
-export type LimitError = { status: number; error: 'course-limit' | 'create-limit'; limit: number; other: boolean };
+export type LimitError = { status: number; error: 'course-limit' | 'create-limit'; limit: number };
 
 // a new run of a course: refused when it is a new course for the user and they are at their limit
 export function checkCourseLimit(u: User, courseId: string): LimitError | null {
   const limit = courseLimitOf(u);
   if (limit === null || courseOwners()[courseId] === u.id) return null;
   const taken = takenCourses(u);
-  return taken.has(courseId) || taken.size < limit ? null : { status: 409, error: 'course-limit', limit, other: u.role === 'author' };
+  return taken.has(courseId) || taken.size < limit ? null : { status: 409, error: 'course-limit', limit };
 }
 
 // the courses an author owns plus their unpublished new-course builds
@@ -42,5 +42,5 @@ export function createdCount(u: User): number {
 
 export function checkCreateLimit(u: User): LimitError | null {
   const limit = createLimitOf(u);
-  return limit === null || createdCount(u) < limit ? null : { status: 403, error: 'create-limit', limit, other: false };
+  return limit === null || createdCount(u) < limit ? null : { status: 403, error: 'create-limit', limit };
 }

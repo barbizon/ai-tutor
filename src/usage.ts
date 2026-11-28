@@ -28,7 +28,7 @@ export function usedThisMonth(userId: string): number {
 }
 
 // null = unlimited (admins)
-export const allowanceOf = (u: User): number | null => u.role === 'admin' ? null : u.tokenAllowance ?? getSettings().monthlyTokens;
+export const allowanceOf = (u: User): number | null => u.admin ? null : u.tokenAllowance ?? getSettings().monthlyTokens;
 
 export const tokensOf = (u: User) => ({ used: usedThisMonth(u.id), allowance: allowanceOf(u) });
 

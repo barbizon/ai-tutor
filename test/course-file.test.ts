@@ -12,7 +12,8 @@ process.env.AI_TUTOR_FAKE_ENGINE = '1';
 fs.cpSync(path.join(import.meta.dirname, 'fixtures', 'courses'), process.env.AI_TUTOR_COURSES, { recursive: true });
 
 const { createServer } = await import('../src/server.ts');
-const { signIn, setRole, courseOwners } = await import('../src/users.ts');
+const { signIn, courseOwners } = await import('../src/users.ts');
+const { makeAuthor } = await import('./helpers.ts');
 
 let server: http.Server;
 let base: string;
@@ -29,7 +30,7 @@ const call = (who: string, method: string, url: string, body?: unknown) =>
 const admin = signIn('Admin', 'admin@example.com');       // the first user owns every existing course
 const ann = signIn('Ann', 'ann@example.com');
 const bob = signIn('Bob', 'bob@example.com');
-setRole(ann.id, 'author'); setRole(bob.id, 'author');
+makeAuthor(ann.id); makeAuthor(bob.id);
 
 // steps-demo as an upload file under another id
 async function fileAs(id: string) {

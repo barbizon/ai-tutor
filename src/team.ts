@@ -3,6 +3,7 @@ import { readActivity, readRecaps } from './enrollment.ts';
 import { readPeriods } from './study-time.ts';
 import { dashboardJson } from './dashboard.ts';
 import { getUser } from './users.ts';
+import { adminsOf } from './business.ts';
 import type { Business } from './business.ts';
 
 const WEEK_MS = 7 * 86400_000;
@@ -21,7 +22,8 @@ function courseStatus(d: Dash, courseId: string) {
 
 function memberBase(b: Business, userId: string) {
   const u = getUser(userId)!;
-  return { userId, name: u.name, email: u.email, role: b.admins.includes(userId) ? 'admin' as const : 'member' as const, joinedAt: b.joined[userId] ?? u.createdAt };
+  return { userId, name: u.name, email: u.email, role: adminsOf(b).includes(userId) ? 'admin' as const : 'member' as const,
+    perms: { teamLearner: !!u.perms.teamLearner, teamAuthor: !!u.perms.teamAuthor, teamAdmin: !!u.perms.teamAdmin }, joinedAt: b.joined[userId] ?? u.createdAt };
 }
 
 function memberStats(b: Business, userId: string) {

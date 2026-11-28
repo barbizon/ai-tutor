@@ -12,7 +12,8 @@ process.env.AI_TUTOR_FAKE_ENGINE = '1';
 fs.cpSync(path.join(import.meta.dirname, 'fixtures', 'courses'), process.env.AI_TUTOR_COURSES, { recursive: true });
 
 const { createServer } = await import('../src/server.ts');
-const { signIn, setRole, setCourseOwner } = await import('../src/users.ts');
+const { signIn, setCourseOwner } = await import('../src/users.ts');
+const { makeAuthor } = await import('./helpers.ts');
 const { getSettings, saveSettings } = await import('../src/settings.ts');
 
 let server: http.Server;
@@ -26,14 +27,14 @@ after(() => { server.close(); });
 
 const call = (who: string, method: string, url: string, body?: unknown) =>
   fetch(base + url, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { cookie: `ai_tutor_user=${who}` } });
-const settings = (patch: object) => saveSettings({ ...getSettings(), learnerCourseLimit: null, authorCourseLimit: null, authorCreateLimit: null, ...patch });
+const settings = (patch: object) => saveSettings({ ...getSettings(), learnerCourseLimit: null, authorCreateLimit: null, ...patch });
 const enroll = (who: string, course: string) => call(who, 'POST', `/api/courses/${course}/enroll`, { passMark: 80 });
 const build = { title: 'T', description: 'd', category: 'c' };
 
 const admin = signIn('Admin', 'admin@x.test').id;       // owns boiled-eggs and steps-demo
 const learner = signIn('Lea', 'lea@x.test').id;
 const author = signIn('Au', 'au@x.test').id;
-setRole(author, 'author');
+makeAuthor(author);
 
 test('a learner over the learning limit gets 409; a restart is allowed and a binned run frees a slot', async () => {
   settings({ learnerCourseLimit: 1 });
@@ -41,7 +42,7 @@ test('a learner over the learning limit gets 409; a restart is allowed and a bin
   assert.ok(first.id);
   const res = await enroll(learner, 'steps-demo');
   assert.equal(res.status, 409);
-  assert.deepEqual(await res.json(), { error: 'course-limit', limit: 1, other: false });
+  assert.deepEqual(await res.json(), { error: 'course-limit', limit: 1 });
   assert.equal((await enroll(learner, 'boiled-eggs')).status, 200);         // start over of a counted course
   await call(learner, 'POST', `/api/enrollments/${first.id}/bin`);
   const runs = ((await (await call(learner, 'GET', '/api/courses')).json()) as any[]).find((c) => c.id === 'boiled-eggs').runs as any[];
@@ -62,14 +63,14 @@ test('a per-user limit beats the default, and admins have none', async () => {
   assert.equal((await call(admin, 'POST', `/api/admin/users/${learner}/limits`, { courseLimit: -1, createLimit: null })).status, 400);
 });
 
-test('an author has their own learning limit, own courses never count, the learner setting does not apply', async () => {
+test('a Team Author takes courses under the same learning limit, their own courses never count', async () => {
   setCourseOwner('steps-demo', author);
-  settings({ authorCourseLimit: 0, learnerCourseLimit: 5 });
+  settings({ learnerCourseLimit: 0 });
   assert.equal((await enroll(author, 'steps-demo')).status, 200);           // their own course
   const res = await enroll(author, 'boiled-eggs');                          // someone else's
   assert.equal(res.status, 409);
-  assert.deepEqual(await res.json(), { error: 'course-limit', limit: 0, other: true });
-  settings({ authorCourseLimit: 1, learnerCourseLimit: 0 });
+  assert.deepEqual(await res.json(), { error: 'course-limit', limit: 0 });
+  settings({ learnerCourseLimit: 1 });
   assert.equal((await enroll(author, 'boiled-eggs')).status, 200);
 });
 
@@ -77,7 +78,7 @@ test('an author over the create limit gets 403 on a new build and a new upload, 
   settings({ authorCreateLimit: 1 });                                       // the author already owns steps-demo
   const res = await call(author, 'POST', '/api/builds', build);
   assert.equal(res.status, 403);
-  assert.deepEqual(await res.json(), { error: 'create-limit', limit: 1, other: false });
+  assert.deepEqual(await res.json(), { error: 'create-limit', limit: 1 });
   const file = await (await call(author, 'GET', '/api/courses/steps-demo/export')).json() as any;
   const other = { ...file, id: 'copy', files: { ...file.files, 'course.yaml': file.files['course.yaml'].replace('id: steps-demo', 'id: copy') } };
   assert.equal((await call(author, 'POST', '/api/courses/upload', other)).status, 403);
@@ -93,8 +94,8 @@ test('an author over the create limit gets 403 on a new build and a new upload, 
 
 test('the settings PUT checks the limits; empty means no limit', async () => {
   const s = { ...getSettings() };
-  assert.equal((await call(admin, 'PUT', '/api/admin/settings', { ...s, learnerCourseLimit: 3, authorCourseLimit: 0, authorCreateLimit: null })).status, 200);
-  assert.deepEqual([getSettings().learnerCourseLimit, getSettings().authorCourseLimit, getSettings().authorCreateLimit], [3, 0, null]);
+  assert.equal((await call(admin, 'PUT', '/api/admin/settings', { ...s, learnerCourseLimit: 3, authorCreateLimit: null })).status, 200);
+  assert.deepEqual([getSettings().learnerCourseLimit, getSettings().authorCreateLimit], [3, null]);
   assert.equal((await call(admin, 'PUT', '/api/admin/settings', { ...s, learnerCourseLimit: -2 })).status, 400);
   assert.equal((await call(admin, 'PUT', '/api/admin/settings', { ...s, authorCreateLimit: 1.5 })).status, 400);
 });

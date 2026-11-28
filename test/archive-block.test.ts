@@ -13,6 +13,7 @@ fs.cpSync(path.join(import.meta.dirname, 'fixtures', 'courses'), process.env.AI_
 
 const { createServer } = await import('../src/server.ts');
 const { setCourseOwner } = await import('../src/users.ts');
+const { makeAuthor } = await import('./helpers.ts');
 
 let server: http.Server;
 let base: string;
@@ -41,8 +42,8 @@ test('archive: the owner or an admin may, others get 403', async () => {
   ADMIN = await login('Ann', 'ann@x.test');
   OWNER = await login('Bob', 'bob@x.test');
   OTHER = await login('Cat', 'cat@x.test');
-  const ownerId = OWNER;
-  setCourseOwner(ID, ownerId);
+  makeAuthor(OWNER);
+  setCourseOwner(ID, OWNER);
   assert.equal(await status(OTHER, 'POST', `/api/courses/${ID}/archive`), 403);
   assert.equal(await status(OTHER, 'POST', `/api/courses/${ID}/unarchive`), 403);
   assert.equal(await status(OWNER, 'POST', `/api/courses/${ID}/archive`), 200);
@@ -73,11 +74,12 @@ test('block: only admins, not yourself, not an admin', async () => {
   const other = (await (await call(ADMIN, 'GET', '/api/admin/users')).json() as any[]).find((u) => u.email === 'cat@x.test');
   assert.equal(await status(OWNER, 'POST', `/api/admin/users/${other.id}/block`, { on: true }), 403);
   assert.equal(await status(ADMIN, 'POST', `/api/admin/users/${ADMIN}/block`, { on: true }), 400);
-  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/role`, { role: 'admin' });
+  const all = { learner: true, teamLearner: true, teamAuthor: true, teamAdmin: true };
+  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/perms`, { perms: all, admin: true });
   const res = await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/block`, { on: true });
   assert.equal(res.status, 400);
-  assert.equal(((await res.json()) as any).error, 'Make them a learner or author first.');
-  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/role`, { role: 'author' });
+  assert.equal(((await res.json()) as any).error, 'Take their admin permission away first.');
+  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/perms`, { perms: all, admin: false });
 });
 
 test('a blocked user gets 403 blocked everywhere but log off; unblock restores', async () => {
