@@ -38,8 +38,9 @@ function memberStats(b: Business, userId: string) {
     progress: s.gatesTotal ? Math.round((s.gatesPassed / s.gatesTotal) * 100) : 0,
     currentCourse: latest?.title ?? null,
     currentLesson: latest ? latest.position.title ?? 'Completed' : null,
-    // every course the member has started, most recent first
+    // every course the member has started (latest run of each), most recent first
     courses: [...d.courses].sort((x, y) => y.lastActivityAt.localeCompare(x.lastActivityAt))
+      .filter((c, i, all) => all.findIndex((o) => o.courseId === c.courseId) === i)       // a restarted course: its latest run only
       .map((c) => ({ title: c.title, lesson: c.position.id === 'completed' ? 'Completed' : c.position.title ?? '', percent: c.percent })),
     averageGrade: s.averageScore,
     timeOnScreen: seconds(d.courses.map((c) => c.id)),
