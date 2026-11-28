@@ -3,6 +3,9 @@ import path from 'node:path';
 import { dataDir } from './paths.ts';
 import type { Course } from './courses.ts';
 import type { Result, RubricItem } from './grading.ts';
+import { appendPeriod, emptyKinds, kindOf } from './study-time.ts';
+import type { Kinds } from './study-time.ts';
+import { loadCourse } from './courses.ts';
 
 export type Engine = 'claude';
 export type Progress = { id: string;               // enrollment id = directory name, not stored in progress.json
@@ -30,7 +33,9 @@ export type Cause = typeof CAUSES[number];
 export type Correction = { itemId: string; enrollmentId: string; courseId: string; at: string; stepId?: string;
   concept: string; learnerSaid: string; correction: string; cause: Cause };
 // seconds on screen, summed from the console's heartbeats; no history lines
-export type Activity = { total: number; lastBeatAt: number; items: Record<string, { total: number; steps: Record<string, number> }> };
+// open: the study period still running (ms times, seconds per kind); a gap closes it into sessions.jsonl
+export type Activity = { total: number; lastBeatAt: number; items: Record<string, { total: number; steps: Record<string, number> }>;
+  open?: { start: number; end: number; kinds: Kinds } };
 export const BEAT_CAP_S = 45;    // a gap longer than this between two beats is a pause: nothing is counted for it
 export type Recap = { itemId: string; text: string; at: string };
 
@@ -253,6 +258,17 @@ export function recordBeat(eid: string, itemId: string, stepId: string | null, f
   if (stepId) item.steps[stepId] = Math.round(((item.steps[stepId] ?? 0) + add) * 10) / 10;
   a.items[itemId] = item;
   a.total = Math.round((a.total + add) * 10) / 10;
+  // a pause (or the very first beat) closes the open period and starts a new one; a reload inside a period does not split it
+  if (!a.open || a.lastBeatAt === 0 || gap > BEAT_CAP_S) {
+    if (a.open) appendPeriod(eid, a.open.start, a.open.end, a.open.kinds);
+    a.open = { start: now, end: now, kinds: emptyKinds() };
+  }
+  const open = a.open!;
+  if (add > 0) {
+    const kind = kindOf(loadCourse(getProgress(eid)!.courseId), itemId, stepId);
+    open.kinds[kind] = Math.round((open.kinds[kind] + add) * 10) / 10;
+  }
+  open.end = now;
   a.lastBeatAt = now;
   fs.writeFileSync(file(eid, 'activity.json'), JSON.stringify(a));
 }
