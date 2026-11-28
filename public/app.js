@@ -11,34 +11,53 @@ window.addEventListener('pagehide', () => {
   if (activeConsole) navigator.sendBeacon(`/api/enrollments/${activeConsole}/stop`);
 });
 
-// the enter page: name + email, no password; afterwards the page the learner wanted opens
+// the main page before sign-in, laid out like the brand board: a hero banner with the sign-in card, Aura's moods,
+// and the feature band. Name + email, no password; afterwards the page the learner wanted opens.
+const AURA_MOODS = [['teaching', 'Teaching'], ['thinking', 'Thinking'], ['challenging', 'Challenging'], ['evaluating', 'Evaluating'], ['celebrating', 'Celebrating']];
+const FEATURES = [['course', 'Personalized curricula'], ['practice', 'Hands-on practice'], ['progress', 'Rigorous assessment'],
+  ['review', 'Adaptive learning'], ['mastery', 'True mastery']];
+
 function showEnter() {
   const name = el('input', { type: 'text', autocomplete: 'name', placeholder: 'Your name', required: true });
   const email = el('input', { type: 'email', autocomplete: 'email', placeholder: 'you@example.com', required: true });
   const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
   const err = el('div', { class: 'error' });
-  const form = el('form', { class: 'enter-card welcome', onsubmit: async (ev) => {
+  const form = el('form', { class: 'enter-card land-form', onsubmit: async (ev) => {
     ev.preventDefault();
     err.textContent = '';
     try { currentUser = await api('/session', 'POST', { name: name.value, email: email.value, inviteCode: code.value }); route(); }
     catch (x) { err.textContent = x.message; }
   } },
-    el('div', { class: 'welcome-brand' },
+    el('h1', {}, 'Welcome'),
+    el('p', { class: 'muted' }, 'Tell us who you are to start learning.'),
+    el('label', {}, 'Name', name), el('label', {}, 'Email', email),
+    el('label', {}, el('span', {}, 'Company invite code ', el('span', { class: 'optional' }, '(optional)')), code), err,
+    el('button', { class: 'primary', type: 'submit' }, 'Continue'),
+    el('p', { class: 'muted enter-note' }, 'No password — your email just keeps your progress yours.'));
+
+  const hero = el('section', { class: 'land-hero' },
+    el('div', { class: 'land-brand' },
       el('div', { class: 'brand-lockup' },
         el('img', { class: 'brand-mark-big', src: '/brand/animated-mark.svg', alt: 'Maestrivo logo', width: 150, height: 120 }),
         el('span', { class: 'brand-name' }, BRAND.name)),
       el('p', { class: 'tagline' }, BRAND.tagline, el('span', { class: 'tag-word' }, BRAND.tagWord)),
-      el('p', { class: 'muted subline' }, BRAND.subline),
-      el('img', { class: 'aura-hero', src: '/brand/aura/hero.png', alt: 'Aura, the Maestrivo mentor', width: 160, height: 140 })),
-    el('div', { class: 'welcome-form' },
-      el('h1', {}, 'Welcome'),
-      el('p', { class: 'muted' }, 'Tell us who you are to start learning.'),
-      el('label', {}, 'Name', name), el('label', {}, 'Email', email),
-      el('label', {}, el('span', {}, 'Company invite code ', el('span', { class: 'optional' }, '(optional)')), code), err,
-      el('button', { class: 'primary', type: 'submit' }, 'Continue'),
-      el('p', { class: 'muted enter-note' }, 'No password — your email just keeps your progress yours.')));
+      el('div', { class: 'land-rule' }),
+      el('p', { class: 'subline' }, BRAND.subline),
+      el('img', { class: 'aura-hero', src: '/brand/aura/hero.png', alt: 'Aura, the Maestrivo mentor', width: 200, height: 175 })),
+    form);
+
+  const moods = el('section', { class: 'land-panel land-moods' },
+    el('div', { class: 'land-moods-text' },
+      el('h2', {}, 'Mascot — ', el('strong', {}, 'Aura')),
+      el('p', { class: 'muted' }, 'A unique, living intelligence that guides, challenges and grows with you.')),
+    el('div', { class: 'land-mood-list' }, ...AURA_MOODS.map(([file, label]) => el('figure', { class: 'land-mood' },
+      el('img', { src: `/brand/aura/${file}.png`, alt: `Aura ${label.toLowerCase()}`, width: 84, height: 65 }),
+      el('figcaption', {}, label)))));
+
+  const band = el('section', { class: 'land-band' }, ...FEATURES.map(([ic, text]) => el('div', { class: 'land-feature' }, icon(ic, 30), el('span', {}, text))));
+
   root.classList.remove('in-console');
-  app.replaceChildren(el('div', { class: 'enter-page' }, form));
+  app.replaceChildren(el('div', { class: 'land-page' }, hero, moods, band));
   name.focus();
 }
 

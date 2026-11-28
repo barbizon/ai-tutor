@@ -914,8 +914,6 @@ label textarea { resize: vertical; line-height: 1.5; }
 .sb-rail .wordmark-text { display: none; }
 .sb-rail .sb-head .wordmark { display: flex; }
 .sb-rail .brand-mark { width: 32px; }
-.enter-card.welcome { max-width: 860px; grid-template-columns: 1fr 1fr; gap: 32px; padding: 40px; align-items: center; }
-.welcome-brand { display: grid; justify-items: center; gap: 10px; text-align: center; }
 .brand-lockup { display: flex; align-items: center; gap: 12px; }
 .brand-mark-big { width: 84px; height: auto; }
 .brand-name { font-family: var(--heading); font-weight: 700; font-size: 34px; letter-spacing: -.02em; color: var(--text); }
@@ -923,10 +921,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .tag-word { color: var(--teal); }
 .subline { font-size: 15px; }
 .aura-hero { width: 160px; height: auto; max-height: 160px; margin-top: 8px; border-radius: 28px; object-fit: cover; box-shadow: var(--shadow); }
-.welcome-form { display: grid; gap: 14px; }
-.enter-card.welcome h1 { margin: 0; }
 @media (max-width: 760px) {
-  .enter-card.welcome { grid-template-columns: 1fr; gap: 20px; padding: 24px 20px; max-width: 420px; }
   .brand-name { font-size: 28px; } .brand-mark-big { width: 64px; } .aura-hero { width: 120px; }
 }
 .aura { flex: none; border-radius: 50%; object-fit: cover; object-position: 50% 40%; background: #f1eefb; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--border); }
@@ -1001,3 +996,46 @@ label textarea { resize: vertical; line-height: 1.5; }
   .st-label { font-size: 10px; letter-spacing: .03em; }
 }
 .time-split { margin-top: 2px; color: var(--text); }
+
+/* the main page before sign-in: hero banner with the sign-in card, Aura's moods, the feature band (as the brand board) */
+.land-page { min-height: 100vh; display: grid; align-content: start; gap: 20px; padding: 24px 16px 32px; max-width: 1160px; margin: 0 auto; }
+body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accent-soft), transparent 55%) fixed, var(--bg); }
+.land-hero { display: grid; grid-template-columns: 1.15fr .85fr; gap: 32px; align-items: center; padding: 40px;
+  border-radius: 24px; border: 1px solid var(--border);
+  background: radial-gradient(circle at 75% 35%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
+              linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--accent-soft) 70%, var(--surface))); box-shadow: var(--shadow); }
+.land-brand { display: grid; gap: 12px; justify-items: start; }
+.land-brand .brand-name { font-size: 52px; }
+.land-brand .brand-mark-big { width: 110px; }
+.land-brand .tagline { font-size: 26px; margin: 0; }
+.land-rule { width: 72px; height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--teal), var(--accent)); }
+.land-brand .subline { font-size: 19px; color: var(--text); margin: 0; max-width: 26ch; }
+.land-brand .aura-hero { width: 200px; max-height: 200px; justify-self: center; }
+.land-form { max-width: 380px; justify-self: end; }
+.land-panel { padding: 24px 28px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
+.land-moods { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 24px; align-items: center; }
+.land-moods-text h2 { font-size: 22px; font-weight: 500; }
+.land-moods-text h2 strong { font-weight: 700; color: var(--accent-strong); }
+.land-moods-text p { margin: 6px 0 0; }
+.land-mood-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.land-mood { margin: 0; display: grid; justify-items: center; gap: 6px; font-size: 13px; font-weight: 500; color: var(--text); }
+.land-mood img { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; object-position: 50% 40%; background: #f1eefb; }
+.land-band { display: grid; grid-template-columns: repeat(5, 1fr); gap: 28px; padding: 22px 28px; border-radius: 20px; color: #fff;
+  background: linear-gradient(90deg, #0e8f7b, #3765df 35%, #6558e8 70%, #4c3fc4); }
+.land-feature { display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14.5px; line-height: 1.3; min-width: 0; }
+.land-feature .icon, .land-feature svg { flex: none; }
+@media (max-width: 900px) {
+  .land-hero { grid-template-columns: 1fr; padding: 28px 20px; gap: 24px; }
+  .land-brand { justify-items: center; text-align: center; }
+  .land-brand .subline { max-width: none; }
+  .land-form { justify-self: stretch; max-width: none; }
+  .land-moods { grid-template-columns: 1fr; text-align: center; }
+  .land-band { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+}
+@media (max-width: 480px) {
+  .land-brand .brand-name { font-size: 36px; } .land-brand .brand-mark-big { width: 76px; } .land-brand .tagline { font-size: 21px; }
+  .land-brand .aura-hero { width: 150px; }
+  .land-mood-list { grid-template-columns: repeat(3, 1fr); }
+  .land-mood img { width: 64px; height: 64px; }
+  .land-panel { padding: 20px 16px; }
+}
