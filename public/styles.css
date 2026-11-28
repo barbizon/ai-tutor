@@ -969,3 +969,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .course-tools .fill-steps { flex-basis: auto; border-style: dashed; color: var(--accent-strong); }
 .course-tools .delete-course { margin-left: auto; }
 @media (max-width: 760px) { .course-tools .delete-course { margin-left: 0; } }
+
+/* the run buttons (continue, review, certificate, menu) wrap on phones instead of widening the page */
+.dash-actions { flex-wrap: wrap; min-width: 0; }
+@media (max-width: 760px) { .dash-actions { flex-basis: 100%; } .run-label { display: block; margin-left: 0; white-space: normal; } }
