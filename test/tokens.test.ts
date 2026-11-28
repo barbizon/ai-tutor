@@ -12,7 +12,7 @@ process.env.AI_TUTOR_FAKE_ENGINE = '1';
 fs.cpSync(path.join(import.meta.dirname, 'fixtures', 'courses'), process.env.AI_TUTOR_COURSES, { recursive: true });
 
 const { createServer } = await import('../src/server.ts');
-const { signIn } = await import('../src/users.ts');
+const { signIn, setRole } = await import('../src/users.ts');
 const { getSettings } = await import('../src/settings.ts');
 const { usedThisMonth, recordUsage } = await import('../src/usage.ts');
 const { createEnrollment, getProgress } = await import('../src/enrollment.ts');
@@ -27,6 +27,7 @@ let server: http.Server;
 let base: string;
 const A = signIn('Ann', 'ann@x.test').id;     // the first user is admin
 const B = signIn('Bob', 'bob@x.test').id;
+setRole(B, 'author');
 before(async () => {
   server = createServer();
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
@@ -41,9 +42,9 @@ const noop = () => {};
 const usageFile = () => path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl');
 
 test('settings: defaults, admin PUT, validation, non-admins are refused', async () => {
-  assert.deepEqual(getSettings(), { tutorModel: 'haiku', gradingModel: 'sonnet', builderModel: 'sonnet', monthlyTokens: 2000000 });
+  assert.deepEqual(getSettings(), { tutorModel: 'haiku', gradingModel: 'sonnet', builderModel: 'sonnet', monthlyTokens: 2000000, learnerCourseLimit: null, authorCourseLimit: null, authorCreateLimit: null });
   assert.deepEqual(await get(A, '/api/admin/settings'), getSettings());
-  const next = { tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', monthlyTokens: 1000 };
+  const next = { tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', monthlyTokens: 1000, learnerCourseLimit: null, authorCourseLimit: null, authorCreateLimit: null };
   assert.equal((await call(A, 'PUT', '/api/admin/settings', next)).status, 200);
   assert.deepEqual(getSettings(), next);
   assert.equal((await call(A, 'PUT', '/api/admin/settings', { ...next, tutorModel: 'gpt' })).status, 400);

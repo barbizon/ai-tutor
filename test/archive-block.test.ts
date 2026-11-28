@@ -73,11 +73,11 @@ test('block: only admins, not yourself, not an admin', async () => {
   const other = (await (await call(ADMIN, 'GET', '/api/admin/users')).json() as any[]).find((u) => u.email === 'cat@x.test');
   assert.equal(await status(OWNER, 'POST', `/api/admin/users/${other.id}/block`, { on: true }), 403);
   assert.equal(await status(ADMIN, 'POST', `/api/admin/users/${ADMIN}/block`, { on: true }), 400);
-  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/admin`, { on: true });
+  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/role`, { role: 'admin' });
   const res = await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/block`, { on: true });
   assert.equal(res.status, 400);
-  assert.equal(((await res.json()) as any).error, 'Remove admin first.');
-  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/admin`, { on: false });
+  assert.equal(((await res.json()) as any).error, 'Make them a learner or author first.');
+  await call(ADMIN, 'POST', `/api/admin/users/${OWNER}/role`, { role: 'author' });
 });
 
 test('a blocked user gets 403 blocked everywhere but log off; unblock restores', async () => {

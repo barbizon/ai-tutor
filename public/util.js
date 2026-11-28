@@ -61,6 +61,13 @@ function setAura(img, mood) { img.src = `/brand/aura/${mood}.png`; img.alt = AUR
 const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';
 
 const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s tokens. Ask the admin for more.';
+// the limit messages carry the number, the other errors are plain codes
+function limitText(data) {
+  if (data.error === 'create-limit') return `You can create up to ${data.limit} courses. Ask the admin for more.`;
+  if (data.error !== 'course-limit') return '';
+  if (!data.other) return `You have reached your limit of ${data.limit} courses. Ask the admin for more.`;
+  return data.limit === 0 ? 'Taking other courses is not included in your plan. Ask the admin.' : `You can take up to ${data.limit} other courses. Ask the admin for more.`;
+}
 const errText = (code) => (code === 'no-tokens' ? NO_TOKENS_TEXT : code);
 
 async function api(path, method = 'GET', body) {
@@ -68,7 +75,7 @@ async function api(path, method = 'GET', body) {
   const data = await res.json();
   if (res.status === 401 && data.error === 'no-user') { currentUser = null; throw Object.assign(new Error('no-user'), { noUser: true }); }
   if (res.status === 403 && data.error === 'blocked') { currentUser = null; throw Object.assign(new Error(BLOCKED_TEXT), { blocked: true }); }
-  if (!res.ok) { if (res.status === 402) refreshTokens(); throw new Error(errText(data.error) || res.statusText); }
+  if (!res.ok) { if (res.status === 402) refreshTokens(); throw new Error(limitText(data) || errText(data.error) || res.statusText); }
   return data;
 }
 

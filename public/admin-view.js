@@ -32,15 +32,44 @@ function allowanceModal(u) {
       el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save'))));
 }
 
+// both numbers, empty meaning no limit: the same two the Users table shows
+function limitsModal(u) {
+  const field = (value) => el('input', { type: 'number', min: 0, step: 1, value: value ?? '', placeholder: 'No limit' });
+  const take = field(u.courseLimit), create = field(u.createLimit);
+  const err = el('div', { class: 'error' });
+  const num = (input) => (input.value === '' ? null : Number(input.value));
+  const save = async (courseLimit, createLimit) => { try { await api(`/admin/users/${u.id}/limits`, 'POST', { courseLimit, createLimit }); close(); route(); } catch (x) { err.textContent = x.message; } };
+  const close = openModal(el('form', { onsubmit: (ev) => { ev.preventDefault(); save(num(take), u.role === 'learner' ? null : num(create)); } },
+    el('h2', {}, `Course limits: ${u.name}`),
+    el('label', {}, u.role === 'author' ? 'Other courses they can take' : 'Courses they can take', take),
+    u.role === 'author' && el('label', {}, 'Courses they can create', create),
+    el('p', { class: 'muted' }, 'Saving sets these numbers for this user only; empty fields use the default from Settings.'), err,
+    el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => save(null, null) }, 'Use default'),
+      el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save'))));
+}
+
+// "3 courses", "3 other · 1 to create", "—" without limits
+function limitsText(u) {
+  const parts = [];
+  if (u.courseLimit !== null && u.role !== 'admin') parts.push(u.role === 'author' ? `${u.courseLimit} other` : `${u.courseLimit} courses`);
+  if (u.createLimit !== null && u.role === 'author') parts.push(`${u.createLimit} to create`);
+  return parts.join(' · ') || '—';
+}
+
 const adminCell = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
 const adminTable = (heads, rows) => el('div', { class: 'table-scroll' }, el('table', { class: 'team-table' },
   el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))), el('tbody', {}, ...rows)));
 
+const GROUP_LABEL = { learner: 'Learner', author: 'Author', admin: 'Admin' };
+
 function userRow(u) {
   const self = u.id === currentUser.id;
-  const actions = [[u.admin ? 'Remove admin' : 'Make admin', () => adminDo(() => api(`/admin/users/${u.id}/admin`, 'POST', { on: !u.admin }))],
+  const groups = [['learner', 'Make learner'], ['author', 'Make author'], ['admin', 'Make admin']].filter(([r]) => r !== u.role)
+    .map(([role, label]) => [label, () => adminDo(() => api(`/admin/users/${u.id}/role`, 'POST', { role }))]);
+  const actions = [...groups,
     ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))],
     ['Token allowance', () => allowanceModal(u)]];
+  if (u.role !== 'admin') actions.push(['Course limits', () => limitsModal(u)]);
   if (!self && !u.admin) actions.push(u.blocked ? ['Unblock', () => adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: false }))] : ['Block', async () => {
     const ok = await confirmModal({ title: `Block ${u.name}?`, action: 'Block', danger: true,
       text: 'They cannot open the app until you unblock them. Their courses and progress stay.' });
@@ -53,9 +82,10 @@ function userRow(u) {
   }]);
   const row = el('tr', {},
     adminCell('', el('span', { class: 'member-link' },
-      el('span', { class: 'member-name' }, el('strong', {}, u.name), u.admin && chip('Admin', 'role'), u.blocked && chip('Blocked', 'role')),
+      el('span', { class: 'member-name' }, el('strong', {}, u.name), u.blocked && chip('Blocked', 'role')),
       el('span', { class: 'muted member-email' }, u.email))),
-    adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)), adminCell('Tokens this month', tokenText(u)),
+    adminCell('Group', chip(GROUP_LABEL[u.role], u.role === 'learner' ? 'role plain' : 'role')),
+    adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)), adminCell('Tokens this month', tokenText(u)), adminCell('Limits', limitsText(u)),
     adminCell('Last active', when(u.lastActive)), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
   return row;
@@ -112,20 +142,27 @@ function settingsForm(s, scan) {
   const pick = (value) => el('select', {}, ...[...new Set([...scan.available, value])].map((m) => el('option', { value: m, selected: m === value }, scan.available.includes(m) ? m : `${m} (not found working)`)));
   const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
   const tokens = el('input', { type: 'number', min: 0, step: 1, value: s.monthlyTokens });
+  const limit = (value) => el('input', { type: 'number', min: 0, step: 1, value: value ?? '', placeholder: 'No limit' });
+  const learnerLimit = limit(s.learnerCourseLimit), authorLimit = limit(s.authorCourseLimit), createLimit = limit(s.authorCreateLimit);
+  const num = (input) => (input.value === '' ? null : Number(input.value));
   const tokensHint = el('p', { class: 'muted' }, `= ${fmtTokens(s.monthlyTokens)} a month`);
   tokens.addEventListener('input', () => { tokensHint.textContent = `= ${fmtTokens(Number(tokens.value) || 0)} a month`; });
   const saved = el('span', { class: 'muted' });
   return el('form', { class: 'bld-form', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; saved.textContent = '';
     try {
-      await api('/admin/settings', 'PUT', { tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value, monthlyTokens: Number(tokens.value) });
+      await api('/admin/settings', 'PUT', { tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value, monthlyTokens: Number(tokens.value),
+        learnerCourseLimit: num(learnerLimit), authorCourseLimit: num(authorLimit), authorCreateLimit: num(createLimit) });
       saved.textContent = 'Saved.';
     } catch (x) { err.textContent = x.message; }
   } },
     el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
     el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
     el('label', {}, 'Builder model', builder), el('p', { class: 'muted' }, 'Builder: creating and improving courses'),
-    el('label', {}, 'Monthly tokens per user', tokens), tokensHint, err,
+    el('label', {}, 'Monthly tokens per user', tokens), tokensHint,
+    el('label', {}, 'Courses a learner can take', learnerLimit),
+    el('label', {}, 'Other courses an author can take', authorLimit), el('p', { class: 'muted' }, 'An author’s own courses never count. Empty means no limit, 0 means none.'),
+    el('label', {}, 'Courses an author can create', createLimit), err,
     el('div', { class: 'modal-actions' }, saved, el('button', { class: 'primary', type: 'submit' }, 'Save')));
 }
 
@@ -138,7 +175,7 @@ async function showAdmin() {
   const draw = () => {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
     body.replaceChildren(tab === 'users'
-      ? adminTable(['User', 'Team', 'Courses created', 'Runs', 'Tokens this month', 'Last active', ''], users.map(userRow))
+      ? adminTable(['User', 'Group', 'Team', 'Courses created', 'Runs', 'Tokens this month', 'Limits', 'Last active', ''], users.map(userRow))
       : el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan)));
   };
   for (const [key, label] of [['users', `Users (${users.length})`], ['settings', 'Settings']]) {

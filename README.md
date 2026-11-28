@@ -55,6 +55,7 @@ Simple users, not an auth system. The first visit shows an "Enter your name" pag
 - `data/users.json` holds the users, `data/course-owners.json` maps course id to its creator (course.yaml stays free of user data).
 - Runs and builds are private to their user. Everyone sees and can take every course; only the creator can add steps, improve with AI, see insights or delete it.
 - Deleting a course moves its folder to `data/deleted-courses/<id>-<timestamp>/` (restore by copying it back and re-adding the owner entry by hand).
+- Every user is in one group, `role` in `users.json`: **learner** (takes courses), **author** (also uses the Course builder and Upload course, and manages only the courses they created) or **admin** (everything, including Teams and Admin). New sign-ins are learners; the first user of an install is its admin. Only admins change groups (Admin > Users, `POST /api/admin/users/:id/role`), and the last admin cannot be demoted. Learners get 403 `not-author` on `/api/builds` and course upload. Old users without a role are read as admin (`admin: true`), author (owns a course) or learner.
 - The first user created takes over all runs, builds and courses that existed before users.
 - API: `POST/GET/DELETE /api/session`; every other `/api/*` route answers 401 `no-user` without a known cookie.
 

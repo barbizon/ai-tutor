@@ -15,7 +15,7 @@ const { createServer } = await import('../src/server.ts');
 const { createEnrollment, getProgress } = await import('../src/enrollment.ts');
 const { createBuild, getBuild } = await import('../src/builds.ts');
 const { loadCourse } = await import('../src/courses.ts');
-const { courseOwners, setCourseOwner, listUsers, ensureAdmin, setAdmin, deleteUser, UserError } = await import('../src/users.ts');
+const { courseOwners, setCourseOwner, listUsers, ensureAdmin, setRole, deleteUser, UserError } = await import('../src/users.ts');
 const { listBusinesses, getBusiness } = await import('../src/business.ts');
 
 let server: http.Server;
@@ -36,7 +36,7 @@ const login = async (name: string, email: string, inviteCode?: string) => {
   return (res.headers.get('set-cookie') ?? '').match(/ai_tutor_user=([^;]*)/)?.[1] ?? '';
 };
 const status = async (who: string | null, method: string, url: string, body?: unknown) => (await call(who, method, url, body)).status;
-const admin = (id: string) => listUsers().find((u) => u.id === id)?.admin === true;
+const admin = (id: string) => listUsers().find((u) => u.id === id)?.role === 'admin';
 
 let A: string, B: string, C: string, D: string, code: string;
 
@@ -54,7 +54,7 @@ test('ensureAdmin makes the earliest user admin only when there is none', () => 
   assert.equal(admin(A), true);
   const file = path.join(process.env.AI_TUTOR_DATA!, 'users.json');
   const original = fs.readFileSync(file, 'utf8');
-  fs.writeFileSync(file, JSON.stringify(listUsers().map(({ admin: _, ...u }) => u)));
+  fs.writeFileSync(file, JSON.stringify(listUsers().map(({ role: _, ...u }) => u)));
   ensureAdmin();
   assert.equal(admin(A), true);
   assert.equal(admin(B), false);
@@ -62,7 +62,7 @@ test('ensureAdmin makes the earliest user admin only when there is none', () => 
 });
 
 test('every /api/admin route is 403 not-admin for a plain user', async () => {
-  for (const [m, u] of [['GET', '/api/admin/users'], ['GET', '/api/admin/companies'], ['POST', `/api/admin/users/${A}/admin`],
+  for (const [m, u] of [['GET', '/api/admin/users'], ['GET', '/api/admin/companies'], ['POST', `/api/admin/users/${A}/role`],
     ['POST', `/api/admin/users/${A}/rename`], ['DELETE', `/api/admin/users/${A}`], ['GET', '/api/admin/companies/x/team']]) {
     const res = await call(B, m, u, m === 'GET' ? undefined : {});
     assert.equal(res.status, 403, u);
@@ -95,14 +95,14 @@ test('users list: company, courses created, runs, last active', async () => {
   assert.equal(rows.find((r: any) => r.id === B).lastActive, null);
 });
 
-test('make and remove admin; the last admin stays', async () => {
-  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/admin`, { on: true }), 200);
+test('change groups; the last admin stays', async () => {
+  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/role`, { role: 'admin' }), 200);
   assert.equal(admin(B), true);
-  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/admin`, { on: false }), 200);
+  assert.equal(await status(A, 'POST', `/api/admin/users/${B}/role`, { role: 'learner' }), 200);
   assert.equal(admin(B), false);
-  assert.equal(await status(A, 'POST', `/api/admin/users/${A}/admin`, { on: false }), 409);
+  assert.equal(await status(A, 'POST', `/api/admin/users/${A}/role`, { role: 'author' }), 409);
   assert.equal(admin(A), true);
-  assert.throws(() => setAdmin(A, false), UserError);
+  assert.throws(() => setRole(A, 'learner'), UserError);
 });
 
 test('rename a user', async () => {
@@ -155,7 +155,7 @@ test('deleting the last member removes the company; deleting a company keeps its
 });
 
 test('an admin creates a team with its main user; a user already in a team or a missing name is refused', async () => {
-  const admin = listUsers().find((u) => u.admin)!.id;
+  const admin = listUsers().find((u) => u.role === 'admin')!.id;
   const lead = await login('Lea Lead', 'lea@x.test');
   const plain = await login('Pat Plain', 'pat@x.test');
   assert.equal(await status(plain, 'POST', '/api/admin/companies', { name: 'Nope', adminId: plain }), 403);

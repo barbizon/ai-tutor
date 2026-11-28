@@ -7,8 +7,11 @@ import { deleteEnrollment, listEnrollments, saveProgress } from './enrollment.ts
 import { listBuilds, saveBuild } from './builds.ts';
 import { dropFromBusiness } from './business.ts';
 
+export type Role = 'learner' | 'author' | 'admin';
+export const ROLES: readonly Role[] = ['learner', 'author', 'admin'];
+
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
-export type User = { id: string; name: string; email: string; createdAt: string; admin?: true; blocked?: true; tokenAllowance?: number };
+export type User = { id: string; name: string; email: string; createdAt: string; role: Role; blocked?: true; tokenAllowance?: number; courseLimit?: number; createLimit?: number };
 
 export class UserError extends Error {
   status: number;
@@ -29,8 +32,14 @@ export function writeJson(p: string, v: unknown): void {
   fs.writeFileSync(p, JSON.stringify(v, null, 2));
 }
 
+// a user stored before groups existed: admin: true is an admin, an owner of a course is an author, anyone else a learner;
+// the role is written back with the next save, which also drops the old admin field
+type StoredUser = Omit<User, 'role'> & { role?: Role; admin?: true };
+
 export function listUsers(): User[] {
-  return readJson<User[]>(usersFile(), []);
+  const stored = readJson<StoredUser[]>(usersFile(), []);
+  const owners = new Set(Object.values(courseOwners()));
+  return stored.map(({ admin, ...u }) => ({ ...u, role: u.role ?? (admin ? 'admin' : owners.has(u.id) ? 'author' : 'learner') }));
 }
 
 export function getUser(id: string | undefined): User | null {
@@ -48,7 +57,7 @@ export function signIn(name: string, email: string): User {
   const known = users.find((u) => u.email === key);
   if (known) return known;
   const user: User = { id: crypto.randomBytes(5).toString('hex'), name: name.trim(), email: key, createdAt: new Date().toISOString(),
-    ...(users.length === 0 ? { admin: true as const } : {}) };       // the first user of an install is its admin
+    role: users.length === 0 ? 'admin' : 'learner' };       // the first user of an install is its admin, everyone after is a learner
   writeJson(usersFile(), [...users, user]);
   if (users.length === 0) claimExisting(user.id);
   return user;
@@ -59,23 +68,19 @@ const saveUsers = (users: User[]) => writeJson(usersFile(), users);
 // server start: an install without an admin (made before admins existed) gets its earliest user as admin
 export function ensureAdmin(): void {
   const users = listUsers();
-  if (!users.length || users.some((u) => u.admin)) return;
+  if (!users.length || users.some((u) => u.role === 'admin')) return;
   const first = [...users].sort((a, b) => a.createdAt.localeCompare(b.createdAt))[0];
-  saveUsers(users.map((u) => u === first ? { ...u, admin: true } : u));
+  saveUsers(users.map((u) => u === first ? { ...u, role: 'admin' as const } : u));
 }
 
-export function setAdmin(userId: string, on: boolean): void {
+export function setRole(userId: string, role: Role): void {
   const users = listUsers();
-  if (!on && users.filter((u) => u.admin).length === 1 && users.find((u) => u.id === userId)?.admin) throw new UserError(409, 'There must be at least one admin.');
-  saveUsers(users.map((u) => {
-    if (u.id !== userId) return u;
-    const { admin: _, ...rest } = u;
-    return on ? { ...rest, admin: true as const } : rest;
-  }));
+  if (role !== 'admin' && getUser(userId)?.role === 'admin' && users.filter((u) => u.role === 'admin').length === 1) throw new UserError(409, 'There must be at least one admin.');
+  saveUsers(users.map((u) => u.id === userId ? { ...u, role } : u));
 }
 
 export function setBlocked(userId: string, on: boolean): void {
-  if (on && getUser(userId)?.admin) throw new UserError(400, 'Remove admin first.');
+  if (on && getUser(userId)?.role === 'admin') throw new UserError(400, 'Make them a learner or author first.');
   saveUsers(listUsers().map((u) => {
     if (u.id !== userId) return u;
     const { blocked: _, ...rest } = u;
@@ -92,6 +97,15 @@ export function setTokenAllowance(userId: string, allowance: number | null): voi
   }));
 }
 
+// numbers override the default course limits (0 = none allowed), null goes back to the default
+export function setLimits(userId: string, courseLimit: number | null, createLimit: number | null): void {
+  saveUsers(listUsers().map((u) => {
+    if (u.id !== userId) return u;
+    const { courseLimit: _, createLimit: __, ...rest } = u;
+    return { ...rest, ...(courseLimit === null ? {} : { courseLimit }), ...(createLimit === null ? {} : { createLimit }) };
+  }));
+}
+
 export function renameUser(userId: string, name: string): void {
   saveUsers(listUsers().map((u) => u.id === userId ? { ...u, name: name.trim() } : u));
 }
@@ -99,7 +113,7 @@ export function renameUser(userId: string, name: string): void {
 // removes the user and their runs; their courses and builds pass to the acting admin
 export function deleteUser(userId: string, actingAdminId: string): void {
   if (userId === actingAdminId) throw new UserError(400, 'You cannot delete yourself.');
-  if (getUser(userId)?.admin && listUsers().filter((u) => u.admin).length === 1) throw new UserError(409, 'There must be at least one admin.');
+  if (getUser(userId)?.role === 'admin' && listUsers().filter((u) => u.role === 'admin').length === 1) throw new UserError(409, 'There must be at least one admin.');
   for (const p of listEnrollments()) if (p.userId === userId) deleteEnrollment(p.id);
   for (const b of listBuilds()) if (b.userId === userId) saveBuild({ ...b, userId: actingAdminId });
   const owners = courseOwners();
