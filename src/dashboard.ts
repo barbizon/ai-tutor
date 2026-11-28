@@ -92,7 +92,7 @@ export function dashboardJson(userId: string) {
       position: { id: p.position, title: item?.title ?? null, moduleTitle: c.modules.find((m) => m.id === item?.moduleId)?.title ?? null },
       stage: stageOf(c, p, attempts),
       stoppedAt: stepsStoppedAt(c, p) ?? stoppedAt(p.id),
-      grades: rows, notStartedCount, reviewCount: reviewCount(p.id),
+      grades: rows, notStartedCount, reviewCount: reviewCount(p.id), completed: p.position === 'completed',
     });
   }
   const latestTotals = courses.flatMap((c) => c.grades.flatMap((g) => (g.latest ? [g.latest.total] : [])));

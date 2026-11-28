@@ -26,6 +26,7 @@ import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
+import { certificateJson } from './certificate.ts';
 import { courseIdOf, exportCourse, installCourse } from './course-file.ts';
 import { exportProgress, importProgress, progressFileName } from './progress-file.ts';
 import { answerReview, reviewCount, reviewItems } from './review.ts';
@@ -51,6 +52,7 @@ const STATIC: Record<string, [string, string]> = {
   '/builder-view.js': ['builder-view.js', 'text/javascript; charset=utf-8'],
   '/player-view.js': ['player-view.js', 'text/javascript; charset=utf-8'],
   '/review-view.js': ['review-view.js', 'text/javascript; charset=utf-8'],
+  '/certificate-view.js': ['certificate-view.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
 
@@ -595,6 +597,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${progressFileName(p.courseId)}"` });
     return void res.end(JSON.stringify(exportProgress(id)));
   }
+
+  if (req.method === 'GET' && action === 'certificate' && parts.length === 4) return send(res, 200, certificateJson(id));
 
   if (action === 'review' && parts.length === 4) {
     if (req.method === 'GET') {

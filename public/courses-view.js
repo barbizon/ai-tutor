@@ -176,7 +176,7 @@ function dashCard(c, full, reload) {
     el('div', { class: 'dash-title' }, el('h2', {}, el('a', { class: 'plain-link', href: `#/course/${c.id}` }, c.title), c.runCount > 1 && el('span', { class: 'run-label' }, runLabel(c))),
       el('div', { class: 'chips' }, chip(`Pass mark ${c.passMark}`), chip(`${c.passed} of ${c.gated} gates`), chip(`Active ${timeAgo(c.lastActivityAt)}`))),
     ring(c.percent, c.color),
-    el('div', { class: 'dash-actions' }, continueBtn(c.id), c.reviewCount > 0 && reviewBtn(c.id, c.reviewCount), menu([
+    el('div', { class: 'dash-actions' }, continueBtn(c.id), c.reviewCount > 0 && reviewBtn(c.id, c.reviewCount), c.completed && certificateBtn(c.id), menu([
       ['Settings', () => showSetup({ ...course, enrollment: { id: c.id, passMark: c.passMark, engine: c.engine } })],
       ['Download my data', () => downloadProgress(c.id)],
       ['Move to recycle bin', async () => { await api(`/enrollments/${c.id}/bin`, 'POST'); reload(); }],
@@ -334,8 +334,9 @@ async function showCatalog(screen, courseId, companyId) {
     : screen === 'team' ? await showTeam(courses, courseId)
     : screen === 'insights' ? await showInsights(courses, courseId)
     : screen === 'review' ? await showReview(courses, courseId)
+    : screen === 'certificate' ? await showCertificate(courses, courseId)
     : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
-  app.replaceChildren(shell(screen === 'course' || screen === 'start' ? 'all' : screen === 'review' ? 'my' : screen, courses, content));
+  app.replaceChildren(shell(screen === 'course' || screen === 'start' ? 'all' : screen === 'review' || screen === 'certificate' ? 'my' : screen, courses, content));
 }
 
 /* the start page: one question with a slider, then the course begins. With a run id it changes that run's pass mark. */
