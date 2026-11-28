@@ -999,14 +999,14 @@ label textarea { resize: vertical; line-height: 1.5; }
 
 /* the main page before sign-in: hero banner with the sign-in card and the latest courses, Aura's moods, the feature band
    (as the brand board). Sized to fit one screen on laptops and desktops; small screens scroll. */
-.land-page { min-height: 100vh; display: grid; grid-template-rows: 1fr auto auto; gap: 14px; padding: 16px; max-width: 1240px; margin: 0 auto; }
+.land-page { min-height: 100vh; display: grid; align-content: center; gap: 14px; padding: 16px; max-width: 1240px; margin: 0 auto; }
 body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accent-soft), transparent 55%) fixed, var(--bg); }
 .land-hero { display: grid; grid-template-columns: 1fr minmax(200px, 300px) 360px; grid-template-areas: "brand aura form";
-  column-gap: 24px; align-items: center; padding: clamp(20px, 3.5vh, 36px) 36px;
+  column-gap: 24px; align-items: start; padding: clamp(20px, 3.5vh, 36px) 36px;
   border-radius: 24px; border: 1px solid var(--border);
   background: radial-gradient(circle at 55% 30%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 50%),
               linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--accent-soft) 70%, var(--surface))); box-shadow: var(--shadow); }
-.land-brand { grid-area: brand; display: grid; gap: clamp(6px, 1.2vh, 12px); justify-items: start; }
+.land-brand { grid-area: brand; align-self: start; display: grid; gap: clamp(6px, 1.2vh, 12px); justify-items: start; }
 .land-brand .brand-lockup { gap: 14px; }
 .land-brand .brand-name { font-size: clamp(40px, 6.4vh, 62px); line-height: 1; }
 .land-brand .brand-mark-big { width: clamp(80px, 12vh, 124px); }
@@ -1019,7 +1019,7 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
 .land-form { grid-area: form; max-width: 360px; width: 100%; justify-self: end; gap: 10px; padding: 26px 28px; }
 .land-form h1 { font-size: 26px; margin: 0; }
 .land-form input { padding-top: 8px; padding-bottom: 8px; }
-.land-latest { display: grid; gap: 6px; margin: clamp(8px, 2vh, 20px) 0 0 36px; max-width: 46ch; }
+.land-latest { display: grid; gap: 6px; margin: clamp(28px, 6vh, 64px) 0 0 36px; max-width: 46ch; }
 .land-latest:empty { display: none; }
 .land-latest-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--teal); }
 .land-latest p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
