@@ -42,8 +42,8 @@ function showEnter() {
         el('span', { class: 'brand-name' }, BRAND.name)),
       el('p', { class: 'tagline' }, BRAND.tagline, el('span', { class: 'tag-word' }, BRAND.tagWord)),
       el('div', { class: 'land-rule' }),
-      el('p', { class: 'subline' }, BRAND.subline),
-      el('img', { class: 'aura-hero', src: '/brand/aura/hero.png', alt: 'Aura, the Maestrivo mentor', width: 200, height: 175 })),
+      el('p', { class: 'subline' }, BRAND.subline)),
+    el('img', { class: 'land-aura', src: '/brand/aura/hero.png', alt: 'Aura, the Maestrivo mentor', width: 465, height: 407 }),
     form);
 
   const moods = el('section', { class: 'land-panel land-moods' },
