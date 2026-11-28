@@ -188,7 +188,7 @@ test('leave: the only admin must hand over first; the last member closes the com
   const helper = (await login('Hal', 'hal@solo.test', soloCode)).id;
   const res = await call(solo, 'POST', '/api/business/leave');
   assert.equal(res.status, 409);
-  assert.match(((await res.json()) as any).error, /only Team Admin/);
+  assert.match(((await res.json()) as any).error, /only Team admin/);
   await call(solo, 'POST', `/api/business/members/${helper}/perms`, { perms: { teamLearner: true, teamAuthor: false, teamAdmin: true } });
   assert.equal(await status(solo, 'POST', '/api/business/leave'), 200);
   assert.equal(await get(solo, '/api/business'), null);

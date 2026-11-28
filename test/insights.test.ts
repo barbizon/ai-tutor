@@ -211,7 +211,7 @@ test('rules from corrections: missing-prerequisite, tutor-error, unclear-materia
   const s2 = stepOf(courseInsights('demo'), 'l1', 's2');
   assert.deepEqual(rules(s2), ['missing-prerequisite', 'tutor-error', 'unclear-material']);
   assert.match(s2.suggestions.find((s) => s.rule === 'missing-prerequisite')!.text, /Teach “Little’s law” earlier/);
-  assert.match(s2.suggestions.find((s) => s.rule === 'tutor-error')!.text, /Fix the tutor notes \/ rubric guidance on “grading”/);
+  assert.match(s2.suggestions.find((s) => s.rule === 'tutor-error')!.text, /Fix the tutor notes and grading guidance on “grading”/);
 
 });
 

@@ -345,7 +345,7 @@ test('insights aggregate two runs in course order, grouped by concept, with caus
   const idem = d.corrections.items[0].concepts[0];
   assert.deepEqual([idem.concept, idem.count], ['Idempotency', 4]);
   assert.deepEqual(idem.causes, { 'unclear-material': 1, 'missing-prerequisite': 0, misconception: 2, slip: 1, 'tutor-error': 0, 'generated-variant': 0 });
-  assert.deepEqual(idem.examples.map((e: any) => [e.learnerSaid, e.run]), [['said 6', 'Run 2'], ['said 5', 'Run 2'], ['said 3', 'Run 2']]);
+  assert.deepEqual(idem.examples.map((e: any) => [e.learnerSaid, e.run]), [['said 6', 'Take 2'], ['said 5', 'Take 2'], ['said 3', 'Take 2']]);
   assert.equal(d.corrections.recent.length, 6);
   assert.equal(d.corrections.recent[0].learnerSaid, 'said 6');
   assert.equal(d.corrections.recent[0].itemTitle, 'Lesson X1');

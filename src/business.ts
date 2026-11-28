@@ -43,12 +43,12 @@ function newCode(): string {
 
 export function businessByCode(code: string): Business {
   const b = listBusinesses().find((x) => x.inviteCode === normalizeCode(code));
-  if (!b) throw new BusinessError(404, 'invite code not found');
+  if (!b) throw new BusinessError(404, 'That invite code was not found. Check it and try again.');
   return b;
 }
 
 function requireFree(userId: string): void {
-  if (businessOf(userId)) throw new BusinessError(409, 'already in a company');
+  if (businessOf(userId)) throw new BusinessError(409, 'You are already in a team.');
 }
 
 export function createBusiness(name: string, userId: string): Business {
@@ -77,9 +77,9 @@ function withoutMember(b: Business, userId: string): Business {
 
 export function leaveBusiness(userId: string): void {
   const b = businessOf(userId);
-  if (!b) throw new BusinessError(404, 'not in a company');
+  if (!b) throw new BusinessError(404, 'You are not in a team.');
   if (b.members.length === 1) return deleteBusiness(b);
-  if (adminsOf(b).length === 1 && adminsOf(b)[0] === userId) throw new BusinessError(409, 'You are the only Team Admin: make another member a Team Admin before you leave.');
+  if (adminsOf(b).length === 1 && adminsOf(b)[0] === userId) throw new BusinessError(409, 'You are the only Team admin. Make another member a Team admin before you leave.');
   save(withoutMember(b, userId));
   changePerms(userId, [], [...TEAM_PERMS]);
 }

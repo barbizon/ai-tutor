@@ -22,7 +22,7 @@ async function showCertificate(courses, runId) {
       el('div', { class: 'cert-foot' }, el('span', {}, certDate(c.completedAt)), el('span', { class: 'muted' }, 'Date of completion'))));
   sheet.style.setProperty('--course', c.course.color);
   const lists = el('div', { class: 'cert-lists' },
-    pointList('Stronger points', c.strengths, 'Not enough graded work yet to show strong points.', 'strong'),
+    pointList('Strong points', c.strengths, 'Not enough graded work yet to show strong points.', 'strong'),
     pointList('Points to work on', c.weaknesses, 'Nothing stands out. Well done.', 'weak'));
   return [el('a', { class: 'back-link no-print', href: '#/my' }, '← My courses'),
     el('div', { class: 'cert-tools no-print' },

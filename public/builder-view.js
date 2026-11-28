@@ -1,5 +1,5 @@
 /* ---------- course builder: #/builder (list + new course) and #/builder/<bid> ---------- */
-const PHASE_LABEL = { interview: 'Interview', outline: 'Outline ready', generating: 'Generating', stopped: 'Stopped', review: 'Ready to review', published: 'Published' };
+const PHASE_LABEL = { interview: 'Planning with AI', outline: 'Outline to approve', generating: 'Writing', stopped: 'Paused', review: 'Ready to review', published: 'Published' };
 const BUILDER_TOOLS = { propose_outline: 'outline proposed', write_file: 'file written', read_file: 'file read', list_files: 'files listed', write_notes: 'notes saved', validate: 'draft checked' };
 
 const phaseChip = (phase) => el('span', { class: `chip phase ${phase}` }, PHASE_LABEL[phase] ?? phase);
@@ -21,12 +21,12 @@ function fillStepsDialog(c) {
   const err = el('div', { class: 'error' });
   const close = openModal(el('div', { class: 'setup' },
     el('h2', {}, `${c.icon} ${c.title}`),
-    el('p', { class: 'muted' }, `${c.missingSteps} lesson${c.missingSteps === 1 ? ' has' : 's have'} no steps yet. The builder writes them into a draft; nothing changes until you publish it.`),
+    el('p', { class: 'muted' }, `${c.missingSteps} lesson${c.missingSteps === 1 ? ' has' : 's have'} no written steps yet (explanations, questions and tasks). The AI writes them into a draft; nothing changes until you publish it.`),
     err,
     el('div', { class: 'modal-actions' }, el('button', { class: 'primary', onclick: async () => {
       try { const b = await api('/builds/fill-steps', 'POST', { courseId: c.id }); close(); location.hash = `#/builder/${b.id}`; }
       catch (x) { err.textContent = x.message; }
-    } }, 'Add steps'))));
+    } }, 'Write steps'))));
 }
 
 async function showBuilder(bid) {
@@ -58,29 +58,29 @@ function uploadCourse() {
 
 async function showBuilderList(courses) {
   const builds = await api('/builds');
-  const createBtn = () => el('button', { class: 'primary', onclick: () => { location.hash = '#/builder/new'; } }, '+ Create new course');
+  const createBtn = () => el('button', { class: 'primary', onclick: () => { location.hash = '#/builder/new'; } }, '+ New course');
   const list = el('div', { class: 'bld-list' });
   for (const b of builds) {
     const row = el('article', { class: 'bld-row' },
       el('div', { class: 'bld-row-main' },
-        el('h3', {}, b.title, el('span', { class: 'chip kind' }, { new: 'New course', 'fill-steps': 'Add steps', revise: 'Improve lesson' }[b.kind]), b.category && chip(b.category, 'cat')),
+        el('h3', {}, b.title, el('span', { class: 'chip kind' }, { new: 'New course', 'fill-steps': 'Write steps', revise: 'Improve lesson' }[b.kind]), b.category && chip(b.category, 'cat')),
         el('div', { class: 'muted bld-row-sub' }, `Updated ${timeAgo(b.updatedAt)} · ${b.model}`),
         b.progress.total ? unitsBar(b.progress) : ''),
       phaseChip(b.phase),
       el('div', { class: 'bld-row-actions' },
         el('button', { class: 'primary', onclick: () => { location.hash = `#/builder/${b.id}`; } }, 'Open'),
         el('button', { class: 'danger-text', onclick: async () => {
-          const ok = await confirmModal({ title: 'Delete this build?', action: 'Delete', danger: true,
+          const ok = await confirmModal({ title: 'Delete this draft?', action: 'Delete draft', danger: true,
             text: `"${b.title}" and its draft will be removed. A course that was already published is not touched.` });
           if (ok) { await api(`/builds/${b.id}`, 'DELETE'); showBuilder(null); }
         } }, 'Delete')));
     list.append(row);
   }
   const body = builds.length ? list
-    : empty('practice', 'No courses in the builder yet', 'Describe a course and the AI will interview you, propose an outline and write it.', createBtn());
+    : empty('practice', 'No courses in the Course builder yet', 'Describe your course. The AI asks a few questions, proposes an outline and writes the lessons.', createBtn());
   app.replaceChildren(shell('builder', courses, [
     el('div', { class: 'bld-list-head' },
-      header('Course builder', 'Courses you are creating with the AI, and missing steps being added to existing ones.'),
+      header('Course builder', 'Courses you are creating with the AI, and written steps being added to existing courses.'),
       el('div', { class: 'head-buttons' }, el('button', { onclick: uploadCourse }, 'Upload course'), builds.length ? createBtn() : '')),
     body]));
 }
@@ -98,15 +98,15 @@ async function showNewCourse(courses) {
     err.textContent = '';
     try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value }); location.hash = `#/builder/${b.id}`; }
     catch (x) { err.textContent = x.message; }
-  } }, 'Start interview');
+  } }, 'Plan the course with AI');
   const form = el('section', { class: 'bld-form bld-form-wide' },
     el('label', {}, 'Title', title),
     el('label', {}, 'Category', category, options),
     el('label', {}, 'Description', desc),
     el('ol', { class: 'bld-steps muted' },
-      el('li', {}, 'The AI asks only what it still needs.'),
+      el('li', {}, 'The AI asks only the questions it still needs answered.'),
       el('li', {}, 'It proposes an outline for you to approve.'),
-      el('li', {}, 'It writes every lesson, checks it, and you publish.')),
+      el('li', {}, 'It writes and checks every lesson. You review and publish.')),
     err,
     el('div', { class: 'modal-actions' },
       el('button', { onclick: () => { location.hash = '#/builder'; } }, 'Cancel'), start));
@@ -194,25 +194,25 @@ async function showBuild(courses, bid) {
     const b = b0(), v = data.validation;
     const tools = [];
     const u = b.usage;
-    if (u.input + u.output + u.cached) tools.push(el('span', { class: 'tool-chip static', title: 'Tokens used by this build: new input, cached input, output' },
+    if (u.input + u.output + u.cached) tools.push(el('span', { class: 'tool-chip static', title: 'AI usage of this draft, in tokens: new input, cached (reused) input, output' },
       `${tokens(u.input)} new · ${tokens(u.cached)} cached · ${tokens(u.output)} out`));
     if (b.units.length && b.phase !== 'review' && b.phase !== 'published') {
       const p = unitDone(b);
-      tools.push(el('span', { class: 'tool-chip static' }, `${p.done} / ${p.total} units`));
+      tools.push(el('span', { class: 'tool-chip static' }, `${p.done} / ${p.total} parts written`));
     }
     const buttons = [];
-    if (b.phase === 'generating') buttons.push(el('button', { onclick: () => act('stop') }, 'Stop'));
+    if (b.phase === 'generating') buttons.push(el('button', { title: 'Pause writing. Resume continues where it stopped', onclick: () => act('stop') }, 'Pause'));
     if (b.phase === 'stopped') buttons.push(el('button', { class: 'primary', onclick: () => act('resume') }, 'Resume'));
     if (b.phase === 'review') {
       const ne = v?.errors.length ?? 0, nc = (b.comments ?? []).length;
       const todo = [ne && `${ne} error${ne === 1 ? '' : 's'}`, nc && `${nc} comment${nc === 1 ? '' : 's'}`].filter(Boolean).join(' and ');
       buttons.push(el('button', { disabled: streaming || !todo, title: todo ? `Fix ${todo}` : 'No errors and no comments', onclick: fixWithAi }, 'Fix with AI'));
-      buttons.push(el('button', { class: 'primary', disabled: streaming || !!v?.errors.length, title: v?.errors.length ? 'Publish needs 0 errors' : '', onclick: publish }, 'Publish'));
+      buttons.push(el('button', { class: 'primary', disabled: streaming || !!v?.errors.length, title: v?.errors.length ? 'Fix every error before publishing' : '', onclick: publish }, 'Publish'));
     }
     if (b.phase === 'published') buttons.push(el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Open All courses'));
-    buttons.push(el('button', { class: 'danger-text', onclick: remove }, 'Delete'));
+    buttons.push(el('button', { class: 'danger-text', onclick: remove }, 'Delete draft'));
     top.replaceChildren(
-      el('a', { class: 'back-link', href: '#/builder', title: 'All builds' }, '←'),
+      el('a', { class: 'back-link', href: '#/builder', title: 'Course builder' }, '←'),
       el('span', { class: 'top-icon bld-icon' }, b.outline?.icon ?? '🛠️'),
       el('strong', { class: 'top-title bld-title' }, b.outline?.title ?? b.title),
       phaseChip(b.phase),
@@ -231,7 +231,7 @@ async function showBuild(courses, bid) {
   function alert2(text) { body.prepend(el('div', { class: 'error bld-err' }, text)); }
 
   async function remove() {
-    const ok = await confirmModal({ title: 'Delete this build?', action: 'Delete', danger: true,
+    const ok = await confirmModal({ title: 'Delete this draft?', action: 'Delete draft', danger: true,
       text: 'The draft and the conversation are removed. A course that was already published is not touched.' });
     if (!ok) return;
     left = true;
@@ -248,7 +248,7 @@ async function showBuild(courses, bid) {
   let scroll, input, outlineAside;
   function renderChat() {
     scroll = el('div', { class: 'scroll bld-scroll' });
-    input = el('textarea', { rows: 1, placeholder: 'Your answer. Enter sends, Shift+Enter = new line.' });
+    input = el('textarea', { rows: 1, placeholder: 'Your answer. Enter sends, Shift+Enter adds a line.' });
     for (const m of data.messages) scroll.append(messageEl(m));
     const bar = el('div', { class: 'inputbar' }, input);
     const autosize = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 2 + 'px'; };
@@ -293,9 +293,9 @@ async function showBuild(courses, bid) {
     if (!o) return;
     const mods = o.modules.map((m) => el('section', { class: 'ol-module' },
       el('h4', {}, m.title), m.goal && el('p', { class: 'muted ol-goal' }, m.goal),
-      el('ul', {}, ...m.lessons.map((l) => el('li', {}, el('strong', {}, l.title, l.gate && el('span', { class: 'chip gate' }, 'gate')),
+      el('ul', {}, ...m.lessons.map((l) => el('li', {}, el('strong', {}, l.title, l.gate && el('span', { class: 'chip gate', title: 'Learners must pass this lesson’s assessment to move on' }, 'must pass')),
         l.goal && el('span', { class: 'muted' }, l.goal))),
-        m.exam && el('li', { class: 'ol-exam' }, el('strong', {}, m.exam.title, el('span', { class: 'chip' }, 'exam')),
+        m.exam && el('li', { class: 'ol-exam' }, el('strong', {}, m.exam.title, el('span', { class: 'chip' }, 'Exam')),
           el('span', { class: 'muted' }, Object.entries(m.exam.rubricSplit).map(([k, n]) => `${k} ${n}`).join(' · '))))));
     outlineAside.replaceChildren(
       el('div', { class: 'ol-head' },
@@ -304,8 +304,8 @@ async function showBuild(courses, bid) {
           chip(`${o.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons`))),
       el('div', { class: 'ol-scroll' }, o.description && el('p', { class: 'ol-desc' }, o.description), ...mods),
       el('div', { class: 'ol-foot' },
-        el('button', { class: 'primary', disabled: streaming || b0().phase !== 'outline', onclick: () => act('approve') }, 'Approve and generate'),
-        el('span', { class: 'muted' }, 'or type what to change')));
+        el('button', { class: 'primary', disabled: streaming || b0().phase !== 'outline', onclick: () => act('approve') }, 'Approve and write the course'),
+        el('span', { class: 'muted' }, 'or type what you want changed')));
   }
 
   async function sendTurn(message) {
@@ -353,13 +353,13 @@ async function showBuild(courses, bid) {
         el('span', { class: 'unit-icon' }, u.status === 'running' ? el('span', { class: 'spin' }) : icon),
         el('div', { class: 'unit-main' }, el('strong', {}, titles[u.id] ?? u.id),
           ...(u.errors ?? []).map((e) => el('div', { class: 'unit-err' }, e))),
-        el('span', { class: 'unit-state' }, { todo: 'Waiting', running: 'Writing…', done: 'Done', failed: 'Failed' }[u.status]));
+        el('span', { class: 'unit-state' }, { todo: 'Waiting', running: 'Writing…', done: 'Written', failed: 'Failed' }[u.status]));
     });
-    const note = b.phase === 'stopped' ? 'Stopped. Resume continues with the units that are not done.'
-      : 'You can leave this page: the build keeps running on the server.';
+    const note = b.phase === 'stopped' ? 'Paused. Resume continues with the parts not yet written.'
+      : 'You can leave this page. The AI keeps writing, and the draft stays in the Course builder.';
     body.replaceChildren(el('div', { class: 'bld-units' },
       el('section', { class: 'bld-card' },
-        el('div', { class: 'progress-top' }, el('span', {}, `${p.done} of ${p.total} units written${failed ? ` · ${failed} failed` : ''}`),
+        el('div', { class: 'progress-top' }, el('span', {}, `${p.done} of ${p.total} parts written${failed ? ` · ${failed} failed` : ''}`),
           el('strong', {}, (p.total ? Math.round((p.done / p.total) * 100) : 0) + '%')),
         unitsBar(p), el('p', { class: 'muted bld-note' }, note)),
       el('ul', { class: 'unit-list' }, ...rows)));
@@ -367,7 +367,7 @@ async function showBuild(courses, bid) {
 
   /* ---------- review ---------- */
   const openComments = (path) => (b0().comments ?? []).map((c, index) => ({ ...c, index })).filter((c) => !path || c.path === path);
-  const openNote = () => { const n = openComments().length; return n ? `${n} open comment${n === 1 ? '' : 's'} will not be applied.` : ''; };
+  const openNote = () => { const n = openComments().length; return n ? `${n} open comment${n === 1 ? '' : 's'} not applied yet.` : ''; };
 
   function renderReview() {
     const v = data.validation ?? { errors: [], warnings: [] };
@@ -377,17 +377,17 @@ async function showBuild(courses, bid) {
       el('div', { class: 'val-head' },
         el('span', { class: 'chip ' + (v.errors.length ? 'bad' : 'good') }, v.errors.length ? `${v.errors.length} error${v.errors.length === 1 ? '' : 's'}` : 'No errors'),
         el('span', { class: 'chip' }, `${v.warnings.length} warning${v.warnings.length === 1 ? '' : 's'}`),
-        el('span', { class: 'muted' }, v.errors.length ? 'Publish is off until every error is fixed.' : 'The draft is ready to publish.'),
+        el('span', { class: 'muted' }, v.errors.length ? 'Publishing is off until every error is fixed.' : 'The draft is ready to publish.'),
         el('span', { class: 'muted', id: 'open-note' }, openNote())),
       v.errors.length ? el('ul', { class: 'val-list errors' }, ...v.errors.map((e) => el('li', {}, e))) : '',
       v.warnings.length ? el('ul', { class: 'val-list warnings' }, ...v.warnings.map((e) => el('li', {}, e))) : '',
-      failed.length ? el('div', { class: 'muted' }, `Units that failed generation: ${failed.map((u) => lessonTitles()[u.id] ?? u.id).join(', ')}`) : '');
+      failed.length ? el('div', { class: 'muted' }, `Parts that could not be written: ${failed.map((u) => lessonTitles()[u.id] ?? u.id).join(', ')}`) : '');
     const fixBox = el('pre', { class: 'fix-log', hidden: !fixText }, fixText);
     fixBox.id = 'fix-log';
     if (b.kind === 'revise') {
       body.replaceChildren(el('div', { class: 'bld-review' }, summary, fixBox,
         data.changes.length ? el('div', { class: 'diff-list' }, ...data.changes.map(diffFile))
-          : el('div', { class: 'muted' }, 'The builder has not changed any file yet.')));
+          : el('div', { class: 'muted' }, 'The AI has not changed anything yet.')));
       return;
     }
 
@@ -434,7 +434,7 @@ async function showBuild(courses, bid) {
     const box = document.getElementById('file-comments');
     if (!box || !viewPath) return;
     const path = viewPath;
-    const input = el('textarea', { rows: 3, placeholder: 'What should the AI change in this file? Enter = new line, Ctrl/Cmd+Enter adds.', maxLength: 2000 });
+    const input = el('textarea', { rows: 3, placeholder: 'What should the AI change in this file? Enter adds a line, Ctrl/Cmd+Enter adds the comment.', maxLength: 2000 });
     const add = async () => {
       const text = input.value.trim();
       if (!text) return;
@@ -448,10 +448,10 @@ async function showBuild(courses, bid) {
       el('h4', {}, 'Comments for the AI'),
       input,
       el('div', { class: 'cm-actions' }, el('button', { class: 'primary', onclick: add }, 'Add comment'),
-        el('span', { class: 'muted' }, 'Fix with AI applies them to this file.')),
+        el('span', { class: 'muted' }, 'Fix with AI applies your comments to this file.')),
       mine.length ? el('ul', { class: 'cm-list' }, ...mine.map((c) => el('li', {},
         el('span', { class: 'cm-text' }, c.text),
-        el('button', { class: 'cm-x', title: 'Remove comment', ariaLabel: 'Remove comment', onclick: async () => {
+        el('button', { class: 'cm-x', title: 'Remove this comment', ariaLabel: 'Remove this comment', onclick: async () => {
           try { data.build = await api(`/builds/${bid}/comments/${c.index}`, 'DELETE'); refreshComments(); } catch (x) { alert2(x.message); }
         } }, '×')))) : '',
       done.length ? el('details', { class: 'cm-done' }, el('summary', {}, `Done (${done.length})`),

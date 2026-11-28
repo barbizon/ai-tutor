@@ -64,7 +64,7 @@ const correctionRules = (list: CorrectionOut[], where: string): Suggestion[] => 
   };
   const evidenceOf = (l: CorrectionOut[]) => [`${plural(l.length, 'correction')} on this concept`, ...l.slice(-2).map((c) => `${quote(c.learnerSaid)} → ${c.correction}`)];
   for (const l of byConcept('missing-prerequisite')) out.push({ rule: 'missing-prerequisite', text: `Teach “${l[0].concept}” earlier: learners needed it ${where} and had not met it.`, evidence: evidenceOf(l) });
-  for (const l of byConcept('tutor-error')) out.push({ rule: 'tutor-error', text: `Fix the tutor notes / rubric guidance on “${l[0].concept}”: the tutor was wrong or graded unfairly.`, evidence: evidenceOf(l) });
+  for (const l of byConcept('tutor-error')) out.push({ rule: 'tutor-error', text: `Fix the tutor notes and grading guidance on “${l[0].concept}”: the tutor was wrong or graded unfairly.`, evidence: evidenceOf(l) });
   for (const l of byConcept('unclear-material')) out.push({ rule: 'unclear-material', text: `The material on “${l[0].concept}” was unclear: add an example or simplify the wording.`, evidence: evidenceOf(l) });
   return out;
 };
@@ -85,7 +85,7 @@ const STEP_RULES: Rule[] = [
   (s) => s.explainThreads < 1 ? [] : [{ rule: 'explain', text: 'The explanation did not land: add an example or simplify it.',
     evidence: [`“Explain differently” was used ${s.explainThreads}×`] }],
   (s) => (s.open?.items ?? []).filter((i) => i.avgPct < LOW_RUBRIC).map((i) => ({
-    rule: 'rubric', text: `Learners lose most points on “${i.name}”: add a worked example or a format example before this task, or clarify the task.`,
+    rule: 'rubric', text: `Learners lose most points on “${i.name}”: add a worked example or a sample answer before this task, or clarify the task.`,
     evidence: [`“${i.name}” averages ${i.avgPct}% over ${plural(i.graded, 'graded attempt')}`] })),
   (s) => correctionRules(s.corrections, 'at this step'),
 ];
@@ -256,7 +256,7 @@ export function courseInsights(courseId: string) {
       const steps = itemSteps.get(item.id)!;
       if (steps.length) foldRun(p, activity, course, item, steps, accs.get(item.id)!, attempts, knownWords, summary);
     }
-    const run = `Run ${runs.indexOf(p) + 1}`;
+    const run = `Take ${runs.indexOf(p) + 1}`;
     for (const c of readCorrections(p.id)) {
       if (!known.has(c.itemId)) continue;
       entries.push({ ...c, run });

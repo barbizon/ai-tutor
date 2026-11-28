@@ -15,7 +15,7 @@ async function showReview(courses, runId) {
     if (!items.length) return finish('mastery', 'Nothing left to review', 'Every question you got wrong is now learned.', back);
     const q = items.find((x) => !seen.has(key(x)));
     if (!q) {
-      return finish('review', 'That was the round', `${items.length} question${items.length === 1 ? ' is' : 's are'} still on your list.`,
+      return finish('review', 'Round finished', `${items.length} question${items.length === 1 ? ' is' : 's are'} still on your list.`,
         el('button', { class: 'primary', onclick: () => { seen.clear(); next(); } }, 'Go again'), back);
     }
     seen.add(key(q));
