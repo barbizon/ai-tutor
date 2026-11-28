@@ -72,9 +72,10 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   let text = '';
   let error: string | null = null;
   let usage = { input: 0, cached: 0, output: 0 };
+  const model = thread.mode === 'grade' ? getSettings().gradingModel : getSettings().tutorModel;
   const result = await getRunner(start.engine)({
     enrollmentId: eid, threadId: tid, tools: THREAD_TOOLS[thread.mode], cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
-    model: thread.mode === 'grade' ? getSettings().gradingModel : getSettings().tutorModel, sessionId: thread.sessionId, signal,
+    model, sessionId: thread.sessionId, signal,
     onEvent: (e) => {
       events.push(e);
       if (e.type === 'text') text += e.delta;
@@ -84,7 +85,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
     },
   });
 
-  recordUsage(start.userId, usage);
+  recordUsage(start.userId, model, usage);
   const now = new Date().toISOString();
   const tag = { itemId: thread.itemId, threadId: tid };
   if (signal.aborted) {

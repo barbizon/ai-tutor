@@ -9,7 +9,8 @@ import {
   appendBuildMessage, buildDir, createBuild, draftRoot, getBuild, readDraftTexts, saveBuild, saveLastFix,
 } from './builds.ts';
 import type { Build, BuildComment, Unit } from './builds.ts';
-import { outOfTokens, recordUsage } from './usage.ts';
+import { outOfCredits } from './credits.ts';
+import { recordUsage } from './usage.ts';
 import { getUser } from './users.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
@@ -163,7 +164,7 @@ async function callEngine(b: Build, mode: Mode, unitId: string | undefined, mess
     },
   });
   addUsage(b.id, usage);
-  recordUsage(b.userId, usage);
+  recordUsage(b.userId, b.model, usage);
   return { ok: r.ok, sessionId: r.sessionId, text: reply, error };
 }
 
@@ -258,12 +259,12 @@ async function generate(bid: string): Promise<void> {
   const todo = getBuild(bid)!.units.filter((u) => u.status !== 'done').map((u) => u.id);
   const first = todo.filter((id) => id === 'course');
   const queue = todo.filter((id) => id !== 'course');
-  // the owner's monthly tokens ran out: pause like Stop; resume is refused until there are tokens again
+  // the owner's paying wallet ran out of credits: pause like Stop; resume is refused until there are credits again
   const canGo = () => {
     const b = getBuild(bid);
     if (b?.phase !== 'generating') return false;
     const owner = getUser(b.userId);
-    if (owner && outOfTokens(owner)) { b.phase = 'stopped'; saveBuild(b); return false; }
+    if (owner && outOfCredits(owner)) { b.phase = 'stopped'; saveBuild(b); return false; }
     return true;
   };
   const worker = async () => {

@@ -79,8 +79,9 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
   let text = '';
   let error: string | null = null;
   let usage = { input: 0, cached: 0, output: 0, context: 0 };
+  const model = stageOf(course, start, readAttempts(eid))?.name === 'exercise' ? getSettings().gradingModel : getSettings().tutorModel;
   const result = await getRunner(start.engine)({
-    enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt, message, model: stageOf(course, start, readAttempts(eid))?.name === 'exercise' ? getSettings().gradingModel : getSettings().tutorModel,
+    enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt, message, model,
     sessionId: fresh ? null : s!.id, signal,
     onEvent: (e) => {
       events.push(e);
@@ -91,7 +92,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
     },
   });
 
-  recordUsage(start.userId, usage);
+  recordUsage(start.userId, model, usage);
   const now = new Date().toISOString();
   if (signal.aborted) {
     if (text) appendMessage(eid, { role: 'tutor', text: text + ' …(stopped)', at: now });

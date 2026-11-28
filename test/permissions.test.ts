@@ -15,6 +15,7 @@ const { createServer, latestCourses } = await import('../src/server.ts');
 const { listUsers, courseTeams, setCourseTeam, setPerms, UserError } = await import('../src/users.ts');
 const { listBusinesses, businessOf } = await import('../src/business.ts');
 const { getSettings, saveSettings } = await import('../src/settings.ts');
+const { gift } = await import('../src/credits.ts');
 
 let server: http.Server;
 let base: string;
@@ -85,6 +86,7 @@ test('a Team Author\'s new upload and new build are tagged with their team; an a
   const up = await call(author, 'POST', '/api/courses/upload', await fileAs(author, 'acme-upload'));
   assert.equal(up.status, 200);
   const teamId = businessOf(lead)!.id;
+  gift({ teamId }, 100);        // a team has no credits until it is given some, and the author's builds are paid by it
   assert.equal(courseTeams()['acme-upload'], teamId);
   assert.equal(await status(A, 'POST', '/api/courses/upload', await fileAs(A, 'public-upload')), 200);
   assert.equal(courseTeams()['public-upload'], undefined);

@@ -4,6 +4,7 @@ import { readPeriods } from './study-time.ts';
 import { dashboardJson } from './dashboard.ts';
 import { getUser } from './users.ts';
 import { adminsOf } from './business.ts';
+import { teamCredits, usedThisMonth } from './credits.ts';
 import type { Business } from './business.ts';
 
 const WEEK_MS = 7 * 86400_000;
@@ -26,13 +27,14 @@ function memberBase(b: Business, userId: string) {
     perms: { teamLearner: !!u.perms.teamLearner, teamAuthor: !!u.perms.teamAuthor, teamAdmin: !!u.perms.teamAdmin }, joinedAt: b.joined[userId] ?? u.createdAt };
 }
 
-function memberStats(b: Business, userId: string) {
+function memberStats(b: Business, userId: string, used: Record<string, number>) {
   const d = dashboardJson(userId);
   const s = d.summary;
   const latest = [...d.courses].sort((x, y) => x.lastActivityAt.localeCompare(y.lastActivityAt)).at(-1);
   return {
     ...memberBase(b, userId),
     runs: d.courses.length,
+    creditsUsed: used[userId] ?? 0,
     coursesInProgress: s.coursesInProgress,
     coursesCompleted: d.courses.length - s.coursesInProgress,
     progress: s.gatesTotal ? Math.round((s.gatesPassed / s.gatesTotal) * 100) : 0,
@@ -63,10 +65,12 @@ export function assignedJson(b: Business) {
 }
 
 export function teamJson(b: Business) {
-  const members = b.members.map((id) => memberStats(b, id));
+  const used = usedThisMonth();
+  const members = b.members.map((id) => memberStats(b, id, used));
   const week = Date.now() - WEEK_MS;
   return {
     assigned: assignedJson(b),
+    credits: teamCredits(b.id),
     summary: {
       members: members.length,
       activeThisWeek: members.filter((m) => m.lastActive && new Date(m.lastActive).getTime() >= week).length,

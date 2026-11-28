@@ -1,4 +1,5 @@
 import http from 'node:http';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -23,17 +24,18 @@ import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
 import { readPeriods } from './study-time.ts';import { addComment, ratingOf, setRating } from './feedback.ts';
-import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
+import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms } from './business.ts';
 import { canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, visibility } from './access.ts';
-import { MODELS, getSettings, saveSettings } from './settings.ts';
+import { MODELS, RATE_KINDS, getSettings, saveSettings } from './settings.ts';
+import type { Plan, Rates } from './settings.ts';
 import { certificateJson } from './certificate.ts';
 import { courseIdOf, exportCourse, installCourse } from './course-file.ts';
 import { exportProgress, importProgress, progressFileName } from './progress-file.ts';
 import { answerReview, reviewCount, reviewItems } from './review.ts';
 import { availableModels, readScan, scan } from './scan.ts';
 import type { Scan } from './scan.ts';
-import { needTokens, tokensOf } from './usage.ts';
+import { creditsJson, gift, handleRequest, needCredits, requestPlan, requestsJson } from './credits.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
 import { checkCourseLimit, checkCreateLimit } from './limits.ts';
 import { companiesJson, companyJson, usersJson } from './admin.ts';
@@ -287,7 +289,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   if (req.method === 'POST' && parts.length === 2) {
     const over = checkCreateLimit(user);
     if (over) return refuse(res, over);
-    needTokens(user.id);
+    needCredits(user.id);
     const { title, description, category } = await readJson(req);
     for (const v of [title, description, category]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'Enter a title, a description and a category.');
     if (category.trim().length > 60) throw new HttpError(400, 'The category can be at most 60 characters.');
@@ -297,7 +299,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const { courseId } = await readJson(req);
     const course = courseOr404(courseId);
     requireOwner(course.id, user);
-    needTokens(user.id);
+    needCredits(user.id);
     if (!course.items.some((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i)))) throw new HttpError(400, 'Every lesson already has written steps.');
     return send(res, 200, startFillSteps(course.id, getSettings().builderModel, user.id));
   }
@@ -305,7 +307,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const { courseId, itemId } = await readJson(req);
     const course = courseOr404(courseId);
     requireOwner(course.id, user);
-    needTokens(user.id);
+    needCredits(user.id);
     if (!course.items.some((i) => i.id === itemId && i.kind === 'lesson')) throw new HttpError(404, 'lesson not found');
     return send(res, 200, startRevise(course.id, itemId, getSettings().builderModel, user.id));
   }
@@ -341,7 +343,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
     if (b.phase !== 'interview' && b.phase !== 'outline') return send(res, 409, { error: 'phase' });
     if (isBusy(bid)) return send(res, 409, { error: 'busy' });
-    needTokens(user.id);
+    needCredits(user.id);
     return stream(res, bid, (write) => interviewTurn(bid, message, write), () => abortRun(bid));
   }
   if (action === 'comments') {
@@ -356,7 +358,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   if (action === 'fix') {
     if (b.phase !== 'review') return send(res, 409, { error: 'phase' });
     if (isBusy(bid)) return send(res, 409, { error: 'busy' });
-    needTokens(user.id);
+    needCredits(user.id);
     return stream(res, bid, (write) => fixAll(bid, write), () => abortRun(bid));
   }
   if (action === 'approve' || action === 'resume') {
@@ -365,7 +367,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
       if (b.phase !== 'outline' || !b.outline) return send(res, 409, { error: 'phase' });
       b.units = unitsFor(b.outline);
     } else if (b.phase !== 'stopped') return send(res, 409, { error: 'phase' });
-    needTokens(user.id);
+    needCredits(user.id);
     b.phase = 'generating';
     saveBuild(b);
     startGeneration(bid);
@@ -388,7 +390,7 @@ function claimCourse(courseId: string, user: User): void {
 }
 
 const BLOCKED = { error: 'blocked' };
-const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, perms: effectivePerms(u), canAuthor: canAuthor(u), ...(u.admin ? { admin: true } : {}), tokens: tokensOf(u) });
+const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, perms: effectivePerms(u), canAuthor: canAuthor(u), ...(u.admin ? { admin: true } : {}), credits: creditsJson(u) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -486,6 +488,29 @@ function permsFrom(body: any): { teamLearner: boolean; teamAuthor: boolean; team
   return { teamLearner: p.teamLearner, teamAuthor: p.teamAuthor, teamAdmin: p.teamAdmin };
 }
 
+const num = (v: unknown, what: string, min = 0, max = Infinity): number => {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new HttpError(400, `${what} must be a number${max === Infinity ? '' : ` from ${min} to ${max}`}`);
+  return v;
+};
+
+// the credit part of the settings body: rates per model (null = empty), margin, free starts, alert percent, plans
+function creditSettings(b: any) {
+  const rates: Record<string, Rates> = {};
+  for (const m of MODELS) {
+    const r = b.rates?.[m];
+    if (!r) throw new HttpError(400, `rates for ${m} are missing`);
+    rates[m] = Object.fromEntries(RATE_KINDS.map((k) => [k, r[k] === null ? null : num(r[k], `${m} ${k} rate`)])) as Rates;
+  }
+  if (!Array.isArray(b.plans)) throw new HttpError(400, 'plans must be a list');
+  const plans: Plan[] = b.plans.map((p: any) => {
+    if (typeof p?.name !== 'string' || !p.name.trim() || p.name.trim().length > 40) throw new HttpError(400, 'Every plan needs a name (up to 40 characters).');
+    if (typeof p.price !== 'string' || !p.price.trim() || p.price.trim().length > 20) throw new HttpError(400, 'Every plan needs a price label (up to 20 characters).');
+    return { id: typeof p.id === 'string' && p.id ? p.id : crypto.randomBytes(4).toString('hex'), name: p.name.trim(), credits: num(p.credits, 'plan credits', 1), price: p.price.trim() };
+  });
+  return { rates, margin: num(b.margin, 'margin', 0.01), freeStartUser: num(b.freeStartUser, 'freeStartUser'), freeStartTeam: num(b.freeStartTeam, 'freeStartTeam'),
+    alertPercent: num(b.alertPercent, 'alertPercent', 0, 100), plans };
+}
+
 const scanJson = (s: Scan | null) => ({ ...s, available: availableModels(s) });
 
 const cleanName = (name: unknown, what: string): string => {
@@ -501,12 +526,6 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
   if (sub === 'users') {
     if (parts.length === 3 && method === 'GET') return send(res, 200, usersJson());
     if (!getUser(id)) throw new HttpError(404, 'user not found');
-    if (action === 'tokens' && method === 'POST') {
-      const { allowance } = await readJson(req);
-      if (allowance !== null && (!Number.isFinite(allowance) || allowance < 0)) throw new HttpError(400, 'allowance must be a number or null');
-      setTokenAllowance(id, allowance === null ? null : Math.round(allowance));
-      return send(res, 200, { ok: true });
-    }
     if (action === 'limits' && method === 'POST') {
       const { courseLimit, createLimit } = await readJson(req);
       for (const v of [courseLimit, createLimit]) if (v !== null && (!Number.isInteger(v) || v < 0)) throw new HttpError(400, 'limits must be whole numbers or null');
@@ -532,12 +551,20 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
     if (method === 'PUT') {
       const b = await readJson(req);
       for (const k of ['tutorModel', 'gradingModel', 'builderModel'] as const) if (!MODELS.includes(b[k])) throw new HttpError(400, `${k} must be ${MODELS.join(', ')}`);
-      if (!Number.isFinite(b.monthlyTokens) || b.monthlyTokens < 0) throw new HttpError(400, 'monthlyTokens must be a number');
       for (const k of ['learnerCourseLimit', 'authorCreateLimit'] as const) if ((b[k] ?? null) !== null && (!Number.isInteger(b[k]) || b[k] < 0)) throw new HttpError(400, `${k} must be a whole number or null`);
-      saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens),
-        learnerCourseLimit: b.learnerCourseLimit ?? null, authorCreateLimit: b.authorCreateLimit ?? null });
+      saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel,
+        learnerCourseLimit: b.learnerCourseLimit ?? null, authorCreateLimit: b.authorCreateLimit ?? null, ...creditSettings(b) });
       return send(res, 200, getSettings());
     }
+  }
+  if (sub === 'credit-requests') {
+    if (parts.length === 3 && method === 'GET') return send(res, 200, requestsJson());
+    if (parts.length === 5 && method === 'POST' && (action === 'approve' || action === 'decline')) { handleRequest(id, action === 'approve'); return send(res, 200, requestsJson()); }
+  }
+  if (sub === 'gift' && parts.length === 3 && method === 'POST') {
+    const { userId, teamId, credits } = await readJson(req);
+    gift({ userId, teamId }, credits);
+    return send(res, 200, { ok: true });
   }
   if (sub === 'scan' && parts.length === 3) {
     if (method === 'GET') return send(res, 200, scanJson(readScan()));
@@ -625,7 +652,12 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const p = importProgress(await readJson(req), course.id, user.id);
     return send(res, 200, { id: p.id, runNumber: runNumber(p) });
   }
-  if (req.method === 'GET' && kind === 'tokens' && parts.length === 2) return send(res, 200, tokensOf(user));
+  if (kind === 'credits' && parts.length === 2 && req.method === 'GET') return send(res, 200, creditsJson(user));
+  if (kind === 'credits' && id === 'request' && parts.length === 3 && req.method === 'POST') {
+    requestPlan(user, (await readJson(req)).planId);
+    return send(res, 200, creditsJson(user));
+  }
+  if (kind === 'plans' && parts.length === 2 && req.method === 'GET') return send(res, 200, getSettings().plans);
   if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
   if (kind === 'business') return handleBusiness(req, res, parts, user);
   if (kind === 'admin') return handleAdmin(req, res, parts, user);
@@ -751,7 +783,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (message !== null && typeof message !== 'string') throw new HttpError(400, 'message must be a string or null');
     if (playerCtx(id)) return send(res, 409, { error: 'steps-mode' });   // lessons with steps have no free chat
     if (isBusy(id)) return send(res, 409, { error: 'busy' });
-    needTokens(user.id);
+    needCredits(user.id);
     return stream(res, id, (write) => runTurn(id, message, write));
   }
   throw new HttpError(404, 'not found');

@@ -1,0 +1,298 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type http from 'node:http';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-credits-'));
+process.env.AI_TUTOR_DATA = path.join(tmp, 'data');
+process.env.AI_TUTOR_COURSES = path.join(tmp, 'courses');
+process.env.AI_TUTOR_FAKE_ENGINE = '1';
+fs.cpSync(path.join(import.meta.dirname, 'fixtures', 'courses'), process.env.AI_TUTOR_COURSES, { recursive: true });
+
+const { createServer } = await import('../src/server.ts');
+const { signIn } = await import('../src/users.ts');
+const { createBusiness, joinBusiness } = await import('../src/business.ts');
+const { getSettings, saveSettings } = await import('../src/settings.ts');
+const { recordUsage } = await import('../src/usage.ts');
+const { creditsFor, creditsJson, gift, readHistory } = await import('../src/credits.ts');
+const { createEnrollment, getProgress } = await import('../src/enrollment.ts');
+const { loadCourse } = await import('../src/courses.ts');
+const { runTurn } = await import('../src/session.ts');
+const { publishRubric } = await import('../src/tools.ts');
+const { createThread, runThreadTurn } = await import('../src/threads.ts');
+const { fakeModels } = await import('../src/engines/fake.ts');
+const { getBuild } = await import('../src/builds.ts');
+const { getUser } = await import('../src/users.ts');
+
+let server: http.Server;
+let base: string;
+const A = signIn('Ann', 'ann@x.test').id;         // the first user is admin
+const B = signIn('Bob', 'bob@x.test').id;         // a plain learner
+const LEAD = signIn('Lea', 'lea@x.test').id;      // Team admin of Acme
+const M = signIn('Max', 'max@x.test').id;         // Team learner of Acme
+const acme = createBusiness('Acme', LEAD);
+const TEAM = acme.id;
+joinBusiness(acme.inviteCode, M);
+
+before(async () => {
+  server = createServer();
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+});
+after(() => { server.close(); });
+
+const call = (who: string, method: string, url: string, body?: unknown) =>
+  fetch(base + url, { method, body: body === undefined ? undefined : JSON.stringify(body), headers: { cookie: `ai_tutor_user=${who}` } });
+const get = async (who: string, url: string) => (await call(who, 'GET', url)).json() as Promise<any>;
+const noop = () => {};
+const bal = (who: string): number => creditsJson(getUser(who)!)!.balance;
+const usageLines = () => fs.readFileSync(path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const RATES = { haiku: { input: 1, cached: 0.1, output: 5 }, sonnet: { input: 3, cached: 0.3, output: 15 }, opus: { input: 15, cached: 1.5, output: 75 } };
+const setSettings = (patch: object) => saveSettings({ ...getSettings(), ...patch });
+
+test('settings: credit defaults, admin PUT, validation, non-admins are refused', async () => {
+  const s = getSettings();
+  assert.deepEqual([s.margin, s.freeStartUser, s.freeStartTeam, s.alertPercent], [3, 0.1, 0, 30]);
+  assert.deepEqual(s.plans.map((p) => [p.name, p.credits, p.price]), [['Starter', 500, '$5'], ['Plus', 2000, '$18'], ['Pro', 5000, '$40']]);
+  assert.deepEqual(s.rates.sonnet, { input: null, cached: null, output: null });
+  const next = { ...s, tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', rates: RATES, margin: 2.5, freeStartUser: 0.2, freeStartTeam: 0.5, alertPercent: 25,
+    plans: [{ id: 'starter', name: 'Starter', credits: 500, price: '$5' }, { name: 'Big', credits: 9000, price: '$70' }] };
+  assert.equal((await call(A, 'PUT', '/api/admin/settings', next)).status, 200);
+  const saved = getSettings();
+  assert.deepEqual([saved.margin, saved.freeStartUser, saved.freeStartTeam, saved.alertPercent, saved.rates.opus.output], [2.5, 0.2, 0.5, 25, 75]);
+  assert.equal(saved.plans[1].name, 'Big');
+  assert.ok(saved.plans[1].id);                                    // a new plan gets an id
+  for (const bad of [{ ...next, tutorModel: 'gpt' }, { ...next, margin: 0 }, { ...next, alertPercent: 101 }, { ...next, freeStartUser: -1 },
+    { ...next, rates: { ...RATES, opus: { input: -1, cached: 0, output: 0 } } }, { ...next, rates: { haiku: RATES.haiku } },
+    { ...next, plans: [{ name: '', credits: 5, price: '$1' }] }, { ...next, plans: [{ name: 'X', credits: 0, price: '$1' }] }, { ...next, plans: 'x' }]) {
+    assert.equal((await call(A, 'PUT', '/api/admin/settings', bad)).status, 400);
+  }
+  assert.equal((await call(B, 'GET', '/api/admin/settings')).status, 403);
+  assert.equal((await call(B, 'PUT', '/api/admin/settings', next)).status, 403);
+  // back to the numbers the tests below use
+  setSettings({ rates: RATES, margin: 3, freeStartUser: 0.1, freeStartTeam: 0, alertPercent: 30, plans: s.plans });
+});
+
+test('cost math: rates per model, cached input, margin, 2 decimals; empty rates cost nothing', () => {
+  // sonnet: (1000 × 3 + 2000 × 0.3 + 500 × 15) / 1e6 = 0.0111 USD, × margin 3 × 100 = 3.33 credits
+  assert.equal(creditsFor('sonnet', { input: 1000, cached: 2000, output: 500 }), 3.33);
+  assert.equal(creditsFor('haiku', { input: 1000, cached: 2000, output: 500 }), round((1000 + 200 + 2500) / 1e6 * 300));
+  assert.equal(creditsFor('opus', { input: 0, cached: 1_000_000, output: 0 }), 450);
+  setSettings({ margin: 2 });
+  assert.equal(creditsFor('sonnet', { input: 1000, cached: 2000, output: 500 }), 2.22);
+  setSettings({ margin: 3, rates: { ...RATES, sonnet: { input: null, cached: null, output: null } } });
+  assert.equal(creditsFor('sonnet', { input: 1_000_000, cached: 1_000_000, output: 1_000_000 }), 0);
+  setSettings({ rates: RATES });
+});
+const round = (n: number) => Math.round(n * 100) / 100;
+
+test('free start: once per user on first sign-in, converted with the margin; admins get none; a team starts with the team setting', async () => {
+  assert.equal((await call(B, 'GET', '/api/session')).status, 200);
+  assert.equal(bal(B), 30);                                         // 0.10 USD × 3 × 100
+  assert.equal(creditsJson(getUser(B)!)!.lastAdded, 30);
+  recordUsage(B, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  assert.equal(bal(B), 26.67);
+  await call(B, 'GET', '/api/session');
+  assert.equal(bal(B), 26.67);                                      // not given again
+  assert.equal(readHistory().filter((h) => h.key === `user:${B}` && h.kind === 'free').length, 1);
+  assert.equal(creditsJson(getUser(A)!), null);                     // admins have no wallet
+  assert.equal(readHistory().some((h) => h.key === `user:${A}`), false);
+  assert.equal(bal(M), 0);                                          // a Team learner pays from the team wallet, which starts at 0
+  assert.equal((await get(M, '/api/credits')).team, 'Acme');
+  setSettings({ freeStartTeam: 0.5 });
+  const tim = signIn('Tim', 'tim@x.test').id;
+  createBusiness('Beta', tim);
+  assert.equal(bal(tim), 150);                                      // 0.50 USD × 3 × 100, in the new team's wallet
+  setSettings({ freeStartTeam: 0 });
+});
+
+test('a team member is charged to the team wallet, everyone else to their own, an admin to nobody', () => {
+  gift({ teamId: TEAM }, 100);
+  const own = bal(M);
+  assert.equal(own, 100);
+  const bobBefore = bal(B);
+  recordUsage(M, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  assert.equal(bal(M), 96.67);                                      // the team wallet went down
+  assert.equal(bal(B), bobBefore);
+  recordUsage(B, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  assert.equal(bal(B), round(bobBefore - 3.33));
+  assert.equal(bal(LEAD), 96.67);                                   // the Team admin shares the team wallet
+  const before = readHistory().length;
+  recordUsage(A, 'sonnet', { input: 1_000_000, cached: 0, output: 1_000_000 });
+  assert.equal(readHistory().length, before);
+  assert.equal(readHistory().filter((h) => h.kind === 'use' && h.userId === M).at(-1)!.key, `team:${TEAM}`);
+});
+
+test('every AI turn records its model, new, cached and output tokens, and the credits used', async () => {
+  fs.rmSync(path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl'), { force: true });
+  recordUsage(B, 'opus', { input: 10, cached: 20, output: 5 });
+  assert.deepEqual(usageLines().map(({ at: _, ...l }) => l), [{ userId: B, model: 'opus', input: 10, cached: 20, output: 5, credits: creditsFor('opus', { input: 10, cached: 20, output: 5 }) }]);
+
+  // real turns: the tutor model for a normal turn and an ask thread, the grading model for grading
+  setSettings({ tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku' });
+  fs.rmSync(path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl'), { force: true });
+  const p = createEnrollment(loadCourse('boiled-eggs'), 80, 'claude', 'old', B);
+  fakeModels.length = 0;
+  await runTurn(p.id, 'hello', noop);
+  assert.equal(publishRubric(p.id, { gateId: 'l1', kind: 'assessment', scenario: 's', items: [{ name: 'a', max: 100 }] }).ok, true);
+  await runTurn(p.id, 'my answer', noop);
+  const q = createEnrollment(loadCourse('steps-demo'), 80, 'claude', 'old', B);
+  const ask = createThread(q.id, { itemId: 'l1', stepId: 's6', mode: 'ask' });
+  await runThreadTurn(q.id, ask.id, 'why?', null, noop);
+  const grade = createThread(q.id, { itemId: 'l1', stepId: 's6', mode: 'grade' });
+  await runThreadTurn(q.id, grade.id, 'my work', null, noop);
+  assert.deepEqual(fakeModels, ['sonnet', 'opus', 'sonnet', 'opus']);
+  assert.deepEqual(usageLines().map((l) => [l.model, l.input, l.cached, l.output]), [['sonnet', 10, 0, 5], ['opus', 10, 0, 5], ['sonnet', 10, 0, 5], ['opus', 10, 0, 5]]);
+  assert.equal(getProgress(p.id)!.model, 'old');
+});
+
+test('a new build takes the builder model; its turns are charged to the author', async () => {
+  const b = await (await call(A, 'POST', '/api/builds', { title: 'T', description: 'd', category: 'c', model: 'opus' })).json() as any;
+  assert.equal(getBuild(b.id)!.model, 'haiku');
+});
+
+test('alerts use what was added last: the percentage of lastAdded, the amber and red levels come from it', async () => {
+  gift({ userId: B }, 200);
+  const c = (await get(B, '/api/credits'));
+  assert.equal(c.lastAdded, 200);
+  assert.equal(c.alertPercent, 30);
+  assert.ok(c.balance > 200);                                       // what was left plus the gift
+  assert.ok(c.topUpAt);
+  recordUsage(B, 'opus', { input: 0, cached: 0, output: 1_000_000 });   // 75 USD of AI: far more than the wallet holds
+  const after = await get(B, '/api/credits');
+  assert.ok(after.balance <= 0);
+  assert.equal(after.lastAdded, 200);                               // a use does not change what was added last
+});
+
+test('at 0 AI routes return 402 no-credits before the CLI; non-AI routes keep working', async () => {
+  const run = await (await call(B, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80 })).json() as any;
+  const before = fakeModels.length;
+  const res = await call(B, 'POST', `/api/enrollments/${run.id}/turn`, { message: 'hi' });
+  assert.equal(res.status, 402);
+  assert.deepEqual(await res.json(), { error: 'no-credits' });
+  const out = signIn('Oli', 'oli@x.test').id;
+  recordUsage(out, 'opus', { input: 0, cached: 0, output: 1_000_000 });
+  const outRun = await (await call(out, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80 })).json() as any;
+  assert.equal((await call(out, 'POST', `/api/enrollments/${outRun.id}/turn`, { message: 'hi' })).status, 402);
+  assert.equal(fakeModels.length, before);
+
+  // steps mode: a multiple-choice check is graded without the AI, so it still works; an open question needs credits
+  const q = await (await call(out, 'POST', '/api/courses/steps-demo/enroll', { passMark: 80 })).json() as any;
+  assert.equal((await call(out, 'GET', `/api/enrollments/${q.id}/player`)).status, 200);
+  assert.equal((await call(out, 'POST', `/api/enrollments/${q.id}/player/thread`, { stepId: 's1', mode: 'ask', message: 'hi' })).status, 402);
+  for (let st = await get(out, `/api/enrollments/${q.id}/player`); st.current.type !== 'choice'; st = await get(out, `/api/enrollments/${q.id}/player`)) {
+    assert.equal((await call(out, 'POST', `/api/enrollments/${q.id}/player/next`, {})).status, 200);
+  }
+  assert.equal((await call(out, 'POST', `/api/enrollments/${q.id}/player/answer`, { answer: 'A' })).status, 200);
+  assert.equal((await call(out, 'GET', '/api/courses')).status, 200);
+  assert.equal((await call(out, 'GET', '/api/credits')).status, 200);
+  // admins are never blocked
+  const run2 = await (await call(A, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80 })).json() as any;
+  assert.equal((await call(A, 'POST', `/api/enrollments/${run2.id}/turn`, { message: 'hi' })).status, 200);
+});
+
+test('a team out of credits stops its members, and a build pauses before the next unit', async () => {
+  const lead2 = signIn('Lia', 'lia@x.test').id;
+  const t = createBusiness('Gamma', lead2).id;
+  assert.equal(bal(lead2), 0);
+  const res = await call(lead2, 'POST', '/api/builds', { title: 'T', description: 'd', category: 'c' });
+  assert.equal(res.status, 402);
+  gift({ teamId: t }, 50);
+  const b = await (await call(lead2, 'POST', '/api/builds', { title: 'Paused', description: 'SLOW', category: 'c' })).json() as any;
+  await (await call(lead2, 'POST', `/api/builds/${b.id}/turn`, { message: 'OUTLINE please' })).text();
+  assert.equal((await call(lead2, 'POST', `/api/builds/${b.id}/approve`)).status, 200);
+  recordUsage(lead2, 'opus', { input: 0, cached: 0, output: 1_000_000 });     // runs out while the course unit is being written
+  let build = getBuild(b.id)!;
+  for (let i = 0; i < 100 && build.phase === 'generating'; i++) { await new Promise((r) => setTimeout(r, 25)); build = getBuild(b.id)!; }
+  assert.equal(build.phase, 'stopped');
+  assert.ok(build.units.filter((u) => u.id !== 'course').every((u) => u.status === 'todo'));
+  assert.equal((await call(lead2, 'POST', `/api/builds/${b.id}/resume`)).status, 402);
+});
+
+test('a plan request: the user asks, the admin approves, credits are added and the history says plan', async () => {
+  const U = signIn('Uma', 'uma@x.test').id;
+  await call(U, 'GET', '/api/session');
+  const start = bal(U);
+  assert.equal((await get(U, '/api/plans')).length, 3);
+  assert.equal((await call(U, 'POST', '/api/credits/request', { planId: 'nope' })).status, 404);
+  const sent = await call(U, 'POST', '/api/credits/request', { planId: 'plus' });
+  assert.equal(sent.status, 200);
+  assert.equal((await sent.json() as any).pending.plan, 'Plus');
+  assert.equal((await call(U, 'POST', '/api/credits/request', { planId: 'pro' })).status, 409);   // one waiting request per wallet
+  assert.equal(bal(U), start);                                       // nothing is added before the admin confirms
+  const list = await get(A, '/api/admin/credit-requests');
+  assert.deepEqual(list.map((r: any) => [r.status, r.wallet.name, r.plan.name]), [['pending', 'Uma', 'Plus']]);
+  assert.equal((await call(U, 'POST', `/api/admin/credit-requests/${list[0].id}/approve`)).status, 403);
+  assert.equal((await call(A, 'POST', `/api/admin/credit-requests/${list[0].id}/approve`)).status, 200);
+  assert.equal(bal(U), start + 2000);
+  assert.deepEqual(readHistory().filter((h) => h.key === `user:${U}` && h.kind === 'plan').map((h) => [h.delta, h.note]), [[2000, 'Plus']]);
+  assert.equal((await call(A, 'POST', `/api/admin/credit-requests/${list[0].id}/approve`)).status, 409);   // no double approval
+  assert.equal((await get(U, '/api/credits')).pending, null);
+  assert.equal((await get(U, '/api/credits')).lastAdded, 2000);
+});
+
+test('declining a request closes it without adding credits', async () => {
+  const U = signIn('Dan', 'dan@x.test').id;
+  await call(U, 'GET', '/api/session');
+  const start = bal(U);
+  await call(U, 'POST', '/api/credits/request', { planId: 'starter' });
+  const [r] = await get(A, '/api/admin/credit-requests');
+  assert.equal((await call(A, 'POST', `/api/admin/credit-requests/${r.id}/decline`)).status, 200);
+  assert.equal(bal(U), start);
+  assert.deepEqual((await get(A, '/api/admin/credit-requests')).map((x: any) => x.status), ['declined', 'approved']);
+  assert.equal((await call(U, 'POST', '/api/credits/request', { planId: 'starter' })).status, 200);       // a new one may follow
+});
+
+test('an admin gifts credits to a user or a team; bad amounts and admins are refused', async () => {
+  const start = bal(M);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { teamId: TEAM, credits: 40 })).status, 200);
+  assert.equal(bal(M), round(start + 40));
+  assert.equal(readHistory().filter((h) => h.kind === 'gift' && h.key === `team:${TEAM}`).at(-1)!.delta, 40);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: B, credits: 12.5 })).status, 200);
+  assert.equal(readHistory().filter((h) => h.kind === 'gift' && h.key === `user:${B}`).at(-1)!.delta, 12.5);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: B, credits: 0 })).status, 400);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: B, credits: 'x' })).status, 400);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: A, credits: 5 })).status, 400);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { teamId: 'nope', credits: 5 })).status, 404);
+  assert.equal((await call(B, 'POST', '/api/admin/gift', { userId: B, credits: 5 })).status, 403);
+});
+
+test('a team member cannot request credits for the team, a Team admin can; members see who to ask', async () => {
+  const m = await get(M, '/api/credits');
+  assert.deepEqual([m.team, m.canRequest], ['Acme', false]);
+  const res = await call(M, 'POST', '/api/credits/request', { planId: 'starter' });
+  assert.equal(res.status, 403);
+  const l = await get(LEAD, '/api/credits');
+  assert.deepEqual([l.team, l.canRequest], ['Acme', true]);
+  assert.equal((await call(LEAD, 'POST', '/api/credits/request', { planId: 'starter' })).status, 200);
+  assert.equal((await get(M, '/api/credits')).pending.plan, 'Starter');     // the whole team sees that a request is waiting
+  const r = (await get(A, '/api/admin/credit-requests')).find((x: any) => x.wallet.name === 'Acme');
+  assert.deepEqual([r.wallet.kind, r.wallet.name, r.by], ['team', 'Acme', 'Lea']);
+  const before = bal(M);
+  assert.equal((await call(A, 'POST', `/api/admin/credit-requests/${r.id}/approve`)).status, 200);
+  assert.equal(bal(M), round(before + 500));
+});
+
+test('Admin pages show balances; My Team shows the team balance and credits each member used this month', async () => {
+  const users = await get(A, '/api/admin/users');
+  assert.equal(users.find((u: any) => u.id === A).credits, null);
+  assert.equal(users.find((u: any) => u.id === B).credits, bal(B));
+  const teams = await get(A, '/api/admin/companies');
+  assert.equal(teams.find((t: any) => t.id === TEAM).credits, bal(M));
+  const team = await get(LEAD, '/api/business/team');
+  assert.equal(team.credits.balance, bal(M));
+  assert.equal(team.members.find((m: any) => m.userId === M).creditsUsed, 3.33);
+  assert.equal(team.members.find((m: any) => m.userId === LEAD).creditsUsed, 0);
+  assert.equal((await call(M, 'GET', '/api/business/team')).status, 403);
+});
+
+test('the session carries the paying wallet; the old token routes are gone', async () => {
+  const s = await get(M, '/api/session');
+  assert.equal(s.credits.team, 'Acme');
+  assert.equal(s.tokens, undefined);
+  assert.equal((await call(M, 'GET', '/api/tokens')).status, 404);
+  assert.equal((await call(A, 'POST', `/api/admin/users/${B}/tokens`, { allowance: 5 })).status, 404);
+  assert.equal((await get(A, '/api/session')).credits, null);
+});
