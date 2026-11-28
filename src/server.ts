@@ -6,7 +6,7 @@ import { ROOT, coursesDir, dataDir } from './paths.ts';
 import { listCourses, loadCourse, readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import {
-  backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, recordBeat, runNumber, runsOf, saveProgress,
+  backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, readActivity, recordBeat, runNumber, runsOf, saveProgress,
 } from './enrollment.ts';
 import type { AttemptRecord, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
@@ -22,7 +22,7 @@ import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
-import { addComment, ratingOf, setRating } from './feedback.ts';
+import { readPeriods } from './study-time.ts';import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
@@ -599,6 +599,10 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && action === 'export' && parts.length === 4) {
     res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${progressFileName(p.courseId)}"` });
     return void res.end(JSON.stringify(exportProgress(id)));
+  }
+
+  if (req.method === 'GET' && action === 'study-time' && parts.length === 4) {
+    return send(res, 200, { periods: readPeriods(id), total: readActivity(id)?.total ?? 0 });
   }
 
   if (req.method === 'GET' && action === 'certificate' && parts.length === 4) return send(res, 200, certificateJson(id));

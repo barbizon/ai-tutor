@@ -303,3 +303,47 @@ function trackActive(eid, target) {
     if (timer) { clearInterval(timer); timer = null; beat(true); }
   };
 }
+
+/* ---------- study time: totals and the list of study periods (learner screen and Team member page) ---------- */
+const STUDY_KINDS = ['learning', 'checks', 'exercise', 'assessment', 'chat'];
+
+function studyDur(sec) {
+  const m = Math.round(sec / 60);
+  if (sec <= 0) return '0 min';
+  if (m < 1) return '<1 min';
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`;
+}
+
+// seconds studied today and this week (Monday on), by each period's start in the viewer's local time
+function studyTotals(periods) {
+  const now = new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const week = new Date(day); week.setDate(day.getDate() - ((day.getDay() + 6) % 7));
+  const sum = (from) => periods.filter((p) => new Date(p.start) >= from).reduce((a, p) => a + p.seconds, 0);
+  return { today: sum(day), week: sum(week) };
+}
+
+const studyDay = (iso) => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+const studyClock = (iso) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+// kinds with at least a minute, e.g. "25 learning · 9 checks"
+const studyKinds = (kinds) => STUDY_KINDS.filter((k) => Math.round((kinds[k] ?? 0) / 60) >= 1)
+  .map((k) => `${Math.round(kinds[k] / 60)} ${k}`).join(' · ');
+
+// the stat tiles: today / this week / all time (`all` also holds the time from before periods were kept)
+function studyTotalsRow(periods, all) {
+  const t = studyTotals(periods);
+  const tile = (label, sec) => el('div', { class: 'st-total' }, el('span', { class: 'st-num' }, studyDur(sec)), el('span', { class: 'st-label' }, label));
+  return el('div', { class: 'st-totals' }, tile('Today', t.today), tile('This week', t.week), tile('All time', all ?? periods.reduce((a, p) => a + p.seconds, 0)));
+}
+
+// one line per period, newest first; periods carry icon/title on the Team page
+function studyList(periods, limit = 60) {
+  if (!periods.length) return el('p', { class: 'muted st-empty' }, 'No study periods yet. Time is kept from now on.');
+  const rows = periods.slice(0, limit).map((p) => el('li', { class: 'st-row' },
+    p.icon && el('span', { class: 'st-icon', title: p.title }, p.icon),
+    el('span', { class: 'st-when' }, `${studyDay(p.start)} · ${studyClock(p.start)}–${studyClock(p.end)}`),
+    el('strong', { class: 'st-dur' }, studyDur(p.seconds)),
+    el('span', { class: 'st-kinds muted' }, studyKinds(p.kinds))));
+  return el('ul', { class: 'st-list' }, ...rows,
+    periods.length > limit && el('li', { class: 'muted st-more' }, `${periods.length - limit} older periods not shown`));
+}

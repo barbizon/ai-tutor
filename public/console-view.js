@@ -269,7 +269,10 @@ async function showConsole(id, startItem = null) {
     const note = el('button', { class: 'tool-chip', title: 'Leave a comment on this part for the course author', onclick: openComment }, '💬 Comment');
     const review = detail.reviewCount > 0 && el('button', { class: 'tool-chip', title: 'Go over the questions you got wrong', onclick: () => { location.hash = `#/review/${id}`; } }, icon('review', 14), ` Review mistakes (${detail.reviewCount})`);
     const cert = detail.enrollment.position === 'completed' && el('button', { class: 'tool-chip', title: 'Your certificate and strong points', onclick: () => { location.hash = `#/certificate/${id}`; } }, icon('mastery', 14), ' Certificate');
-    return el('div', { class: 'top-tools' }, cert, review, note, rate, settings, tokens, tokenMeter('chip'), sc);
+    const study = el('button', { class: 'tool-chip', title: 'Every time you studied this course', 'aria-haspopup': 'true',
+      onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openStudy(study); } },
+      icon('progress', 14), ' Study time');
+    return el('div', { class: 'top-tools' }, cert, review, note, rate, settings, tokens, tokenMeter('chip'), study, sc);
   }
 
   // a note on the lesson (and step) on screen; the author reads it in the course insights
@@ -302,7 +305,20 @@ async function showConsole(id, startItem = null) {
         el('strong', {}, `${s.total}/100`)));
     }
     if (!detail.scores.length) list.append(el('li', { class: 'muted' }, 'No scores yet'));
-    const pop = el('div', { class: 'pop', id: 'scores-pop' }, el('h3', {}, 'Last scores'), list);
+    showPop(anchor, el('div', { class: 'pop', id: 'scores-pop' }, el('h3', {}, 'Last scores'), list));
+  }
+
+  // "My study time": totals and every study period of this course, fetched when opened
+  async function openStudy(anchor) {
+    const pop = el('div', { class: 'pop study', id: 'scores-pop' }, el('h3', {}, 'My study time'), el('p', { class: 'muted' }, 'Loading…'));
+    showPop(anchor, pop);
+    try {
+      const { periods, total } = await api(`/enrollments/${id}/study-time`);
+      pop.replaceChildren(el('h3', {}, 'My study time'), studyTotalsRow(periods, total), studyList(periods));
+    } catch (x) { pop.replaceChildren(el('h3', {}, 'My study time'), el('p', { class: 'error' }, x.message)); }
+  }
+
+  function showPop(anchor, pop) {
     document.body.append(pop);
     const r = anchor.getBoundingClientRect();
     pop.style.top = r.bottom + 6 + 'px';

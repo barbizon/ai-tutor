@@ -107,3 +107,23 @@ test('a run restored from a progress file keeps its periods', () => {
   assert.notEqual(restored.id, id);
   assert.equal(readPeriods(restored.id).length, 2);
 });
+
+test('the study-time route returns the owner\'s periods and refuses another user', async () => {
+  const { createServer } = await import('../src/server.ts');
+  const { signIn } = await import('../src/users.ts');
+  const owner = signIn('Owner', 'owner@example.com'), other = signIn('Other', 'other@example.com');
+  const id = createEnrollment(loadCourse('steps-demo'), 80, 'claude', 'sonnet', owner.id).id;
+  for (const s of [0, 30, 60]) recordBeat(id, 'l1', 's1', s === 0, T + s * 1000);
+  const server = createServer();
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/enrollments/${id}/study-time`;
+  try {
+    const ok = await fetch(url, { headers: { cookie: `ai_tutor_user=${owner.id}` } });
+    assert.equal(ok.status, 200);
+    const body = await ok.json();
+    assert.equal(body.periods.length, 1);
+    assert.equal(body.periods[0].seconds, 60);
+    assert.equal(body.total, 60);
+    assert.equal((await fetch(url, { headers: { cookie: `ai_tutor_user=${other.id}` } })).status, 404);
+  } finally { server.close(); server.closeAllConnections(); }
+});
