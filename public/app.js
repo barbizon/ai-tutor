@@ -68,10 +68,23 @@ function showEnter() {
       el('img', { src: `/brand/aura/${file}.png`, alt: `Aura ${label.toLowerCase()}`, width: 84, height: 65 }),
       el('figcaption', {}, label)))));
 
+  // plans: start free, then buy credits as you go (filled from the server, public)
+  const plans = el('section', { class: 'land-plans', hidden: true });
+  fetch('/api/plans').then((r) => r.ok ? r.json() : null).then((d) => {
+    if (!d) return;
+    plans.replaceChildren(
+      el('div', { class: 'land-plans-text' }, el('h2', {}, 'Pay as you learn'),
+        el('p', { class: 'muted' }, `Start free with ${d.freeCredits} credits. Reading and quick checks are always free; AI replies use credits.`)),
+      el('div', { class: 'land-plan-list' },
+        el('div', { class: 'land-plan free' }, el('strong', {}, 'Free start'), el('span', { class: 'land-plan-credits' }, `${d.freeCredits} credits`), el('span', { class: 'muted' }, 'on sign-up')),
+        ...d.plans.map((p) => el('div', { class: 'land-plan' }, el('strong', {}, p.name), el('span', { class: 'land-plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('span', { class: 'muted' }, p.price)))));
+    plans.hidden = false;
+  }).catch(() => {});
+
   const band = el('section', { class: 'land-band' }, ...FEATURES.map(([ic, text]) => el('div', { class: 'land-feature' }, icon(ic, 30), el('span', {}, text))));
 
   root.classList.remove('in-console');
-  app.replaceChildren(el('div', { class: 'land-page' }, hero, moods, band));
+  app.replaceChildren(el('div', { class: 'land-page' }, hero, el('div', { class: 'land-row' }, plans, moods), band));
   name.focus();
 }
 
