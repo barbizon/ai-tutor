@@ -889,9 +889,9 @@ label textarea { resize: vertical; line-height: 1.5; }
 
 /* Admin: credit requests and the credits part of Settings */
 .req-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.rates-grid { display: grid; grid-template-columns: minmax(80px, auto) repeat(3, minmax(90px, 1fr)); gap: 8px 10px; align-items: center; }
+.rates-grid { display: grid; grid-template-columns: minmax(80px, auto) repeat(4, minmax(90px, 1fr)); gap: 8px 10px; align-items: center; }
 .rates-grid .stat-label { font-size: 11px; }
-.plan-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(90px, 120px) minmax(70px, 100px) auto; gap: 8px; align-items: center; }
+.plan-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(90px, 120px) minmax(110px, 140px) minmax(110px, auto) auto; gap: 8px; align-items: center; }
 .plan-list { display: grid; gap: 8px; }
 .settings-tab > *, .bld-form > * { min-width: 0; }
 .plan-row input, .rates-grid input { min-width: 0; width: 100%; }
@@ -1166,10 +1166,11 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .user-btn { text-decoration: none; color: inherit; }
 
 @media (max-width: 600px) {
-  .rates-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .rates-grid > span:first-child { display: none; }
+  .rates-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rates-grid > span { display: none; }
   .rates-grid > strong { grid-column: 1 / -1; }
   .plan-row { grid-template-columns: 1fr 1fr; }
+  .plan-row .plan-computed { grid-column: 1 / -1; }
   .plan-row input:first-child { grid-column: 1 / -1; }
 }
 /* main page: the plans strip */
@@ -1210,3 +1211,19 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
   .land-row .land-plans, .land-row .land-moods { padding: 10px 20px; }
   .land-band { padding: 12px 28px; }
 }
+
+/* Settings cards: one card per topic, each with its own Save */
+.settings-card { display: grid; gap: 10px; margin: 0; }
+.settings-card h2 { font-size: 18px; color: var(--accent-strong); }
+.settings-card p { margin: 0; }
+.settings-card label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-adv { margin: 0; }
+.settings-adv summary { cursor: pointer; font-weight: 600; font-size: 16px; }
+.settings-adv .settings-card { margin-top: 12px; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.unit-input { display: inline-flex; align-items: center; gap: 4px; }
+.unit-input input { width: 100%; min-width: 70px; max-width: 120px; }
+.rates-grid .unit-input input { max-width: none; }
+.sym { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.examples { display: grid; gap: 8px; }
+.example { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
+.plan-computed { white-space: nowrap; }

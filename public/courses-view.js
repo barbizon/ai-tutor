@@ -372,7 +372,7 @@ async function showCredits() {
       return;
     }
     body.replaceChildren(el('div', { class: 'plan-grid' }, ...plans.map((p) => el('article', { class: 'plan-card' },
-      el('h2', {}, p.name), el('div', { class: 'plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('div', { class: 'plan-price muted' }, p.price),
+      el('h2', {}, p.name), el('div', { class: 'plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('div', { class: 'plan-price muted' }, planPriceText(p)),
       el('button', { class: 'primary', onclick: async () => {
         try { currentUser.credits = await api('/credits/request', 'POST', { planId: p.id }); paintCredits(); draw(); }
         catch (x) { notice('That did not work', x.message); }

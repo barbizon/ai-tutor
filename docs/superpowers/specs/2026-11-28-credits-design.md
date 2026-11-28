@@ -6,12 +6,16 @@ every AI turn and AI stops at 0. Very simple for every role. No payment provider
 
 ## Money model
 - 1 credit = 1 cent of the user's price.
-- Admin → Settings: the AI cost per 1M tokens for each model (haiku, sonnet, opus), three rates each: new input, cached
-  input, output (USD); and a margin (e.g. 3). Defaults: empty rates = cost 0 (the admin must fill them; Settings shows a
-  warning while any rate of a model in use is empty).
-- Every AI turn: cost = new-input × rate + cached × cached-rate + output × output-rate for the turn's model (from the usage
-  the CLI reports, as recorded today in usage.jsonl — extend each line with model and cached). Credits used =
-  cost × margin × 100 (cents), kept with 2 decimals; deducted from the paying wallet right after the turn.
+- Admin → Settings → Advanced: AI prices: the AI cost per 1M tokens for each model (haiku, sonnet, opus), four rates each: new
+  input, cache write, cache read, output (USD). Defaults are the list prices of Haiku/Sonnet/Opus 5.5 (input 0.10/2/4,
+  output 0.50/10/20, cache read 0.1× input, cache write 2× input, the CLI's 1-hour cache); an empty or null rate means the
+  list price. A stored install without a write rate gets 2× its input rate. "Reset to list prices" restores them.
+- Pricing: a markup in percent, "I charge N% on top of my AI cost" (default 200 = ×3). An older `margin` m migrates to
+  (m − 1) × 100.
+- Every AI turn: cost = new × input + written × write + cached × read + output × output-rate for the turn's model. The Claude
+  CLI usage event carries `input` (input_tokens only), `written` (cache_creation_input_tokens), `cached`, `output`;
+  usage.jsonl lines store all four. Token displays treat written as part of the new tokens. Credits used =
+  cost × (1 + markup ÷ 100) × 100 (cents), kept with 2 decimals; deducted from the paying wallet right after the turn.
 - Course building turns are charged the same way to the author's paying wallet.
 
 ## Wallets
@@ -19,17 +23,22 @@ every AI turn and AI stops at 0. Very simple for every role. No payment provider
   permission in a team) pays from the team wallet; everyone else from their own. Platform admins: no charge.
 - A wallet: balance (credits), lastAdded (credits added last time, for the alert percentage), history lines
   {at, delta, kind: 'free' | 'plan' | 'gift' | 'use', note}.
-- Free start: on first sign-in a user gets free credits worth "Free start (AI cost, USD)" from Settings — default 0.10 —
-  converted with the margin (0.10 × margin × 100 credits). Once per user. A new team gets "Free start for a team (USD)",
-  default 0.
+- Free start: on first sign-in a user gets "Free start for a new user" from Settings, in dollars of credits (default $0.30
+  = 30 credits at 100 credits per dollar). Once per user. A new team gets "Free start for a new team" (default $0). The
+  card shows "= N credits, costs you $X" (X = dollars ÷ (1 + markup)). An older free start (AI cost) migrates to dollars × margin.
 - At 0 (or below): AI routes refuse with 402 `no-credits` (replaces `no-tokens`); a turn that started with credit may end
   slightly below 0 — that is accepted. Non-AI features keep working.
 - The monthly token allowance (monthlyTokens, tokenAllowance, the token meter and banner) is replaced by credits. Course
   limits stay.
 
 ## Plans (choose, no payment)
-- Admin → Settings → Plans: a list of plans {name, credits, price label (text, e.g. "$5")}; defaults: Starter 500 "$5",
-  Plus 2,000 "$18", Pro 5,000 "$40". Admin can add, edit, remove.
+- Admin → Settings → Plans: a list of plans {name, credits, discount %}; the price is credits ÷ 100 dollars minus the
+  discount (1 credit = 1 cent), shown everywhere as "$18 (10% off)". Defaults: Starter 500 (no discount), Plus 2,000 (10%),
+  Pro 5,000 (20%). Admin can add, edit, remove. The old free-text price is dropped.
+- Settings are split into cards (AI on this computer, Models, Pricing, Plans, Course limits, Advanced: AI prices), each with
+  its own Save. Under Pricing, live examples computed from the current rates and markup: a tutor reply (5,000 new + 5,000
+  cached + 1,000 output tokens), a graded answer (same), a course build (350,000 new + 100,000 output) and how many tutor
+  replies the free start covers.
 - A user (or a Team admin for the team wallet) opens "Add credits" (from the sidebar balance), sees the plans as cards and
   picks one → a request {who, wallet, plan, at, status: 'pending'} is stored. The page says "Request sent. Credits are
   added when the admin confirms." A pending request shows until handled.

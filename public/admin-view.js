@@ -185,77 +185,114 @@ function scanPanel(scan) {
   return body;
 }
 
-// the models, what each costs us, the margin, the free starts, the alert and the plans, chosen once for everyone;
-// the pickers offer the models the last scan found working
-function settingsForm(s, scan) {
-  const err = el('div', { class: 'error' });
+// Settings as cards, each with its own Save (the server takes partial bodies): Models, Pricing, Plans, Course limits and
+// the collapsed Advanced: AI prices. The pickers offer the models the last scan found working. The examples under Pricing read the
+// live inputs of the other cards, saved or not.
+const TUTOR_REPLY = { input: 5000, cached: 5000, output: 1000 };       // measured averages of this install
+const GRADED_ANSWER = TUTOR_REPLY;
+const COURSE_BUILD = { input: 350000, cached: 0, output: 100000 };
+const RATE_KEYS = ['input', 'written', 'cached', 'output'];
+const RATE_LABELS = { input: 'New input', written: 'Cache write', cached: 'Cache read', output: 'Output' };
+
+// a labelled input with a fixed "$" in front or "%" behind it
+const unitInput = (input, unit, side = 'pre') => el('span', { class: 'unit-input' }, side === 'pre' && el('span', { class: 'sym' }, unit), input, side === 'post' && el('span', { class: 'sym' }, unit));
+const numField = (value, attrs = {}) => el('input', { type: 'number', min: 0, step: 'any', value: value ?? '', ...attrs });
+const dollars = (n) => (n < 0.095 ? `$${n.toFixed(4).replace(/0+$/, '').replace(/\.$/, '')}` : `$${n.toFixed(2)}`);
+const creditsNum = (n) => (Math.round(n * 100) / 100).toLocaleString('en');
+
+// one card: a title, its fields, its own error line and Save button; collect() returns the body to PUT
+function settingsCard(title, intro, fields, collect, cls = '') {
+  const err = el('div', { class: 'error' }), saved = el('span', { class: 'muted' });
+  const form = el('form', { class: `panel settings-card bld-form ${cls}`, onsubmit: async (ev) => {
+    ev.preventDefault(); err.textContent = ''; saved.textContent = '';
+    try { await api('/admin/settings', 'PUT', collect()); saved.textContent = 'Saved.'; } catch (x) { err.textContent = x.message; }
+  } }, title && el('h2', {}, title), intro && el('p', { class: 'muted' }, intro), ...fields, err,
+  el('div', { class: 'modal-actions' }, saved, el('button', { class: 'primary', type: 'submit' }, 'Save')));
+  return form;
+}
+
+function settingsCards(s, scan) {
+  const num = (input) => (input.value === '' ? null : Number(input.value));
   const pick = (value) => el('select', {}, ...[...new Set([...scan.available, value])].map((m) => el('option', { value: m, selected: m === value }, scan.available.includes(m) ? m : `${m} (not available)`)));
   const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
-  const limit = (value) => el('input', { type: 'number', min: 0, step: 1, value: value ?? '', placeholder: 'No limit' });
-  const learnerLimit = limit(s.learnerCourseLimit), createLimit = limit(s.authorCreateLimit);
-  const num = (input) => (input.value === '' ? null : Number(input.value));
-  const field = (value, attrs = {}) => el('input', { type: 'number', min: 0, step: 'any', value: value ?? '', ...attrs });
+  const modelsCard = settingsCard('Models', 'Which model runs each kind of AI turn.', [
+    el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
+    el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
+    el('label', {}, 'Course builder model', builder), el('p', { class: 'muted' }, 'Course builder: creating and improving courses')],
+  () => ({ tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value }));
 
-  // rates per model: new input, cached input, output (USD per 1M tokens); empty = not filled in
+  // prices per model: four rates, USD per 1M tokens
   const MODEL_NAMES = Object.keys(s.rates);
-  const rate = Object.fromEntries(MODEL_NAMES.map((m) => [m, Object.fromEntries(['input', 'cached', 'output'].map((k) => [k, field(s.rates[m][k], { placeholder: 'USD' })]))]));
-  const warn = el('p', { class: 'warn-line' });
-  const showWarn = () => {
-    const empty = [...new Set([tutor.value, grading.value, builder.value])].filter((m) => rate[m] && Object.values(rate[m]).some((i) => i.value === ''));
-    warn.hidden = !empty.length;
-    warn.textContent = `Rates are missing for ${empty.join(', ')}, which ${empty.length === 1 ? 'is' : 'are'} in use. Until they are filled in, those AI turns cost nothing.`;
-  };
-  for (const i of [tutor, grading, builder, ...MODEL_NAMES.flatMap((m) => Object.values(rate[m]))]) i.addEventListener('input', showWarn);
-  showWarn();
+  const rate = Object.fromEntries(MODEL_NAMES.map((m) => [m, Object.fromEntries(RATE_KEYS.map((k) => [k, numField(s.rates[m][k], { step: 0.001 })]))]));
   const ratesGrid = el('div', { class: 'rates-grid' },
-    el('span', {}), ...['New input', 'Cached input', 'Output'].map((h) => el('span', { class: 'stat-label' }, h)),
-    ...MODEL_NAMES.flatMap((m) => [el('strong', {}, m), rate[m].input, rate[m].cached, rate[m].output]));
+    el('span', {}), ...RATE_KEYS.map((k) => el('span', { class: 'stat-label' }, RATE_LABELS[k])),
+    ...MODEL_NAMES.flatMap((m) => [el('strong', {}, m), ...RATE_KEYS.map((k) => unitInput(rate[m][k], '$'))]));
+  const reset = el('button', { type: 'button', onclick: () => {
+    for (const m of MODEL_NAMES) for (const k of RATE_KEYS) rate[m][k].value = s.listRates[m][k];
+    showExamples();
+  } }, 'Reset to list prices');
+  const advanced = settingsCard('', '', [
+    el('p', { class: 'muted' }, 'These are the list prices of Haiku 5.5, Sonnet 5.5 and Opus 5.5. Cache write is the 1-hour cache the Claude CLI uses (2× the new input price); cache read is 0.1×.'),
+    el('div', { class: 'stat-label' }, 'Price per 1M tokens'), ratesGrid, el('div', {}, reset)],
+  () => ({ rates: Object.fromEntries(MODEL_NAMES.map((m) => [m, Object.fromEntries(RATE_KEYS.map((k) => [k, num(rate[m][k])]))])) }), 'in-details');
+  const details = el('details', { class: 'panel settings-adv' }, el('summary', {}, 'Advanced: AI prices'), advanced);
 
-  const margin = field(s.margin, { min: 0.01 }), freeUser = field(s.freeStartUser), freeTeam = field(s.freeStartTeam), alert = field(s.alertPercent, { max: 100 });
-  const freeHint = el('p', { class: 'muted' });
-  const showFree = () => { freeHint.textContent = `A new user starts with ${Math.round(Number(freeUser.value) * Number(margin.value) * 100 * 100) / 100} credits, a new team with ${Math.round(Number(freeTeam.value) * Number(margin.value) * 100 * 100) / 100}.`; };
-  for (const i of [freeUser, freeTeam, margin]) i.addEventListener('input', showFree);
-  showFree();
+  // pricing
+  const markup = numField(s.markupPercent, { step: 1 }), freeUser = numField(s.freeStartUser, { step: 0.01 }), freeTeam = numField(s.freeStartTeam, { step: 0.01 }), alert = numField(s.alertPercent, { max: 100, step: 1 });
+  const freeUserHint = el('p', { class: 'muted' }), freeTeamHint = el('p', { class: 'muted' });
+  const examples = el('div', { class: 'examples' });
+  const factor = () => 1 + Number(markup.value) / 100;
+  const ourCost = (model, t) => (t.input * Number(rate[model]?.input.value) + t.cached * Number(rate[model]?.cached.value) + t.output * Number(rate[model]?.output.value)) / 1e6;
+  const creditsOf = (model, t) => ourCost(model, t) * factor() * 100;
+  const free = (input, hint) => { const c = Number(input.value) * 100; hint.textContent = `= ${creditsNum(c)} credits, costs you ${dollars(Number(input.value) / factor())}`; };
+  function showExamples() {
+    free(freeUser, freeUserHint); free(freeTeam, freeTeamHint);
+    const line = (what, detail, model, t) => el('div', { class: 'example' }, el('div', {}, el('strong', {}, what), el('span', { class: 'muted' }, ` ${detail}, ${model}`)),
+      el('div', {}, `costs you ${dollars(ourCost(model, t))} · user pays ${creditsNum(creditsOf(model, t))} credits`));
+    const reply = creditsOf(tutor.value, TUTOR_REPLY), covers = reply > 0 ? Math.floor(Number(freeUser.value) * 100 / reply) : null;
+    examples.replaceChildren(
+      line('Tutor reply', '5,000 new + 5,000 cached + 1,000 output tokens', tutor.value, TUTOR_REPLY),
+      line('Graded answer', 'same tokens', grading.value, GRADED_ANSWER),
+      line('Course build', '350,000 new + 100,000 output tokens', builder.value, COURSE_BUILD),
+      covers !== null && el('p', { class: 'muted' }, `Free start covers ≈ ${covers.toLocaleString('en')} tutor replies.`));
+  }
+  for (const i of [markup, freeUser, freeTeam, tutor, grading, builder, ...MODEL_NAMES.flatMap((m) => Object.values(rate[m]))]) i.addEventListener('input', showExamples);
+  const pricingCard = settingsCard('Pricing', '1 credit = 1 cent of what the user pays.', [
+    el('label', {}, 'Markup: I charge', unitInput(markup, '%', 'post'), 'on top of my AI cost'), el('p', { class: 'muted' }, '200% means the user pays 3× what the AI costs me.'),
+    el('label', {}, 'Free start for a new user', unitInput(freeUser, '$')), freeUserHint,
+    el('label', {}, 'Free start for a new team', unitInput(freeTeam, '$')), freeTeamHint,
+    el('label', {}, 'Warn when credits fall below', unitInput(alert, '% of the last top-up', 'post')),
+    el('h3', { class: 'settings-sub' }, 'What this means in practice'), examples],
+  () => ({ markupPercent: Number(markup.value), freeStartUser: Number(freeUser.value), freeStartTeam: Number(freeTeam.value), alertPercent: Number(alert.value) }));
 
-  // plans: name, credits, price label; the id stays with an existing plan
-  const planRows = [];
+  // plans: name, credits, discount; the price is computed (1 credit = 1 cent)
+  const planRows = [], planList = el('div', { class: 'plan-list' });
   const addPlan = (p) => {
-    const row = { id: p.id, name: el('input', { type: 'text', value: p.name, maxLength: 40, placeholder: 'Name' }), credits: field(p.credits, { min: 1, placeholder: 'Credits' }),
-      price: el('input', { type: 'text', value: p.price, maxLength: 20, placeholder: 'Price, e.g. $5' }) };
-    row.node = el('div', { class: 'plan-row' }, row.name, row.credits, row.price,
+    const row = { id: p.id, name: el('input', { type: 'text', value: p.name, maxLength: 40, placeholder: 'Name', 'aria-label': 'Plan name' }),
+      credits: numField(p.credits, { min: 1, step: 1, placeholder: 'Credits', 'aria-label': 'Credits' }),
+      discount: numField(p.discountPercent, { max: 99, step: 1, 'aria-label': 'Discount %' }), price: el('strong', { class: 'plan-computed' }) };
+    const show = () => { row.price.textContent = planPriceText({ credits: Number(row.credits.value), discountPercent: Number(row.discount.value) }); };
+    row.credits.addEventListener('input', show); row.discount.addEventListener('input', show); show();
+    row.node = el('div', { class: 'plan-row' }, row.name, row.credits, unitInput(row.discount, '% off', 'post'), row.price,
       el('button', { type: 'button', onclick: () => { planRows.splice(planRows.indexOf(row), 1); row.node.remove(); } }, 'Remove'));
     planRows.push(row);
     planList.append(row.node);
   };
-  const planList = el('div', { class: 'plan-list' });
   s.plans.forEach(addPlan);
+  const plansCard = settingsCard('Plans', 'What users and Team admins can ask for on Add credits. The price is the credits in dollars (1 credit = 1 cent) minus the discount.', [
+    planList, el('div', {}, el('button', { type: 'button', onclick: () => addPlan({ id: '', name: '', credits: 1000, discountPercent: 0 }) }, '+ Add plan'))],
+  () => ({ plans: planRows.map((r) => ({ id: r.id, name: r.name.value, credits: Number(r.credits.value), discountPercent: Number(r.discount.value) })) }));
 
-  const saved = el('span', { class: 'muted' });
-  return el('form', { class: 'bld-form', onsubmit: async (ev) => {
-    ev.preventDefault(); err.textContent = ''; saved.textContent = '';
-    try {
-      await api('/admin/settings', 'PUT', { tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value,
-        learnerCourseLimit: num(learnerLimit), authorCreateLimit: num(createLimit),
-        rates: Object.fromEntries(MODEL_NAMES.map((m) => [m, Object.fromEntries(['input', 'cached', 'output'].map((k) => [k, num(rate[m][k])]))])),
-        margin: Number(margin.value), freeStartUser: Number(freeUser.value), freeStartTeam: Number(freeTeam.value), alertPercent: Number(alert.value),
-        plans: planRows.map((r) => ({ id: r.id, name: r.name.value, credits: Number(r.credits.value), price: r.price.value })) });
-      saved.textContent = 'Saved.';
-    } catch (x) { err.textContent = x.message; }
-  } },
-    el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
-    el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
-    el('label', {}, 'Course builder model', builder), el('p', { class: 'muted' }, 'Course builder: creating and improving courses'),
-    el('h2', { class: 'settings-sub' }, 'Credits'),
-    el('p', { class: 'muted' }, 'What each model costs us, in USD per 1M tokens. 1 credit = 1 cent of the user’s price: cost × margin × 100.'), ratesGrid, warn,
-    el('label', {}, 'Margin (times our cost)', margin),
-    el('label', {}, 'Free start for a new user (AI cost, USD)', freeUser), el('label', {}, 'Free start for a new team (USD)', freeTeam), freeHint,
-    el('label', {}, 'Warn when credits fall below (% of the last top-up)', alert),
-    el('h2', { class: 'settings-sub' }, 'Plans'), el('p', { class: 'muted' }, 'What users and Team admins can ask for on Add credits.'),
-    planList, el('div', {}, el('button', { type: 'button', onclick: () => addPlan({ id: '', name: '', credits: 1000, price: '' }) }, '+ Add plan')),
-    el('h2', { class: 'settings-sub' }, 'Course limits'),
+  // course limits
+  const limit = (value) => el('input', { type: 'number', min: 0, step: 1, value: value ?? '', placeholder: 'No limit' });
+  const learnerLimit = limit(s.learnerCourseLimit), createLimit = limit(s.authorCreateLimit);
+  const limitsCard = settingsCard('Course limits', '', [
     el('label', {}, 'Courses a learner can take', learnerLimit), el('p', { class: 'muted' }, 'Public and team courses both count, a user’s own never do. Empty means no limit, 0 means none.'),
-    el('label', {}, 'Courses a team author can create', createLimit), err,
-    el('div', { class: 'modal-actions' }, saved, el('button', { class: 'primary', type: 'submit' }, 'Save')));
+    el('label', {}, 'Courses a team author can create', createLimit)],
+  () => ({ learnerCourseLimit: num(learnerLimit), authorCreateLimit: num(createLimit) }));
+
+  showExamples();
+  return [modelsCard, pricingCard, plansCard, limitsCard, details];
 }
 
 // pending requests with Approve / Decline, then the latest handled ones
@@ -264,7 +301,7 @@ function requestsPanel(list) {
   const row = (r) => el('tr', {},
     adminCell('', el('span', { class: 'member-link' }, el('span', { class: 'member-name' }, el('strong', {}, r.wallet.name), chip(r.wallet.kind === 'team' ? 'Team' : 'User', 'role')),
       r.wallet.kind === 'team' && el('span', { class: 'muted member-email' }, `asked by ${r.by}`))),
-    adminCell('Plan', `${r.plan.name} · ${r.plan.credits.toLocaleString('en')} credits · ${r.plan.price}`), adminCell('Asked', when(r.at)),
+    adminCell('Plan', `${r.plan.name} · ${r.plan.credits.toLocaleString('en')} credits · ${planPriceText(r.plan)}`), adminCell('Asked', when(r.at)),
     adminCell('Status', r.status === 'pending' ? 'Waiting' : r.status === 'approved' ? 'Approved' : 'Declined'),
     adminCell('', r.status === 'pending' ? el('div', { class: 'req-actions' }, el('button', { class: 'primary', onclick: () => act(r, 'approve') }, 'Approve'), el('button', { onclick: () => act(r, 'decline') }, 'Decline')) : ''));
   return list.length ? adminTable(['Who', 'Plan', 'Asked', 'Status', ''], list.map(row))
@@ -280,11 +317,12 @@ async function showAdmin() {
   const tabs = el('div', { class: 'cat-filter admin-tabs' });
   const draw = () => {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
+    body.className = tab === 'settings' ? '' : 'panel table-panel';
     body.replaceChildren(tab === 'users'
       ? adminTable(['User', 'Permissions', 'Team', 'Courses created', 'Courses started', 'Credits', 'Course limits', 'Last active', ''], users.map(userRow))
       : tab === 'requests' ? requestsPanel(requests)
       : tab === 'approvals' ? (approvals.length ? approvalsTable(approvals, () => route()) : el('p', { class: 'muted admin-empty' }, 'No courses are waiting. A new course from an author who is not an Admin appears here.'))
-      : el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan)));
+      : el('div', { class: 'settings-tab' }, scanPanel(scan), ...settingsCards(settings, scan)));
   };
   for (const [key, label] of [['users', `Users (${users.length})`], ['requests', `Credit requests${waiting ? ` (${waiting})` : ''}`], ['approvals', `Course approvals${approvals.length ? ` (${approvals.length})` : ''}`], ['settings', 'Settings']]) {
     const b = el('button', { class: 'cat-chip', onclick: () => {

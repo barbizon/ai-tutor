@@ -577,7 +577,7 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
     if (!action && method === 'DELETE') { deleteUser(id, user.id); return send(res, 200, { ok: true }); }
   }
   if (sub === 'settings' && parts.length === 3) {
-    if (method === 'GET') return send(res, 200, getSettings());
+    if (method === 'GET') return send(res, 200, { ...getSettings(), listRates: LIST_RATES });
     if (method === 'PUT') {
       saveSettings(applySettings(getSettings(), await readJson(req)));
       return send(res, 200, getSettings());

@@ -74,15 +74,18 @@ A user can create or join one company (at most one; Team Admins are members too)
 ## Credits and plans
 
 AI is prepaid. 1 credit = 1 cent of the user's price. After every AI turn, `recordUsage` (`src/usage.ts`) logs the tokens and
-model in `usage.jsonl` and charges the turn to the paying wallet (`src/credits.ts`): credits = cost × margin × 100, where cost
-comes from the model's rates in Admin > Settings (USD per 1M tokens: new input, cached input, output; an empty rate counts as 0).
+model in `usage.jsonl` and charges the turn to the paying wallet (`src/credits.ts`): credits = cost × (1 + markup ÷ 100) × 100, where cost
+comes from the model's four rates in Admin > Settings > Advanced: AI prices (USD per 1M tokens: new input, cache write, cache read, output;
+defaults are the list prices of Haiku/Sonnet/Opus 5.5, and an empty rate means the list price). The Claude CLI reports cache writes
+separately (`written`), so they are charged at their own rate (2× input for the CLI's 1-hour cache).
 A Team learner or Team author pays from the team's wallet, everyone else from their own, platform admins are not charged.
 
-- Wallets live in `data/wallets.json` (`user:<id>` / `team:<id>`: `balance`, `lastAdded`, `topUpAt`), every change in `data/wallet-history.jsonl` (`free`, `plan`, `gift`, `use`), plan requests in `data/credit-requests.json`; rates, margin, free starts, alert percent and plans in `settings.json`.
-- Free start: a user's wallet is created the first time it is needed (first sign-in; existing users too) with "Free start" USD × margin × 100 credits. A team wallet is created the same way with "Free start for a team" (default 0).
+- Wallets live in `data/wallets.json` (`user:<id>` / `team:<id>`: `balance`, `lastAdded`, `topUpAt`), every change in `data/wallet-history.jsonl` (`free`, `plan`, `gift`, `use`), plan requests in `data/credit-requests.json`; rates, markup percent, free starts, alert percent and plans in `settings.json` (an older `margin` m is read as a markup of (m − 1) × 100 %, a missing write rate as 2× the input rate).
+- Free start: a user's wallet is created the first time it is needed (first sign-in; existing users too) with "Free start" dollars × 100 credits (the card shows what it costs you at the current markup). A team wallet is created the same way with "Free start for a team" (default 0).
 - At 0 or below every AI route answers 402 `no-credits`; a turn that started with credit may end slightly below 0. Non-AI features keep working, and a course build pauses before its next unit.
-- Plans (default Starter 500 "$5", Plus 2,000 "$18", Pro 5,000 "$40", editable in Settings): the user, or a Team admin for the team wallet, picks one on **Add credits** (`#/credits`) which stores a pending request; Admin > Credit requests approves (adds the credits) or declines. Admins can also gift credits to a user or a team. Team members who are not Team admins are told to ask their Team admin.
+- Plans (default Starter 500, Plus 2,000 with 10% off, Pro 5,000 with 20% off, editable in Settings; the price is credits ÷ 100 dollars minus the plan's discount, shown as "$18 (10% off)"): the user, or a Team admin for the team wallet, picks one on **Add credits** (`#/credits`) which stores a pending request; Admin > Credit requests approves (adds the credits) or declines. Admins can also gift credits to a user or a team. Team members who are not Team admins are told to ask their Team admin.
 - The sidebar shows "Credits: N" / "Team credits: N" with a bar of balance ÷ `lastAdded` (amber at or below the alert %, red at 0) and the course screen a chip; one banner per top-up at the alert level and one at 0.
+- Settings are cards (AI on this computer, Models, Pricing with live examples, Plans, Course limits, Advanced: AI prices), each with its own Save; `PUT /api/admin/settings` takes any subset of the fields.
 - API: `GET /api/credits` (also `credits` in the session), `GET /api/plans`, `POST /api/credits/request { planId }`; admin: `GET /api/admin/credit-requests`, `POST .../:id/approve|decline`, `POST /api/admin/gift { userId | teamId, credits }`. Admin Users and Teams tables show balances; My Team shows the team balance and credits used per member this month.
 
 ## Course builder

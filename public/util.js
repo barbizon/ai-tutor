@@ -413,3 +413,10 @@ function approvalsTable(list, done) {
       el('button', { class: 'danger-text', onclick: () => rejectModal(r.title, r.courseId, done) }, 'Reject'))));
   return adminTable(['Course', 'Author', 'Team', 'Submitted', ''], list.map(row));
 }
+
+// plan prices: 1 credit = 1 cent, minus the plan's discount; "$18 (10% off)"
+const usd = (n) => `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+function planPriceText(p) {
+  const d = p.discountPercent || 0;
+  return usd(Math.round(p.credits / 100 * (1 - d / 100) * 100) / 100) + (d ? ` (${d}% off)` : '');
+}

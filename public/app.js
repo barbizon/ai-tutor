@@ -78,9 +78,9 @@ function showEnter() {
         el('p', { class: 'muted' }, `Start free with ${d.freeCredits} credits. Reading and quick checks are always free; AI replies use credits.`)),
       el('div', { class: 'land-plan-pick' },
         el('div', { class: 'land-plan-list', role: 'radiogroup', 'aria-label': 'Plan' },
-          ...[{ id: 'free', name: 'Free start', credits: d.freeCredits, price: 'on sign-up' }, ...d.plans].map((p) => el('label', { class: 'land-plan' + (p.id === 'free' ? ' free' : '') },
+          ...[{ id: 'free', name: 'Free start', credits: d.freeCredits }, ...d.plans].map((p) => el('label', { class: 'land-plan' + (p.id === 'free' ? ' free' : '') },
             el('input', { type: 'radio', name: 'plan', value: p.id, checked: p.id === planId, onchange: () => { planId = p.id; } }),
-            el('strong', {}, p.name), el('span', { class: 'land-plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('span', { class: 'muted' }, p.price)))),
+            el('strong', {}, p.name), el('span', { class: 'land-plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('span', { class: 'muted' }, p.id === 'free' ? 'on sign-up' : planPriceText(p))))),
         el('p', { class: 'muted land-plan-note' }, 'Already a member? Your credits stay as they are.')));
     plans.hidden = false;
   }).catch(() => {});
