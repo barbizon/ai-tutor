@@ -51,15 +51,14 @@ function showEnter() {
   }).catch(() => {});
 
   const hero = el('section', { class: 'land-hero' },
-    el('div', { class: 'land-brand' },
+    el('div', { class: 'land-left' }, el('div', { class: 'land-brand' },
       el('div', { class: 'brand-lockup' },
         el('img', { class: 'brand-mark-big', src: '/brand/animated-mark.svg', alt: 'Maestrivo logo', width: 150, height: 120 }),
         el('span', { class: 'brand-name' }, BRAND.name)),
       el('p', { class: 'tagline' }, BRAND.tagline, el('span', { class: 'tag-word' }, BRAND.tagWord)),
       el('div', { class: 'land-rule' }),
       el('p', { class: 'subline' }, BRAND.subline)),
-    el('img', { class: 'land-aura', src: '/brand/aura/hero.png', alt: 'Aura, the Maestrivo mentor', width: 465, height: 407 }),
-    form, latest);
+    latest), form);
 
   const moods = el('section', { class: 'land-panel land-moods' },
     el('div', { class: 'land-moods-text' },

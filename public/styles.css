@@ -999,36 +999,30 @@ label textarea { resize: vertical; line-height: 1.5; }
 
 /* the main page before sign-in: hero banner with the sign-in card and the latest courses, Aura's moods, the feature band
    (as the brand board). Sized to fit one screen on laptops and desktops; small screens scroll. */
-.land-page { min-height: 100vh; display: grid; grid-template-rows: 1fr auto auto; gap: 14px; padding: 16px; max-width: 1240px; margin: 0 auto; }
+.land-page { min-height: 100vh; display: grid; align-content: center; gap: 20px; padding: 16px; max-width: 1240px; margin: 0 auto; }
 body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accent-soft), transparent 55%) fixed, var(--bg); }
-.land-hero { display: grid; grid-template-columns: 1fr minmax(200px, 300px) 360px; grid-template-areas: "brand aura form" "latest latest form";
-  grid-template-rows: auto 1fr; column-gap: 24px; row-gap: 14px; align-items: start; padding: clamp(20px, 3.5vh, 36px) 36px;
-  border-radius: 24px; border: 1px solid var(--border);
-  background: radial-gradient(circle at 55% 30%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 50%),
-              linear-gradient(135deg, var(--surface), color-mix(in srgb, var(--accent-soft) 70%, var(--surface))); box-shadow: var(--shadow); }
-.land-brand { grid-area: brand; display: grid; gap: clamp(6px, 1.2vh, 12px); justify-items: start; }
+/* top part: brand and the latest courses on the left, the sign-in card on the right; no frame, as tall as the card */
+.land-hero { display: grid; grid-template-columns: 1fr 380px; gap: 56px; align-items: stretch; padding: clamp(8px, 2vh, 24px) 8px; }
+.land-left { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; min-width: 0; }
+.land-brand { display: grid; gap: clamp(6px, 1.2vh, 12px); justify-items: start; }
 .land-brand .brand-lockup { gap: 14px; }
-.land-brand .brand-name { font-size: clamp(40px, 6.4vh, 62px); line-height: 1; }
-.land-brand .brand-mark-big { width: clamp(80px, 12vh, 124px); }
-.land-brand .tagline { font-size: clamp(20px, 3vh, 28px); margin: 2px 0 0 36px; }
-.land-rule { width: 80px; height: 4px; margin: 4px 0 2px 36px; border-radius: 4px; background: linear-gradient(90deg, var(--teal), var(--accent)); }
-.land-brand .subline { font-size: clamp(16px, 2.3vh, 21px); line-height: 1.35; color: var(--text); margin: 0 0 0 36px; max-width: 24ch; }
-/* the mascot image is not transparent: a soft round mask fades its pale edges into the banner */
-.land-aura { grid-area: aura; align-self: center; width: 100%; max-height: 30vh; object-fit: contain; height: auto;
-  -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); mask-image: radial-gradient(closest-side, #000 72%, transparent 100%); }
-.land-form { grid-area: form; max-width: 360px; width: 100%; justify-self: end; gap: 10px; padding: 26px 28px; }
+.land-brand .brand-name { font-size: clamp(42px, 6.4vh, 64px); line-height: 1; }
+.land-brand .brand-mark-big { width: clamp(84px, 12vh, 128px); }
+.land-brand .tagline { font-size: clamp(20px, 3vh, 28px); margin: 2px 0 0 38px; }
+.land-rule { width: 80px; height: 4px; margin: 4px 0 2px 38px; border-radius: 4px; background: linear-gradient(90deg, var(--teal), var(--accent)); }
+.land-brand .subline { font-size: clamp(16px, 2.3vh, 21px); line-height: 1.35; color: var(--text); margin: 0 0 0 38px; }
+.land-form { max-width: 380px; width: 100%; justify-self: end; gap: 10px; padding: 26px 28px; }
 .land-form h1 { font-size: 26px; margin: 0; }
 .land-form input { padding-top: 8px; padding-bottom: 8px; }
-.land-latest { grid-area: latest; display: grid; gap: 8px; align-self: end; }
+.land-latest { display: grid; gap: 10px; }
 .land-latest:empty { display: none; }
-.land-latest h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-family: var(--font, inherit); font-weight: 600; }
-.land-latest-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.land-course { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--surface);
-  border: 1px solid var(--border); border-left: 4px solid var(--course, var(--accent)); box-shadow: var(--shadow); min-width: 0; }
-.land-course-icon { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; font-size: 22px;
-  background: color-mix(in srgb, var(--course, var(--accent)) 18%, var(--surface)); }
-.land-course h3 { font-size: 15px; margin: 0 0 4px; }
-.land-course p { margin: 0; font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.land-latest h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-family: inherit; font-weight: 600; }
+.land-latest-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.land-course { display: flex; gap: 14px; align-items: flex-start; min-width: 0; }
+.land-course-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 24px;
+  background: color-mix(in srgb, var(--course, var(--accent)) 18%, transparent); }
+.land-course h3 { font-size: 16px; margin: 0 0 4px; }
+.land-course p { margin: 0; font-size: 13.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .land-course-meta { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent-strong); }
 .land-panel { padding: 14px 24px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); box-shadow: var(--shadow); }
 .land-moods { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 20px; align-items: center; }
@@ -1045,22 +1039,15 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
 /* the sign-in error has its line reserved, so showing it does not move the page */
 .land-form .error { min-height: 1.5em; margin: -4px 0; display: flex; align-items: center; }
 .land-form .error:empty { display: flex; visibility: hidden; }
-/* light: the pale square behind Aura disappears into the banner; dark: a tighter round fade hides it */
-@media (prefers-color-scheme: light) { .land-aura { mix-blend-mode: multiply; } }
-@media (prefers-color-scheme: dark) {
-  .land-aura { -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); }
-}
-@media (max-width: 1100px) {
-  .land-hero { grid-template-columns: 1fr 340px; grid-template-areas: "brand form" "aura form" "latest latest"; grid-template-rows: auto 1fr auto; }
-  .land-aura { max-height: 220px; justify-self: center; width: auto; }
-}
+@media (max-width: 1100px) { .land-hero { grid-template-columns: 1fr 340px; gap: 32px; } .land-latest-list { grid-template-columns: 1fr; gap: 16px; } }
 @media (max-width: 760px) {
   .land-page { grid-template-rows: auto; }
-  .land-hero { grid-template-columns: 1fr; grid-template-areas: "brand" "aura" "form" "latest"; padding: 24px 18px; }
+  .land-hero { grid-template-columns: 1fr; gap: 24px; padding: 8px 4px; }
+  .land-left { display: contents; }
+  .land-brand { order: 1; } .land-form { order: 2; } .land-latest { order: 3; }
   .land-brand { justify-items: center; text-align: center; }
   .land-brand .tagline, .land-rule, .land-brand .subline { margin-left: 0; }
   .land-brand .subline { max-width: none; }
-  .land-aura { max-height: 180px; }
   .land-form { justify-self: stretch; max-width: none; }
   .land-latest-list { grid-template-columns: 1fr; }
   .land-moods { grid-template-columns: 1fr; text-align: center; }
@@ -1069,7 +1056,6 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
 @media (max-width: 480px) {
   .land-brand .brand-lockup { gap: 10px; }
   .land-brand .brand-name { font-size: 36px; } .land-brand .brand-mark-big { width: 64px; }
-  .land-hero { padding: 22px 14px; }
   .land-mood-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .land-mood { font-size: 11px; }
   .land-mood img { width: 52px; height: 52px; }
