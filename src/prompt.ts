@@ -4,11 +4,20 @@ import { ROOT } from './paths.ts';
 import { readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
-import { knownTerms, lastNotes, readAttempts, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
+import { knownTerms, lastNotes, readAttempts, readCorrections, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
 import type { AttemptRecord, Progress, Thread } from './enrollment.ts';
 import type { Step } from './steps.ts';
 
 const MAX_NOTES = 15;
+const MAX_CORRECTIONS = 5;
+const LEARNER_CAUSES = ['misconception', 'missing-prerequisite', 'slip'];
+
+// the learner's own latest mix-ups (not tutor errors or unclear material), so the tutor can recheck them later
+function pastCorrections(eid: string): string {
+  return readCorrections(eid).filter((c) => LEARNER_CAUSES.includes(c.cause)).slice(-MAX_CORRECTIONS)
+    .map((c) => `- ${c.itemId}, ${c.concept}: said "${c.learnerSaid.replace(/\s+/g, ' ').slice(0, 120)}" → ${c.correction.replace(/\s+/g, ' ').slice(0, 160)} (${c.cause})`)
+    .join('\n');
+}
 
 // full item list only for the module the learner is in; the others get one line
 function outline(course: Course, p: Progress): string {
@@ -81,6 +90,7 @@ export function stateBlock(course: Course, p: Progress): string {
     ...(passed.length ? [`Passed lessons:\n${passed.join('\n')}`] : []),
     ...(exercise.length ? [`Current item, exercise state:\n${exercise.join('\n')}`] : []),
     `Learner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
+    `Past corrections (last ${MAX_CORRECTIONS}):\n${pastCorrections(p.id) || '- none yet'}`,
     `Last checkpoint:\n${checkpoint || 'none'}`,
   ].join('\n');
 }
@@ -162,6 +172,6 @@ export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, s
       `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
     `# The step\n${stepBlock(step, variant, showKey)}`,
     `# Lesson key terms\n${keyTermsSection(course, item.file) || 'none'}`,
-    `# Learner\nKnown terms: ${known.join(', ') || 'none'}\nLearner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}`,
+    `# Learner\nKnown terms: ${known.join(', ') || 'none'}\nLearner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}\nPast corrections (last ${MAX_CORRECTIONS}):\n${pastCorrections(p.id) || '- none yet'}`,
   ].join('\n\n');
 }

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
-import { appendAttempt, appendNote, appendRecap, createEnrollment } from '../src/enrollment.ts';
+import { appendAttempt, appendCorrection, appendNote, appendRecap, createEnrollment } from '../src/enrollment.ts';
 import { buildSystemPrompt, buildTurnMessage } from '../src/prompt.ts';
 
 // tests use fixture courses, never the real ones
@@ -116,4 +116,19 @@ test('digest lists passed lessons after the scores, flattened and cut at 200 cha
   assert.match(prompt, /Passed lessons:\n- l1 Boil your eggs: Showed: timing\. Weak: ice bath\.\n- l2 Fix what went wrong: x{200}\n/);
   assert.ok(!prompt.includes('x'.repeat(201)));
   assert.ok(prompt.indexOf('Last scores:') < prompt.indexOf('Passed lessons:'));
+});
+
+test('the state lists the learner\'s last 5 own mix-ups, not tutor errors or unclear material', () => {
+  const course = loadCourse('boiled-eggs');
+  const p = createEnrollment(course, 80, 'claude', 'sonnet');
+  const add = (concept: string, cause: any) => appendCorrection(p.id, { itemId: 'l1', enrollmentId: p.id, courseId: course.id, at: new Date().toISOString(),
+    concept, learnerSaid: `wrong about ${concept}`, correction: `right about ${concept}`, cause });
+  assert.match(buildSystemPrompt(course, p), /Past corrections \(last 5\):\n- none yet/);
+  for (let i = 1; i <= 6; i++) add(`c${i}`, 'misconception');
+  add('mine', 'tutor-error');
+  add('text', 'unclear-material');
+  const prompt = buildSystemPrompt(course, p);
+  assert.match(prompt, /- l1, c6: said "wrong about c6" → right about c6 \(misconception\)/);
+  assert.doesNotMatch(prompt, /c1:/);
+  assert.doesNotMatch(prompt, /mine:|text:/);
 });
