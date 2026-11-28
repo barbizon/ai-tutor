@@ -66,9 +66,9 @@ test('sign up sets the cookie and returns the user; the same email signs in and 
   assert.notEqual(B, A);
   assert.equal(b.body.name, 'Bob');
   const session = await json(B, '/api/session');
-  const { credits, ...rest } = session;
-  assert.deepEqual(rest, { id: B, name: 'Bob', email: 'bob@example.com', perms: { learner: true, teamLearner: true, teamAuthor: true, teamAdmin: true }, canAuthor: true });
-  assert.deepEqual({ ...credits, topUpAt: null }, { balance: 1000, lastAdded: 1000, topUpAt: null, alertPercent: 30, team: 'Authors', canRequest: true, pending: null });
+  const { credits: bobCredits, ...bobRest } = session;
+  assert.deepEqual(bobRest, { id: B, name: 'Bob', email: 'bob@example.com', perms: { learner: true, teamLearner: true, teamAuthor: true, teamAdmin: true }, canAuthor: true });
+  assert.deepEqual({ ...bobCredits, topUpAt: null }, { balance: 1000, lastAdded: 1000, topUpAt: null, alertPercent: 30, team: 'Authors', canRequest: true, pending: null });
 });
 
 test('an empty name or an email without @ is a 400', async () => {

@@ -97,7 +97,7 @@ async function api(path, method = 'GET', body) {
 const fmtCredits = (n) => (n <= 0 ? '0' : n < 1 ? '<1' : Math.floor(n).toLocaleString('en'));
 const CREDIT_ALERT_KEY = 'ai-tutor.credit-alert';
 
-// { balance, pct (0-1 of what was added last), cls, team, canRequest } or null for admins
+// { balance, pct (0-1 of what was added last), cls, team, canRequest }; admins have their own wallet too
 function creditLevel() {
   const c = currentUser?.credits;
   if (!c) return null;

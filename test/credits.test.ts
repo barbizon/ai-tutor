@@ -88,7 +88,7 @@ test('cost math: rates per model, cached input, margin, 2 decimals; empty rates 
 });
 const round = (n: number) => Math.round(n * 100) / 100;
 
-test('free start: once per user on first sign-in, converted with the margin; admins get none; a team starts with the team setting', async () => {
+test('free start: once per user on first sign-in, converted with the margin; admins get it too; a team starts with the team setting', async () => {
   assert.equal((await call(B, 'GET', '/api/session')).status, 200);
   assert.equal(bal(B), 30);                                         // 0.10 USD × 3 × 100
   assert.equal(creditsJson(getUser(B)!)!.lastAdded, 30);
@@ -97,8 +97,8 @@ test('free start: once per user on first sign-in, converted with the margin; adm
   await call(B, 'GET', '/api/session');
   assert.equal(bal(B), 26.67);                                      // not given again
   assert.equal(readHistory().filter((h) => h.key === `user:${B}` && h.kind === 'free').length, 1);
-  assert.equal(creditsJson(getUser(A)!), null);                     // admins have no wallet
-  assert.equal(readHistory().some((h) => h.key === `user:${A}`), false);
+  assert.equal(bal(A), 30);                                         // an admin gets the free start in their own wallet
+  assert.equal(readHistory().filter((h) => h.key === `user:${A}` && h.kind === 'free').length, 1);
   assert.equal(bal(M), 0);                                          // a Team learner pays from the team wallet, which starts at 0
   assert.equal((await get(M, '/api/credits')).team, 'Acme');
   setSettings({ freeStartTeam: 0.5 });
@@ -108,7 +108,7 @@ test('free start: once per user on first sign-in, converted with the margin; adm
   setSettings({ freeStartTeam: 0 });
 });
 
-test('a team member is charged to the team wallet, everyone else to their own, an admin to nobody', () => {
+test('a team member is charged to the team wallet, everyone else to their own, an admin to their own too', () => {
   gift({ teamId: TEAM }, 100);
   const own = bal(M);
   assert.equal(own, 100);
@@ -119,9 +119,11 @@ test('a team member is charged to the team wallet, everyone else to their own, a
   recordUsage(B, 'sonnet', { input: 1000, cached: 2000, output: 500 });
   assert.equal(bal(B), round(bobBefore - 3.33));
   assert.equal(bal(LEAD), 96.67);                                   // the Team admin shares the team wallet
-  const before = readHistory().length;
-  recordUsage(A, 'sonnet', { input: 1_000_000, cached: 0, output: 1_000_000 });
-  assert.equal(readHistory().length, before);
+  const adminBefore = bal(A);
+  recordUsage(A, 'sonnet', { input: 1000, cached: 2000, output: 500 });
+  assert.equal(bal(A), round(adminBefore - 3.33));                  // an admin pays like anyone, from their own wallet
+  assert.equal(readHistory().filter((h) => h.kind === 'use' && h.userId === A).at(-1)!.key, `user:${A}`);
+  assert.equal(bal(M), 96.67);                                      // no team wallet was touched
   assert.equal(readHistory().filter((h) => h.kind === 'use' && h.userId === M).at(-1)!.key, `team:${TEAM}`);
 });
 
@@ -148,7 +150,7 @@ test('every AI turn records its model, new, cached and output tokens, and the cr
   assert.equal(getProgress(p.id)!.model, 'old');
 });
 
-test('a new build takes the builder model; its turns are charged to the author', async () => {
+test('a new build takes the builder model; its turns are charged to the author (an admin pays from their own wallet)', async () => {
   const b = await (await call(A, 'POST', '/api/builds', { title: 'T', description: 'd', category: 'c', model: 'opus' })).json() as any;
   assert.equal(getBuild(b.id)!.model, 'haiku');
 });
@@ -188,8 +190,12 @@ test('at 0 AI routes return 402 no-credits before the CLI; non-AI routes keep wo
   assert.equal((await call(out, 'POST', `/api/enrollments/${q.id}/player/answer`, { answer: 'A' })).status, 200);
   assert.equal((await call(out, 'GET', '/api/courses')).status, 200);
   assert.equal((await call(out, 'GET', '/api/credits')).status, 200);
-  // admins are never blocked
+  // admins are blocked too once their own wallet is empty, and run again after a gift
   const run2 = await (await call(A, 'POST', '/api/courses/boiled-eggs/enroll', { passMark: 80 })).json() as any;
+  assert.equal((await call(A, 'POST', `/api/enrollments/${run2.id}/turn`, { message: 'hi' })).status, 200);
+  recordUsage(A, 'opus', { input: 0, cached: 0, output: 1_000_000 });
+  assert.equal((await call(A, 'POST', `/api/enrollments/${run2.id}/turn`, { message: 'hi' })).status, 402);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: A, credits: 100000 })).status, 200);
   assert.equal((await call(A, 'POST', `/api/enrollments/${run2.id}/turn`, { message: 'hi' })).status, 200);
 });
 
@@ -245,7 +251,7 @@ test('declining a request closes it without adding credits', async () => {
   assert.equal((await call(U, 'POST', '/api/credits/request', { planId: 'starter' })).status, 200);       // a new one may follow
 });
 
-test('an admin gifts credits to a user or a team; bad amounts and admins are refused', async () => {
+test('an admin gifts credits to a user or a team; bad amounts are refused; an admin can gift themselves', async () => {
   const start = bal(M);
   assert.equal((await call(A, 'POST', '/api/admin/gift', { teamId: TEAM, credits: 40 })).status, 200);
   assert.equal(bal(M), round(start + 40));
@@ -254,7 +260,9 @@ test('an admin gifts credits to a user or a team; bad amounts and admins are ref
   assert.equal(readHistory().filter((h) => h.kind === 'gift' && h.key === `user:${B}`).at(-1)!.delta, 12.5);
   assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: B, credits: 0 })).status, 400);
   assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: B, credits: 'x' })).status, 400);
-  assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: A, credits: 5 })).status, 400);
+  const adminBal = bal(A);
+  assert.equal((await call(A, 'POST', '/api/admin/gift', { userId: A, credits: 5 })).status, 200);
+  assert.equal(bal(A), round(adminBal + 5));
   assert.equal((await call(A, 'POST', '/api/admin/gift', { teamId: 'nope', credits: 5 })).status, 404);
   assert.equal((await call(B, 'POST', '/api/admin/gift', { userId: B, credits: 5 })).status, 403);
 });
@@ -277,7 +285,7 @@ test('a team member cannot request credits for the team, a Team admin can; membe
 
 test('Admin pages show balances; My Team shows the team balance and credits each member used this month', async () => {
   const users = await get(A, '/api/admin/users');
-  assert.equal(users.find((u: any) => u.id === A).credits, null);
+  assert.equal(users.find((u: any) => u.id === A).credits, bal(A));
   assert.equal(users.find((u: any) => u.id === B).credits, bal(B));
   const teams = await get(A, '/api/admin/companies');
   assert.equal(teams.find((t: any) => t.id === TEAM).credits, bal(M));
@@ -294,5 +302,5 @@ test('the session carries the paying wallet; the old token routes are gone', asy
   assert.equal(s.tokens, undefined);
   assert.equal((await call(M, 'GET', '/api/tokens')).status, 404);
   assert.equal((await call(A, 'POST', `/api/admin/users/${B}/tokens`, { allowance: 5 })).status, 404);
-  assert.equal((await get(A, '/api/session')).credits, null);
+  assert.equal((await get(A, '/api/session')).credits.balance, bal(A));       // an admin sees their own balance
 });

@@ -355,6 +355,15 @@ async function showCredits() {
     return [head, el('section', { class: 'panel credit-state' }, el('strong', {}, 'Ask your Team admin to add credits'),
       el('p', { class: 'muted' }, `${c.team} pays for the AI. Your Team admin can add credits for the whole team.`))];
   }
+  if (currentUser.admin) {      // an admin adds credits to their own wallet directly (the gift route), no request
+    const input = el('input', { type: 'number', min: '1', step: '1', value: '1000', 'aria-label': 'Credits to add' });
+    const err = el('p', { class: 'muted' });
+    return [head, el('form', { class: 'panel credit-state', onsubmit: async (e) => {
+      e.preventDefault();
+      try { await api('/admin/gift', 'POST', { userId: currentUser.id, credits: Number(input.value) }); await refreshCredits(); route(); } catch (x) { err.textContent = x.message; }
+    } }, el('strong', {}, 'Add credits to yourself'), el('p', { class: 'muted' }, 'As an admin you add credits directly; no request is needed.'),
+      input, el('button', { class: 'primary', type: 'submit' }, 'Add credits'), err)];
+  }
   const body = el('div', {});
   const draw = () => {
     const cur = currentUser.credits;
