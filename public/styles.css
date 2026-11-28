@@ -1000,3 +1000,4 @@ label textarea { resize: vertical; line-height: 1.5; }
   .st-num { font-size: 14px; }
   .st-label { font-size: 10px; letter-spacing: .03em; }
 }
+.time-split { margin-top: 2px; color: var(--text); }

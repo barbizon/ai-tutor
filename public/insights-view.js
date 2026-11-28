@@ -67,13 +67,21 @@ function improveDialog(course, l) {
       } }, 'Improve'))));
 }
 
+// total time, with the split by what learners were doing (only time recorded since periods were kept)
+function timeTile(sm) {
+  const tile = statTile('Time on the course', fmtTime(sm.activeSeconds), sm.onScreen ? 'time on screen' : 'breaks over 30 min left out');
+  const split = studyKinds(sm.timeKinds);
+  if (split) tile.append(el('span', { class: 'stat-sub time-split' }, split));
+  return tile;
+}
+
 function summaryTiles(sm) {
   const tokens = sm.tokens.input + sm.tokens.cached + sm.tokens.output;
   return el('div', { class: 'stats ins-tiles' },
     statTile('Runs', String(sm.runs)),
     statTile('First-try accuracy', sm.firstTryAccuracy === null ? '—' : sm.firstTryAccuracy + '%', 'checks answered right at once'),
     statTile('Average grade', sm.avgGrade === null ? '—' : String(sm.avgGrade), 'open tasks'),
-    statTile('Time on the course', fmtTime(sm.activeSeconds), sm.onScreen ? 'time on screen' : 'breaks over 30 min left out'),
+    timeTile(sm),
     statTile('Rating', sm.rating.count ? `★ ${sm.rating.avg}` : '—', sm.rating.count ? `${sm.rating.count} rating${sm.rating.count === 1 ? '' : 's'}` : 'nobody rated yet'),
     statTile('Tokens', compact(tokens), 'all runs'));
 }

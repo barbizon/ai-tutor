@@ -314,7 +314,7 @@ test('insights: lessons with hot steps, evidence and suggestions, plus the corre
   appendCorrection(eid, { itemId: 'l1', enrollmentId: eid, courseId: 'steps-demo', at, stepId: 's4', concept: 'rates', learnerSaid: 'x', correction: 'y', cause: 'misconception' });
   const d = await json('/api/courses/steps-demo/insights');
   assert.deepEqual(Object.keys(d), ['courseId', 'title', 'summary', 'lessons', 'corrections', 'comments']);
-  assert.deepEqual(Object.keys(d.summary), ['runs', 'firstTryAccuracy', 'avgGrade', 'activeSeconds', 'onScreen', 'tokens', 'rating']);
+  assert.deepEqual(Object.keys(d.summary), ['runs', 'firstTryAccuracy', 'avgGrade', 'activeSeconds', 'onScreen', 'timeKinds', 'tokens', 'rating']);
   assert.deepEqual([d.summary.runs, d.summary.firstTryAccuracy], [1, 0]);
   const [l] = d.lessons;
   assert.deepEqual([l.itemId, l.title, l.score, l.stepCount, l.quietSteps], ['l1', 'Queues', 5, 7, 6]);

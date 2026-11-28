@@ -6,7 +6,7 @@ import path from 'node:path';
 import { stringify } from 'yaml';
 import { loadCourse } from '../src/courses.ts';
 import {
-  appendAttempt, appendCorrection, enrollmentDir, appendMessage, appendNote, appendParked, createEnrollment, saveProgress, saveThread,
+  appendAttempt, appendCorrection, recordBeat, enrollmentDir, appendMessage, appendNote, appendParked, createEnrollment, saveProgress, saveThread,
 } from '../src/enrollment.ts';
 import type { Cause, ThreadMode } from '../src/enrollment.ts';
 import { courseInsights, lessonInsightsText } from '../src/insights.ts';
@@ -260,4 +260,23 @@ test('a step time averages over the runs that have it; old runs fall back to gap
   assert.equal(stepOf(d, 'l1', 's2').avgSeconds, (100 + 50 + 300) / 3);
   assert.equal(d.summary.activeSeconds, 100 + 50 + 300);
   assert.equal(d.summary.onScreen, false);          // one run is still measured by gaps
+});
+
+test('insights sum the time kinds of every run, closed and still open periods', () => {
+  const a = run(), b = run();
+  const t = Date.UTC(2026, 10, 26, 19, 10);
+  // run a: 60 s learning + 30 s checks in one period, then a later period of 30 s exercise (still open)
+  for (const [s, step] of [[0, 's1'], [30, 's1'], [60, 's1'], [90, 's2']] as const) recordBeat(a, 'l1', step, s === 0, t + s * 1000);
+  recordBeat(a, 'l1', 's4', true, t + 600_000);
+  recordBeat(a, 'l1', 's4', false, t + 630_000);
+  // run b: a chat-mode lesson, 30 s
+  recordBeat(b, 'l3', null, true, t);
+  recordBeat(b, 'l3', null, false, t + 30_000);
+  assert.deepEqual(courseInsights('demo').summary.timeKinds, { learning: 60, checks: 30, exercise: 30, assessment: 0, chat: 30 });
+});
+
+test('a run with no periods adds nothing to the time kinds', () => {
+  const a = run();
+  activity(a, { total: 300, items: {} });
+  assert.deepEqual(courseInsights('demo').summary.timeKinds, { learning: 0, checks: 0, exercise: 0, assessment: 0, chat: 0 });
 });
