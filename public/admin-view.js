@@ -1,4 +1,4 @@
-/* ---------- platform admin: the Admin page (Users, Companies and Settings tabs) ---------- */
+/* ---------- platform admin: the Admin page (Users and Settings tabs) and the Teams page ---------- */
 const ADMIN_TAB_KEY = 'ai-tutor.admin-tab';
 
 // small modal with one text field: rename a user or a company
@@ -55,22 +55,22 @@ function userRow(u) {
     adminCell('', el('span', { class: 'member-link' },
       el('span', { class: 'member-name' }, el('strong', {}, u.name), u.admin && chip('Admin', 'role'), u.blocked && chip('Blocked', 'role')),
       el('span', { class: 'muted member-email' }, u.email))),
-    adminCell('Company', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)), adminCell('Tokens this month', tokenText(u)),
+    adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)), adminCell('Tokens this month', tokenText(u)),
     adminCell('Last active', when(u.lastActive)), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
   return row;
 }
 
 function companyRow(c) {
-  const actions = [['Rename', () => renameModal('Rename company', c.name, (name) => api(`/admin/companies/${c.id}/rename`, 'POST', { name }).then(() => route()))],
-    ['Delete company', async () => {
-      const ok = await confirmModal({ title: `Delete ${c.name}?`, action: 'Delete company', danger: true,
-        text: `The company, its invite code and its assigned courses are removed. Its ${c.members} member${c.members === 1 ? '' : 's'} stay as users with their courses and progress.` });
+  const actions = [['Rename', () => renameModal('Rename team', c.name, (name) => api(`/admin/companies/${c.id}/rename`, 'POST', { name }).then(() => route()))],
+    ['Delete team', async () => {
+      const ok = await confirmModal({ title: `Delete ${c.name}?`, action: 'Delete team', danger: true,
+        text: `The team, its invite code and its assigned courses are removed. Its ${c.members} member${c.members === 1 ? '' : 's'} stay as users with their courses and progress.` });
       if (ok) adminDo(() => api(`/admin/companies/${c.id}`, 'DELETE'));
     }]];
   const row = el('tr', {},
     adminCell('', el('a', { class: 'member-link', href: `#/team/c/${c.id}` }, el('strong', {}, c.name))),
-    adminCell('Members', String(c.members)), adminCell('Admins', c.admins.join(', ') || '—'),
+    adminCell('Members', String(c.members)), adminCell('Main users', c.admins.join(', ') || '—'),
     adminCell('Invite code', el('code', {}, c.inviteCode)),
     adminCell('Created', new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
@@ -130,20 +130,18 @@ function settingsForm(s, scan) {
 }
 
 async function showAdmin() {
-  const [users, companies, settings, scan] = await Promise.all([api('/admin/users'), api('/admin/companies'), api('/admin/settings'), api('/admin/scan')]);
+  const [users, settings, scan] = await Promise.all([api('/admin/users'), api('/admin/settings'), api('/admin/scan')]);
   let tab = 'users';
-  try { const t = localStorage.getItem(ADMIN_TAB_KEY); tab = t === 'companies' || t === 'settings' ? t : 'users'; } catch { /* no storage */ }
+  try { tab = localStorage.getItem(ADMIN_TAB_KEY) === 'settings' ? 'settings' : 'users'; } catch { /* no storage */ }
   const body = el('section', { class: 'panel table-panel' });
   const tabs = el('div', { class: 'cat-filter admin-tabs' });
   const draw = () => {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
     body.replaceChildren(tab === 'users'
-      ? adminTable(['User', 'Company', 'Courses created', 'Runs', 'Tokens this month', 'Last active', ''], users.map(userRow))
-      : tab === 'settings' ? el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan))
-      : companies.length ? adminTable(['Company', 'Members', 'Admins', 'Invite code', 'Created', ''], companies.map(companyRow))
-        : el('p', { class: 'muted admin-empty' }, 'No companies yet.'));
+      ? adminTable(['User', 'Team', 'Courses created', 'Runs', 'Tokens this month', 'Last active', ''], users.map(userRow))
+      : el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan)));
   };
-  for (const [key, label] of [['users', `Users (${users.length})`], ['companies', `Companies (${companies.length})`], ['settings', 'Settings']]) {
+  for (const [key, label] of [['users', `Users (${users.length})`], ['settings', 'Settings']]) {
     const b = el('button', { class: 'cat-chip', onclick: () => {
       tab = key;
       try { localStorage.setItem(ADMIN_TAB_KEY, key); } catch { /* no storage */ }
@@ -153,5 +151,36 @@ async function showAdmin() {
     tabs.append(b);
   }
   draw();
-  return [header('Admin', 'Everyone and every company on this platform.'), tabs, body];
+  return [header('Admin', 'Everyone on this platform, and the AI settings.'), tabs, body];
+}
+
+// every team (company) on the platform; a team's main user sees all its members' progress on My Team
+async function showTeams() {
+  const [teams, users] = await Promise.all([api('/admin/companies'), api('/admin/users')]);
+  const add = el('button', { class: 'primary', onclick: () => newTeamModal(users) }, '+ New team');
+  return [el('header', { class: 'page-head teams-head' },
+    el('div', {}, el('h1', {}, 'Teams'), el('p', { class: 'muted' }, 'A team’s main user sees every member’s progress on My Team. Members join with the invite code.')), add),
+    el('section', { class: 'panel table-panel' }, teams.length
+      ? adminTable(['Team', 'Members', 'Main users', 'Invite code', 'Created', ''], teams.map(companyRow))
+      : el('p', { class: 'muted admin-empty' }, 'No teams yet. Create the first one.'))];
+}
+
+// name + main user; only users who are not in a team yet can be chosen
+function newTeamModal(users) {
+  const free = users.filter((u) => !u.company);
+  const name = el('input', { type: 'text', maxLength: 60, placeholder: 'Team name', required: true });
+  const main = el('select', { required: true }, el('option', { value: '' }, free.length ? 'Choose a user…' : 'Everyone is already in a team'),
+    ...free.map((u) => el('option', { value: u.id }, `${u.name} — ${u.email}`)));
+  const err = el('div', { class: 'error' });
+  const close = openModal(el('form', { onsubmit: async (ev) => {
+    ev.preventDefault();
+    if (!name.value.trim() || !main.value) return;
+    try { await api('/admin/companies', 'POST', { name: name.value.trim(), adminId: main.value }); close(); route(); } catch (x) { err.textContent = x.message; }
+  } },
+    el('h2', {}, 'New team'),
+    el('label', {}, 'Team name', name),
+    el('label', {}, 'Main user', main),
+    el('p', { class: 'muted' }, 'The main user manages the team and sees everyone’s progress. Share the invite code with the others.'),
+    err, el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Create team'))));
+  name.focus();
 }

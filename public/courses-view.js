@@ -21,6 +21,7 @@ function navSidebar(active, courses) {
       el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
         el('span', { class: 'nav-icon' }, icon('practice')), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
       currentBusiness?.role === 'admin' && teamLink(active === 'team'),
+      currentUser.admin && teamsLink(active === 'teams'),
       currentUser.admin && el('a', { class: 'nav-link' + (active === 'admin' ? ' active' : ''), href: '#/admin', title: 'Admin' },
         el('span', { class: 'nav-icon' }, icon('shield')), el('span', { class: 'nav-label' }, 'Admin'))),
     el('div', { class: 'sb-bottom' }, tokenMeter('side'), userBlock()));
@@ -29,7 +30,13 @@ function navSidebar(active, courses) {
 function teamLink(active) {
   const ic = el('span', { class: 'nav-icon' });
   ic.innerHTML = PEOPLE_ICON;
-  return el('a', { class: 'nav-link' + (active ? ' active' : ''), href: '#/team', title: 'Team' }, ic, el('span', { class: 'nav-label' }, 'Team'));
+  return el('a', { class: 'nav-link' + (active ? ' active' : ''), href: '#/team', title: 'My Team' }, ic, el('span', { class: 'nav-label' }, 'My Team'));
+}
+
+// platform admins: every team on the platform
+function teamsLink(active) {
+  return el('a', { class: 'nav-link' + (active ? ' active' : ''), href: '#/teams', title: 'Teams' },
+    el('span', { class: 'nav-icon' }, icon('profile')), el('span', { class: 'nav-label' }, 'Teams'));
 }
 
 // bottom of the sidebar: who is signed in and the Log off button (an icon in the rail)
@@ -325,7 +332,7 @@ async function showArchived(courses, reload) {
     list.length ? grid : empty('archive', 'Nothing archived', 'Archive a course from its page to hide it from All courses.')];
 }
 
-const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived };
+const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived, teams: () => showTeams() };
 
 async function showCatalog(screen, courseId, companyId) {
   const courses = await api('/courses');
@@ -336,7 +343,9 @@ async function showCatalog(screen, courseId, companyId) {
     : screen === 'review' ? await showReview(courses, courseId)
     : screen === 'certificate' ? await showCertificate(courses, courseId)
     : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
-  app.replaceChildren(shell(screen === 'course' || screen === 'start' ? 'all' : screen === 'review' || screen === 'certificate' ? 'my' : screen, courses, content));
+  const active = screen === 'course' || screen === 'start' ? 'all' : screen === 'review' || screen === 'certificate' ? 'my'
+    : screen === 'admin' && companyId ? 'teams' : screen;
+  app.replaceChildren(shell(active, courses, content));
 }
 
 /* the start page: one question with a slider, then the course begins. With a run id it changes that run's pass mark. */

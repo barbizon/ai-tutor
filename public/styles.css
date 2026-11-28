@@ -1069,3 +1069,4 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
   .land-mood img { width: 52px; height: 52px; }
   .land-panel { padding: 16px 12px; }
 }
+.teams-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }

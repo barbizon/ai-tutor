@@ -491,6 +491,14 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
   }
   if (sub === 'companies') {
     if (parts.length === 3 && method === 'GET') return send(res, 200, companiesJson());
+    // a new team (company) with its main user, who sees every member's progress
+    if (parts.length === 3 && method === 'POST') {
+      const { name, adminId } = await readJson(req);
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, 'a team name (up to 60 characters) is required');
+      if (typeof adminId !== 'string' || !getUser(adminId)) throw new HttpError(400, 'choose the team\'s main user');
+      createBusiness(name, adminId);
+      return send(res, 200, companiesJson());
+    }
     const b = getBusiness(id);
     if (!b) throw new HttpError(404, 'company not found');
     if (action === 'team' && method === 'GET') return send(res, 200, { ...teamJson(b), company: companyJson(b) });

@@ -152,7 +152,7 @@ async function showTeamHome(courses, ctx) {
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload, ctx))));
-  return [ctx.admin && el('a', { class: 'back-link', href: '#/admin' }, '← Admin'), header(b.name, ctx.admin ? 'This company’s progress.' : 'Your team’s progress.'), invite, tiles, assigned,
+  return [ctx.admin && el('a', { class: 'back-link', href: '#/teams' }, '← Teams'), header(b.name, ctx.admin ? 'This team’s progress.' : 'Your team’s progress.'), invite, tiles, assigned,
     el('section', { class: 'panel table-panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'Members')), el('div', { class: 'table-scroll' }, table))];
 }
 

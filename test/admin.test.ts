@@ -153,3 +153,17 @@ test('deleting the last member removes the company; deleting a company keeps its
   assert.ok(listUsers().some((u) => u.id === C));
   assert.equal(await get(C, '/api/business'), null);
 });
+
+test('an admin creates a team with its main user; a user already in a team or a missing name is refused', async () => {
+  const admin = listUsers().find((u) => u.admin)!.id;
+  const lead = await login('Lea Lead', 'lea@x.test');
+  const plain = await login('Pat Plain', 'pat@x.test');
+  assert.equal(await status(plain, 'POST', '/api/admin/companies', { name: 'Nope', adminId: plain }), 403);
+  assert.equal(await status(admin, 'POST', '/api/admin/companies', { name: ' ', adminId: lead }), 400);
+  assert.equal(await status(admin, 'POST', '/api/admin/companies', { name: 'Ghosts', adminId: 'nobody' }), 400);
+  const teams = await (await call(admin, 'POST', '/api/admin/companies', { name: 'Blue Team', adminId: lead })).json() as any[];
+  const blue = teams.find((t) => t.name === 'Blue Team');
+  assert.ok(blue && blue.members === 1);
+  assert.equal((await get(lead, '/api/business')).role, 'admin');
+  assert.equal(await status(admin, 'POST', '/api/admin/companies', { name: 'Again', adminId: lead }), 409);
+});

@@ -125,7 +125,7 @@ async function route() {
   const sm = location.hash.match(/^#\/start\/([\w-]+)(?:\/([\w-]+))?$/);     // the start page of a course, or the pass mark of one run
   const atm = location.hash.match(/^#\/team\/c\/([\w-]+)(?:\/([\w-]+))?$/);     // a company's Team page, for platform admins
   const rv = location.hash.match(/^#\/(review|certificate)\/([\w-]+)$/);
-  const screen = rv ? rv[1] : sm ? 'start' : am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived)$/)?.[1] ?? 'my';
+  const screen = rv ? rv[1] : sm ? 'start' : am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived|teams)$/)?.[1] ?? 'my';
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
     catch (x) { showFailure(x); }
