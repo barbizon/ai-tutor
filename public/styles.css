@@ -113,7 +113,7 @@ a.rail-item:hover { background: var(--accent-soft); }
 
 .menu { position: relative; }
 .icon-btn { width: 38px; height: 38px; padding: 0; font-size: 18px; line-height: 1; }
-.menu-list { position: absolute; right: 0; bottom: 44px; z-index: 5; min-width: 190px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-hover); }
+.menu-list { position: fixed; z-index: 50; min-width: 190px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-hover); }
 .menu-list[hidden] { display: none; }
 .menu-item { display: block; width: 100%; text-align: left; border: 0; border-radius: 8px; background: transparent; }
 .menu-item:hover { background: var(--accent-soft); }
@@ -237,7 +237,6 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .dash-title h2 { font-size: 19px; letter-spacing: -.01em; color: var(--accent-strong); }
 .dash-title .chips { margin: 0; padding: 0; }
 .dash-actions { display: flex; align-items: center; gap: 8px; }
-.dash-actions .menu-list { bottom: auto; top: 44px; }
 .ring { display: grid; place-items: center; flex: none; width: 60px; height: 60px; border-radius: 50%; background: conic-gradient(var(--course) var(--pct), var(--track) 0); position: relative; }
 .ring::before { content: ''; position: absolute; inset: 6px; border-radius: 50%; background: var(--surface); }
 .ring span { position: relative; font-size: 14px; font-weight: 700; color: var(--accent-strong); }
@@ -741,7 +740,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .team-table tbody tr:hover { background: var(--hover); }
 .team-table .actions { width: 44px; text-align: right; }
 .team-table .actions .icon-btn { width: 34px; height: 34px; }
-.team-table .menu-list { bottom: auto; top: 42px; text-align: left; }
+.team-table .menu-list { text-align: left; }
 .member-link { display: grid; gap: 1px; line-height: 1.35; color: var(--text); }
 .member-link:hover strong { color: var(--accent); }
 .member-name { display: flex; align-items: center; gap: 8px; }
@@ -953,7 +952,6 @@ label textarea { resize: vertical; line-height: 1.5; }
 .review-done .aura { width: 72px; height: 72px; }
 
 /* course page: the learner's menu in the hero, the creator's bar above it */
-.hero-actions .menu-list { bottom: auto; top: 44px; }
 .hero-actions .menu-list .menu-item { background: transparent; border: 0; color: var(--text); }
 .hero-actions .menu-list .menu-item:hover { background: var(--accent-soft); }
 .course-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }

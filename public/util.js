@@ -215,13 +215,20 @@ function confirmModal({ title, text, action, danger }) {
 function menu(items) {
   const list = el('div', { class: 'menu-list', hidden: true });
   const btn = el('button', { class: 'icon-btn', title: 'More', ariaLabel: 'More actions' }, '⋯');
-  const closeAll = () => { list.hidden = true; document.removeEventListener('click', closeAll); };
+  const closeAll = () => { list.hidden = true; document.removeEventListener('click', closeAll); removeEventListener('scroll', closeAll, true); };
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     const wasOpen = !list.hidden;
     document.dispatchEvent(new Event('click'));
-    if (!wasOpen) { list.hidden = false; document.addEventListener('click', closeAll); }
+    if (!wasOpen) { list.hidden = false; place(); document.addEventListener('click', closeAll); addEventListener('scroll', closeAll, true); }
   });
+  // fixed to the window, so a scrolling table or card never clips it; opens upward when there is no room below
+  const place = () => {
+    const r = btn.getBoundingClientRect();
+    const h = list.offsetHeight, w = list.offsetWidth;
+    list.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+    list.style.top = (r.bottom + 6 + h <= innerHeight - 8 ? r.bottom + 6 : Math.max(8, r.top - 6 - h)) + 'px';
+  };
   for (const [label, fn] of items) list.append(el('button', { class: 'menu-item', onclick: fn }, label));
   return el('div', { class: 'menu' }, btn, list);
 }
