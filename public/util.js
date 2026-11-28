@@ -65,8 +65,7 @@ const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s tokens. Ask the admin
 function limitText(data) {
   if (data.error === 'create-limit') return `You can create up to ${data.limit} courses. Ask the admin for more.`;
   if (data.error !== 'course-limit') return '';
-  if (!data.other) return `You have reached your limit of ${data.limit} courses. Ask the admin for more.`;
-  return data.limit === 0 ? 'Taking other courses is not included in your plan. Ask the admin.' : `You can take up to ${data.limit} other courses. Ask the admin for more.`;
+  return data.limit === 0 ? 'Taking courses is not included in your plan. Ask the admin.' : `You have reached your limit of ${data.limit} courses. Ask the admin for more.`;
 }
 const errText = (code) => (code === 'no-tokens' ? NO_TOKENS_TEXT : code);
 

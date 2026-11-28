@@ -1,6 +1,6 @@
 /* ---------- screens: my courses, all courses, recycle bin ---------- */
-// archived courses leave All courses; their editors find them under Archived
-const inCatalog = (c) => !c.archived;
+// archived courses leave All courses (their editors find them under Archived), and so do courses the user can no longer see but has runs of
+const inCatalog = (c) => !c.archived && c.visible;
 const archivedMine = (courses) => courses.filter((c) => c.archived && c.canEdit);
 const liveRuns = (c) => c.runs.filter((r) => !r.binnedAt);
 const binRuns = (c) => c.runs.filter((r) => r.binnedAt);   // runs come oldest first
@@ -14,9 +14,9 @@ function navSidebar(active, courses) {
     el('span', { class: 'nav-icon' }, icon(ic)), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return el('nav', {},
     sidebarHead(wordmark()),
-    // learning for everyone, the Course builder for authors and admins; then, only for those who have them, the management tools
+    // learning for everyone, the Course builder for Team Authors and admins; then, only for those who have them, the management tools
     el('div', { class: 'nav' }, link('my', 'course', 'My courses'), link('all', 'book', 'All courses'),
-      currentUser.role !== 'learner' && el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
+      currentUser.canAuthor && el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
         el('span', { class: 'nav-icon' }, icon('practice')), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
       link('bin', 'trash', 'Recycle bin')),
     manageNav(active, insightsId, counts, link),
@@ -295,7 +295,7 @@ async function showAll(courses, reload) {
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
-        el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
+        el('div', { class: 'chips' }, c.team && chip('Team', 'role'), c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
       actions, link: true,
     }));
     grid.lastChild.dataset.category = c.category;

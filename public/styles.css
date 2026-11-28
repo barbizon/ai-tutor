@@ -778,6 +778,16 @@ label textarea { resize: vertical; line-height: 1.5; }
 .assign { display: grid; gap: 4px; }
 .assign p { margin: 0 0 8px; }
 .modal:has(.assign) { max-width: 460px; }
+.perm-boxes { display: grid; gap: 4px; }
+.perm-box { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+.perm-box input, .perm-row input { flex: none; width: 16px; height: 16px; padding: 0; accent-color: var(--accent); }
+.modal:has(.perm-modal) { max-width: 460px; }
+.perm-row { display: flex; align-items: flex-start; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; }
+.perm-row:hover { background: var(--accent-soft); }
+.perm-row input { margin-top: 3px; }
+.perm-row span { display: grid; gap: 1px; }
+.perm-row .muted { font-size: 12.5px; }
+.perm-admin { margin-top: 8px; border-top: 1px solid var(--border); border-radius: 0 0 10px 10px; padding-top: 14px; }
 
 .assigned-section { margin-bottom: 32px; }
 .section-title { margin-bottom: 12px; font-size: 18px; letter-spacing: -.01em; color: var(--accent-strong); }

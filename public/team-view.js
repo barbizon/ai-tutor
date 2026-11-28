@@ -30,7 +30,7 @@ function openUserMenu(anchor) {
   const pop = el('div', { class: 'user-pop', id: 'user-pop' });
   if (currentBusiness) {
     pop.append(el('p', { class: 'pop-title' }, currentBusiness.name),
-      el('p', { class: 'muted pop-sub' }, currentBusiness.role === 'admin' ? 'You are an admin of this company.' : 'You are a member of this company.'),
+      el('p', { class: 'muted pop-sub' }, currentBusiness.role === 'admin' ? 'You are a Team Admin of this company.' : 'You are a member of this company.'),
       el('button', { class: 'danger-text pop-leave', onclick: async () => {
         close();
         const ok = await confirmModal({ title: `Leave ${currentBusiness.name}?`, action: 'Leave', danger: true,
@@ -76,25 +76,43 @@ async function copyCode(btn, code) {
   setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
 }
 
-function assignDialog(courses, assigned, reload) {
+function assignDialog(allCourses, assigned, reload) {
   const picked = new Set(assigned.map((a) => a.courseId));
+  // the team's own courses (and any assigned before)
+  const courses = allCourses.filter((c) => c.team?.id === currentBusiness.id || picked.has(c.id));
   const err = el('div', { class: 'error' });
   const list = el('div', { class: 'pick-list' }, ...courses.map((c) => {
     const box = el('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => { box.checked ? picked.add(c.id) : picked.delete(c.id); } });
     return el('label', { class: 'pick-row' }, box, el('span', { class: 'pick-icon' }, c.icon), el('span', { class: 'pick-text' }, el('strong', {}, c.title), el('span', { class: 'muted' }, c.category || `${c.itemCount} lessons`)));
   }));
   const close = openModal(el('div', { class: 'assign' },
-    el('h2', {}, 'Assign courses'), el('p', { class: 'muted' }, 'Members see these at the top of My courses.'), list, err,
+    el('h2', {}, 'Assign courses'), el('p', { class: 'muted' }, 'Members see these at the top of My courses.'), courses.length ? list : el('p', { class: 'muted' }, 'Your team has no courses yet. A Team Author creates them in the Course builder.'), err,
     el('div', { class: 'modal-actions' }, el('button', { onclick: () => close() }, 'Cancel'),
       el('button', { class: 'primary', onclick: async () => {
         try { await api('/business/assigned', 'PUT', { courseIds: [...picked] }); close(); reload(); } catch (x) { err.textContent = x.message; }
       } }, 'Save'))));
 }
 
+const TEAM_PERM_LABELS = [['teamLearner', 'Team learner'], ['teamAuthor', 'Team author'], ['teamAdmin', 'Team admin']];
+
+// a Team Admin ticks the team permissions of a member; a platform admin looking at the team only reads them
+function permsCell(m, ctx, reload) {
+  if (ctx.admin) return el('div', { class: 'chips' }, ...TEAM_PERM_LABELS.filter(([k]) => m.perms[k]).map(([, label]) => chip(label, label === 'Team admin' ? 'role' : 'role plain')));
+  const boxes = {};
+  const save = async () => {
+    const perms = Object.fromEntries(TEAM_PERM_LABELS.map(([k]) => [k, boxes[k].checked]));
+    try { await api(`/business/members/${m.userId}/perms`, 'POST', { perms }); reload(); }
+    catch (x) { notice('That did not work', x.message); reload(); }
+  };
+  return el('div', { class: 'perm-boxes' }, ...TEAM_PERM_LABELS.map(([k, label]) => {
+    boxes[k] = el('input', { type: 'checkbox', checked: !!m.perms[k], onchange: save });
+    return el('label', { class: 'perm-box' }, boxes[k], label);
+  }));
+}
+
 function memberRow(m, team, reload, ctx) {
   const actions = [];
   if (!ctx.admin && m.userId !== currentUser.id) {
-    if (m.role !== 'admin') actions.push(['Make admin', async () => { await api(`/business/members/${m.userId}/admin`, 'POST'); reload(); }]);
     actions.push(['Remove from company', async () => {
       const ok = await confirmModal({ title: `Remove ${m.name}?`, action: 'Remove', danger: true,
         text: `${m.name} leaves ${currentBusiness.name}. Their account and progress stay theirs, you just stop seeing them.` });
@@ -104,8 +122,9 @@ function memberRow(m, team, reload, ctx) {
   const td = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
   const row = el('tr', {},
     td('', el('a', { class: 'member-link', href: `${ctx.href}/${m.userId}` },
-      el('span', { class: 'member-name' }, el('strong', {}, m.name), chip(m.role === 'admin' ? 'Admin' : 'Member', m.role === 'admin' ? 'role' : 'role plain')),
+      el('span', { class: 'member-name' }, el('strong', {}, m.name)),
       el('span', { class: 'muted member-email' }, m.email))),
+    td('Permissions', permsCell(m, ctx, reload)),
     td('Progress', m.runs ? miniProgress(m.progress) : el('span', { class: 'muted' }, '—')),
     td('Current course', m.currentCourse ? el('span', { class: 'lesson-cell' }, el('strong', {}, m.currentCourse), el('span', { class: 'muted' }, m.currentLesson.replace(': ', ' — '))) : el('span', { class: 'lesson-cell' }, '—')),
     td('Avg grade', dash(m.averageGrade)),
@@ -148,7 +167,7 @@ async function showTeamHome(courses, ctx) {
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
-  const heads = ['Member', 'Progress', 'Current course', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
+  const heads = ['Member', 'Permissions', 'Progress', 'Current course', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload, ctx))));
@@ -196,7 +215,7 @@ async function showMember(userId, ctx) {
   const m = d.member;
   return [el('a', { class: 'back-link', href: ctx.href }, ctx.admin ? `← ${d.company.name}` : '← Team'),
     el('header', { class: 'page-head member-head' }, el('div', { class: 'user-avatar big' }, m.name.trim().charAt(0).toUpperCase()),
-      el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
+      el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Team Admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
     d.runs.length && memberStudy(d),
     d.runs.length ? el('div', { class: 'dash-list' }, ...d.runs.map(memberRun)) : empty('course', 'No courses started', `${m.name} has not started a course yet.`)];
 }
