@@ -126,21 +126,34 @@ function memberRow(m, team, reload, ctx) {
     }]);
   }
   const td = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
+  // the courses: an icon with how many; a click opens a line per course under the member
+  const details = el('tr', { class: 'member-courses', hidden: true },
+    el('td', { colSpan: 8 + team.assigned.length }, el('div', { class: 'member-course-list' }, ...m.courses.map((c) => el('div', { class: 'member-course' },
+      el('span', { class: 'mc-icon' }, c.icon),
+      el('span', { class: 'lesson-cell mc-title' }, el('strong', { title: c.title }, c.title), el('span', { class: 'muted' }, c.lesson.replace(': ', ' — '))),
+      el('span', { class: 'mc-stat' }, miniProgress(c.percent)),
+      el('span', { class: 'mc-stat' }, el('span', { class: 'muted' }, 'Grade '), dash(c.averageGrade)),
+      el('span', { class: 'mc-stat' }, el('span', { class: 'muted' }, 'On screen '), fmtTime(c.timeOnScreen)),
+      el('span', { class: 'mc-stat muted' }, when(c.lastActive)))))));
+  const coursesBtn = m.courses.length
+    ? el('button', { type: 'button', class: 'courses-toggle', title: `${m.courses.length} course${m.courses.length === 1 ? '' : 's'} — click to show them`,
+      onclick: () => { details.hidden = !details.hidden; coursesBtn.classList.toggle('open', !details.hidden); } },
+      icon('book', 18), el('span', { class: 'badge' }, String(m.courses.length)))
+    : el('span', { class: 'muted' }, '—');
   const row = el('tr', {},
     td('', el('a', { class: 'member-link', href: `${ctx.href}/${m.userId}` },
       el('span', { class: 'member-name' }, el('strong', {}, m.name)),
       el('span', { class: 'muted member-email' }, m.email))),
-    td('Permissions', permsCell(m, ctx, reload)),
+    td('Courses', coursesBtn),
     td('Progress', m.runs ? miniProgress(m.progress) : el('span', { class: 'muted' }, '—')),
-    td('Courses', m.courses.length ? el('div', { class: 'course-cells' }, ...m.courses.map((c) => el('span', { class: 'lesson-cell' },
-      el('strong', { title: c.title }, c.title), el('span', { class: 'muted' }, `${c.percent}% · ${c.lesson.replace(': ', ' — ')}`)))) : el('span', { class: 'lesson-cell' }, '—')),
     td('Avg grade', dash(m.averageGrade)),
     td('Time on screen', fmtTime(m.timeOnScreen)),
     td('Last active', when(m.lastActive)),
     ...team.assigned.map((a, i) => td(a.title, courseCell(m.assigned[i]))),
+    td('Permissions', permsCell(m, ctx, reload)),
     td('', actions.length ? menu(actions) : ''));
   row.lastChild.classList.add('actions');
-  return row;
+  return m.courses.length ? [row, details] : [row];
 }
 
 // companyId: a platform admin looking at that company (read-only, through /admin/companies); otherwise the caller's own company
@@ -174,10 +187,10 @@ async function showTeamHome(courses, ctx) {
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
-  const heads = ['Member', 'Permissions', 'Progress', 'Courses', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
+  const heads = ['Member', 'Courses', 'Progress', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), 'Permissions', ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
-    el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload, ctx))));
+    el('tbody', {}, ...team.members.flatMap((m) => memberRow(m, team, reload, ctx))));
   return [ctx.admin && el('a', { class: 'back-link', href: '#/teams' }, '← Teams'), header(b.name, ctx.admin ? 'This team’s progress.' : 'Your team’s progress.'), invite, tiles, assigned,
     el('section', { class: 'panel table-panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'Members')), el('div', { class: 'table-scroll' }, table))];
 }

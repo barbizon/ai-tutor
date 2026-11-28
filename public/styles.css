@@ -1091,3 +1091,20 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
 button.perm-icon { border: 0; padding: 0; background: transparent; cursor: pointer; }
 button.perm-icon.on { background: var(--accent-soft); }
 button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-offset: 1px; }
+/* My Team: the courses icon with its count, and the line per course it opens */
+.courses-toggle { position: relative; display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 10px; color: var(--accent-strong); background: var(--accent-soft); border: 1px solid transparent; }
+.courses-toggle .badge { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; font-size: 11px; line-height: 18px; background: var(--accent); color: #fff; }
+.courses-toggle.open { border-color: var(--accent); }
+.member-courses > td { padding: 0 8px 12px !important; background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
+.member-course-list { display: grid; gap: 2px; }
+.member-course { display: grid; grid-template-columns: 32px minmax(180px, 2fr) minmax(110px, 1fr) auto auto auto; gap: 14px; align-items: center; padding: 8px 6px; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+.member-course:last-child { border-bottom: 0; }
+.mc-icon { font-size: 20px; text-align: center; }
+.mc-stat { white-space: nowrap; }
+@media (max-width: 760px) {
+  .team-table tr.member-courses { display: block; margin-top: -16px; padding: 0 12px 12px; border-top: 0; border-radius: 0 0 12px 12px; }
+  .team-table tr:has(+ tr.member-courses:not([hidden])) { border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .member-courses > td { display: block; padding: 0 !important; background: transparent; }
+  .member-course { grid-template-columns: 28px 1fr; gap: 4px 10px; }
+  .member-course .mc-stat { grid-column: 2; }
+}

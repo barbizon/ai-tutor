@@ -41,7 +41,12 @@ function memberStats(b: Business, userId: string) {
     // every course the member has started (latest run of each), most recent first
     courses: [...d.courses].sort((x, y) => y.lastActivityAt.localeCompare(x.lastActivityAt))
       .filter((c, i, all) => all.findIndex((o) => o.courseId === c.courseId) === i)       // a restarted course: its latest run only
-      .map((c) => ({ title: c.title, lesson: c.position.id === 'completed' ? 'Completed' : c.position.title ?? '', percent: c.percent })),
+      .map((c) => {
+        const totals = c.grades.flatMap((g) => (g.latest ? [g.latest.total] : []));
+        return { title: c.title, icon: c.icon, lesson: c.position.id === 'completed' ? 'Completed' : c.position.title ?? '', percent: c.percent,
+          averageGrade: totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : null,
+          timeOnScreen: seconds([c.id]), lastActive: c.lastActivityAt };
+      }),
     averageGrade: s.averageScore,
     timeOnScreen: seconds(d.courses.map((c) => c.id)),
     lastActive: s.lastActivityAt,
