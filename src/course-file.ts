@@ -5,6 +5,7 @@ import { coursesDir, dataDir } from './paths.ts';
 import type { Course } from './courses.ts';
 import { PortError, checkUpload, readTree, writeTree } from './portable.ts';
 import { validateCourse } from './validate.ts';
+import { saveEstimate } from './estimates.ts';
 
 const FORMAT = 'ai-tutor-course';
 
@@ -37,6 +38,7 @@ export function installCourse(body: any): { courseId: string } | { errors: strin
       fs.rmSync(target, { recursive: true, force: true });
     }
     fs.cpSync(path.join(tmp, id), target, { recursive: true });
+    saveEstimate(id);
     return { courseId: id };
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });

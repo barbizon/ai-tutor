@@ -100,7 +100,8 @@ async function showCourse(courses, courseId) {
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   const approver = c.approval && c.canApprove;
   const tools = (c.canEdit || approver) && el('section', { class: 'course-tools', ariaLabel: 'Course tools' },
-    el('div', { class: 'ct-label' }, icon('shield', 16), el('strong', {}, 'Course tools'), el('span', { class: 'muted' }, c.mine ? 'You created this course' : c.canEdit ? 'Shown to admins' : 'Shown to approvers')),
+    el('div', { class: 'ct-label' }, icon('shield', 16), el('strong', {}, 'Course tools'), el('span', { class: 'muted' }, c.mine ? 'You created this course' : c.canEdit ? 'Shown to admins' : 'Shown to approvers'),
+      syllabus.creditsUsed !== null && chip(`Credits used ${fmtCredits(syllabus.creditsUsed)}`, 'plain')),
     approver && el('div', { class: 'ct-actions' }, el('button', { class: 'primary', onclick: () => approveCourse(c.id, () => route()) }, 'Approve'),
       c.approval.status === 'pending' && el('button', { class: 'danger-text', onclick: () => rejectModal(c.title, c.id, () => route()) }, 'Reject')),
     c.canEdit && el('div', { class: 'ct-actions' },
@@ -119,7 +120,7 @@ async function showCourse(courses, courseId) {
       c.owner && el('p', { class: 'hero-by' }, `by ${c.mine ? 'you' : c.owner.name}`),
       el('div', { class: 'chips' }, c.approval && chip(approvalText(c.approval), c.approval.status === 'pending' ? 'wait' : 'bad'), currentBusiness?.assigned.some((a) => a.courseId === c.id) && chip(`Assigned by ${currentBusiness.name}`),
         syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
-        chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
+        chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), estimateChip(syllabus), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
       run && el('div', { class: 'hero-rate' }, 'Your rating ', starPicker(syllabus.rating.mine, async (n) => { await api(`/courses/${c.id}/rating`, 'POST', { stars: n }); route(); })),
       c.archived && el('p', { class: 'hero-note' }, icon('archive', 16), ' This course is archived. Nobody new can start it.'),
       syllabus.description && el('p', { class: 'hero-desc' }, syllabus.description),

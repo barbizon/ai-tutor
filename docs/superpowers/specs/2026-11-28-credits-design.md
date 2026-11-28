@@ -84,3 +84,22 @@ every AI turn and AI stops at 0. Very simple for every role. No payment provider
 
 ## Out of scope (later)
 Online payment and auto top-up, monthly subscriptions, marketplace / paid courses, per-feature prices.
+
+## Credits per course and estimates
+- Every charge records what it was for: `courseId`, `enrollmentId` (run), `itemId` (lesson or exam) and a kind: `tutor`, `thread-ask`,
+  `thread-explain`, `thread-reason`, `grade`, `variant`, `build` (+ `buildId`). Written on the usage.jsonl line (`kind`) and the wallet
+  `use` line (`spend`); admins are recorded the same way. Lines from before have no courseId and are ignored.
+- `src/spend.ts`: `creditsByCourse(courseId)` gives total (builds included), build part, per learner, per run, per lesson and the
+  averages (per learner, per lesson = one learner in one lesson, per finished run = run at the completed position; builds are not
+  counted in the learning numbers); `creditsByUser(userId)` gives credits per course.
+- UI: Course insights "Credits used" block (total, per learner, per lesson, per finished course, estimated against actual); Credits chip in
+  the Course tools bar (owners, admins, approvers); "Credits N" in each member's course line on My Team.
+- Estimate: `data/course-estimates.json` `{courseId: {credits, basis, at, runs?}}`, saved on builder publish, course upload, and at startup for
+  courses without one. Structure: chat lesson = `tutorRepliesPerLesson` (20) tutor replies; steps lesson = open steps x graded answer
+  (grading model) + `askRepliesPerLesson` (3) tutor replies; exam = 2 graded answers; choice, short, explain free; rounded up. Measured:
+  with 3 or more finished runs with spend, the average per finished run (computed on read from a cached parse of usage.jsonl, not saved).
+  The saved structure estimate uses the prices at publish time.
+- `estimatedCredits` and `estimateBasis` are on `/api/courses`, `/api/courses/:id` (plus `creditsUsed` for owners and approvers, else null) and
+  `/api/latest-courses`. Chips "≈ 180 credits" on All courses, assigned not-started cards, the syllabus hero; " · ≈180 credits" in "Just added".
+  Start page: "This course needs about 180 credits. You have 420."; when the estimate is above the balance a warning and an "Ask for more
+  credits" link; starting is never blocked. Admins see no note.

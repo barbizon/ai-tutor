@@ -64,7 +64,11 @@ export function perCredit() {
 const readWallets = () => readJson<Record<string, Wallet>>(walletsFile(), {});
 const EMPTY: Wallet = { balance: 0, lastAdded: 0, topUpAt: null };
 
-type Who = { userId?: string; note?: string };
+// what a charge was for: the course, and the run, lesson or build it belongs to. Recorded on the usage line and the wallet history line.
+export type SpendKind = 'tutor' | 'thread-ask' | 'thread-explain' | 'thread-reason' | 'grade' | 'variant' | 'build';
+export type Spend = { courseId: string; kind: SpendKind; enrollmentId?: string; itemId?: string; buildId?: string };
+
+type Who = { userId?: string; note?: string; courseId?: string; enrollmentId?: string; itemId?: string; buildId?: string; spend?: SpendKind };
 
 // changes a wallet and logs it; an addition also becomes "what was added last"
 function change(key: string, delta: number, kind: Kind, who: Who = {}): Wallet {
@@ -118,15 +122,15 @@ export function needCredits(userId: string | undefined): void {
 }
 
 // charges one finished AI turn to the paying wallet; returns the credits used
-export function chargeTurn(u: User, model: string, t: Tokens): number {
+export function chargeTurn(u: User, model: string, t: Tokens, spend?: Spend): number {
   const p = payerOf(u);
   if (!p) return 0;
   const credits = creditsFor(model, t);
-  if (credits > 0) change(p.key, -credits, 'use', { userId: u.id, note: model });
+  if (credits > 0) change(p.key, -credits, 'use', { userId: u.id, note: model, ...(spend ? { courseId: spend.courseId, spend: spend.kind, enrollmentId: spend.enrollmentId, itemId: spend.itemId, buildId: spend.buildId } : {}) });
   return credits;
 }
 
-type HistoryLine = { key: string; at: string; delta: number; kind: Kind; userId?: string; note?: string };
+type HistoryLine = { key: string; at: string; delta: number; kind: Kind } & Who;
 export const readHistory = (): HistoryLine[] =>
   fs.existsSync(historyFile()) ? fs.readFileSync(historyFile(), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
 

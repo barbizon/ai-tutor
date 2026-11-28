@@ -23,6 +23,8 @@ import { playerCtx } from './player.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
+import { ensureEstimates, estimateFields } from './estimates.ts';
+import { creditsByCourse, creditsPerRunByCourse } from './spend.ts';
 import { readPeriods } from './study-time.ts';import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms } from './business.ts';
@@ -150,13 +152,14 @@ function listJson(user: User) {
   const visible = visibility(user);
   const teams = courseTeams();
   const waiting = approvals();
+  const perRun = creditsPerRunByCourse();
   // hidden courses and archived ones stay for those who can edit them and for those with a run; the catalog screen hides them from the rest
   return listCourses().filter((c) => (visible(c.id) || runsOf(c.id, user.id).length) && (!archived[c.id] || canManage(user, c.id) || runsOf(c.id, user.id).length)).map((c) => ({
     archived: !!archived[c.id], visible: visible(c.id), team: teams[c.id] ? { id: teams[c.id], name: getBusiness(teams[c.id])?.name ?? '' } : null,
     owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: canManage(user, c.id),
     ...(waiting[c.id] ? { approval: { status: waiting[c.id].status, ...(waiting[c.id].reason ? { reason: waiting[c.id].reason } : {}) }, canApprove: canApprove(user, c.id) } : {}),
     id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
-    style: c.style, icon: c.icon, color: c.color,
+    style: c.style, icon: c.icon, color: c.color, ...estimateFields(c.id, perRun),
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
     runs: runsOf(c.id, user.id).map((p) => runJson(c, p)),
     rating: ratingOf(c.id, user.id),
@@ -642,7 +645,7 @@ export function latestCourses(n = 2) {
     .sort((a, b) => b.at - a.at).slice(0, n)
     .map(({ c }) => ({ id: c.id, title: c.title, icon: c.icon, color: c.color, category: c.category || null,
       description: c.description.length > 140 ? c.description.slice(0, 137).trimEnd() + '…' : c.description,
-      lessons: c.items.filter((i) => i.kind === 'lesson').length }));
+      lessons: c.items.filter((i) => i.kind === 'lesson').length, ...estimateFields(c.id) }));
 }
 
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
@@ -661,7 +664,12 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (user.blocked) return send(res, 403, BLOCKED);
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
-  if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(openCourseOr404(id, user)), rating: ratingOf(id, user.id) });
+  if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) {
+    const course = openCourseOr404(id, user);
+    // what the course has cost so far: only for those who run it
+    const creditsUsed = canManage(user, id) || canApprove(user, id) ? creditsByCourse(id).total : null;
+    return send(res, 200, { ...syllabusJson(course), rating: ratingOf(id, user.id), ...estimateFields(id), creditsUsed });
+  }
   // a waiting (or rejected) course is approved or rejected by an Admin or the Team Admin of its team; one they cannot see is a missing course
   if (req.method === 'POST' && kind === 'courses' && (action === 'approve' || action === 'reject') && parts.length === 4) {
     openCourseOr404(id, user);
@@ -868,6 +876,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   ensureAdmin();
   backfillAllMessages();
   recoverBuilds();
+  ensureEstimates();
   void scan(false);        // the CLI's auth status is free; model probes wait for the admin's Re-scan
   createServer().listen(port, '127.0.0.1', () => console.log(`Maestrivo on http://127.0.0.1:${port}`));
 }

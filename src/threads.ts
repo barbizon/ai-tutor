@@ -41,6 +41,8 @@ export const THREAD_TOOLS: Record<ThreadMode, string[]> = {
   variant: [],
 };
 
+const SPEND_KIND = { ask: 'thread-ask', explain: 'thread-explain', reason: 'thread-reason', grade: 'grade', variant: 'variant' } as const;
+
 // `variant`: the scenario of the current attempt, for the step block of the prompt
 export function runThreadTurn(eid: string, tid: string, learnerText: string | null, variant: string | null,
                               onEvent: (e: EngineEvent) => void): Promise<void> {
@@ -85,7 +87,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
     },
   });
 
-  recordUsage(start.userId, model, usage);
+  recordUsage(start.userId, model, usage, { courseId: start.courseId, enrollmentId: eid, itemId: thread.itemId, kind: SPEND_KIND[thread.mode] });
   const now = new Date().toISOString();
   const tag = { itemId: thread.itemId, threadId: tid };
   if (signal.aborted) {

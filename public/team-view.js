@@ -142,6 +142,7 @@ function memberRow(m, team, reload, ctx) {
       el('span', { class: 'mc-stat' }, miniProgress(c.percent)),
       el('span', { class: 'mc-stat' }, el('span', { class: 'muted' }, 'Grade '), dash(c.averageGrade)),
       el('span', { class: 'mc-stat' }, el('span', { class: 'muted' }, 'On screen '), fmtTime(c.timeOnScreen)),
+      el('span', { class: 'mc-stat' }, el('span', { class: 'muted' }, 'Credits '), fmtCredits(c.credits)),
       el('span', { class: 'mc-stat muted' }, when(c.lastActive)))))));
   const coursesBtn = m.courses.length
     ? el('button', { type: 'button', class: 'courses-toggle', title: `${m.courses.length} course${m.courses.length === 1 ? '' : 's'} — click to show them`,

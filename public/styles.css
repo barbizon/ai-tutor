@@ -1249,3 +1249,15 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .panel-note { margin: 0 20px 8px; }
 .member-email.wrap { max-width: none; white-space: normal; }
 .req-note { font-size: 12.5px; }
+
+/* credits: the estimate note on the start page, the insights block */
+.start-credits { display: grid; gap: 4px; padding: 10px 14px; border-radius: 12px; background: var(--track); font-size: 14px; }
+.start-credits p { margin: 0; }
+.start-credits.short { background: var(--warning-soft); color: var(--warning-text); }
+.start-credits.short a { color: inherit; font-weight: 600; text-decoration: underline; }
+.ins-credits h2 { margin: 0 0 12px; font-size: 18px; }
+.ins-credits { margin-bottom: 24px; }
+.ins-credits .stats { margin-bottom: 8px; }
+.ins-estimate { margin: 0; }
+
+@media (max-width: 760px) { .cred-top { padding: 0 12px; gap: 8px; } .cred-top .cred-bar { display: none; } }

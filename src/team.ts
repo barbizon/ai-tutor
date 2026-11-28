@@ -5,6 +5,7 @@ import { dashboardJson } from './dashboard.ts';
 import { getUser } from './users.ts';
 import { adminsOf } from './business.ts';
 import { teamCredits, usedThisMonth } from './credits.ts';
+import { creditsByUser } from './spend.ts';
 import type { Business } from './business.ts';
 
 const WEEK_MS = 7 * 86400_000;
@@ -30,6 +31,7 @@ function memberBase(b: Business, userId: string) {
 function memberStats(b: Business, userId: string, used: Record<string, number>) {
   const d = dashboardJson(userId);
   const s = d.summary;
+  const spent = creditsByUser(userId);
   const latest = [...d.courses].sort((x, y) => x.lastActivityAt.localeCompare(y.lastActivityAt)).at(-1);
   return {
     ...memberBase(b, userId),
@@ -45,7 +47,7 @@ function memberStats(b: Business, userId: string, used: Record<string, number>) 
       .filter((c, i, all) => all.findIndex((o) => o.courseId === c.courseId) === i)       // a restarted course: its latest run only
       .map((c) => {
         const totals = c.grades.flatMap((g) => (g.latest ? [g.latest.total] : []));
-        return { title: c.title, icon: c.icon, lesson: c.position.id === 'completed' ? 'Completed' : c.position.title ?? '', percent: c.percent,
+        return { title: c.title, credits: spent[c.courseId] ?? 0, icon: c.icon, lesson: c.position.id === 'completed' ? 'Completed' : c.position.title ?? '', percent: c.percent,
           averageGrade: totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : null,
           timeOnScreen: seconds([c.id]), lastActive: c.lastActivityAt };
       }),

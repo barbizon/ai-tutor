@@ -86,6 +86,22 @@ function summaryTiles(sm) {
     statTile('AI used (tokens)', compact(tokens), 'all learners'));
 }
 
+// credits the course used: total, the averages, and the estimate next to the real average per finished course
+function creditsBlock(cr) {
+  const n = (v) => v === null ? '—' : fmtCredits(v);
+  const est = cr.estimate
+    ? `Estimated ≈${fmtCredits(cr.estimate.credits)} (${cr.estimate.basis === 'measured' ? 'measured from finished courses' : 'from the course structure'})`
+      + (cr.perFinishedRun === null ? ' · nobody has finished the course yet' : ` · actual average ${fmtCredits(cr.perFinishedRun)} per finished course`)
+    : '';
+  return el('section', { class: 'ins-credits' }, el('h2', {}, 'Credits used'),
+    el('div', { class: 'stats ins-tiles' },
+      statTile('Total', n(cr.total), cr.build ? `${fmtCredits(cr.build)} of it building the course` : 'all learners'),
+      statTile('Per learner', n(cr.perLearner), 'average'),
+      statTile('Per lesson', n(cr.perLesson), 'average, one learner'),
+      statTile('Per finished course', n(cr.perFinishedRun), cr.finishedRuns ? `${cr.finishedRuns} finished` : 'nobody finished yet')),
+    est && el('p', { class: 'muted ins-estimate' }, est));
+}
+
 function conceptRow(c) {
   return el('div', { class: 'concept' },
     el('div', { class: 'concept-head' }, el('strong', {}, c.concept), el('span', { class: 'concept-count' }, `${c.count}×`), causeChips(c.causes)),
@@ -139,5 +155,5 @@ async function showInsights(allCourses, courseId) {
     el('summary', {}, `All tutor corrections (${total})`),
     total ? el('div', { class: 'ins-list' }, ...data.corrections.items.map(insightItem))
       : el('p', { class: 'muted' }, 'The tutor has logged no corrections yet.'));
-  return [header('Course insights', sub), tools, summaryTiles(data.summary), el('div', { class: 'ins-list' }, ...lessons), commentsSection(data.comments), all];
+  return [header('Course insights', sub), tools, summaryTiles(data.summary), creditsBlock(data.credits), el('div', { class: 'ins-list' }, ...lessons), commentsSection(data.comments), all];
 }

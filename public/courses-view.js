@@ -209,7 +209,7 @@ function assignedSection(courses) {
     const c = courses.find((x) => x.id === a.courseId);
     const run = c && liveRuns(c).at(-1);
     if (!c || (run && !run.positionTitle)) return [];      // gone, or completed
-    const body = run ? [...progressBlock(run)] : [el('p', { class: 'desc' }, c.description), el('div', { class: 'chips' }, chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))];
+    const body = run ? [...progressBlock(run)] : [el('p', { class: 'desc' }, c.description), el('div', { class: 'chips' }, chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), estimateChip(c))];
     return [card(c, { badge: el('span', { class: 'ribbon assigned' }, run ? 'In progress' : 'Not started'), body, link: true,
       actions: [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start course')] })];
   });
@@ -293,7 +293,7 @@ async function showAll(courses, reload) {
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
-        el('div', { class: 'chips' }, c.approval && chip(approvalText(c.approval), c.approval.status === 'pending' ? 'wait' : 'bad'), c.team && chip('Team course', 'role'), c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
+        el('div', { class: 'chips' }, c.approval && chip(approvalText(c.approval), c.approval.status === 'pending' ? 'wait' : 'bad'), c.team && chip('Team course', 'role'), c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), estimateChip(c), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
       actions, link: true,
     }));
     grid.lastChild.dataset.category = c.category;
@@ -435,6 +435,15 @@ function showSetup(course) {
 const passWord = (v) => v >= 90 ? 'Strict: you master each lesson before moving on.'
   : v >= 75 ? 'Balanced: solid understanding, a little practice.' : 'Relaxed: the main ideas are enough to move on.';
 
+// "This course needs about 180 credits. You have 420." and, when it is more, a warning with a way to ask for more; never blocks
+function creditsNote(course) {
+  const cr = currentUser.credits;
+  const n = cr && !currentUser.admin ? startCreditsNote(course.estimatedCredits, cr.balance) : null;
+  if (!n) return '';
+  return el('div', { class: 'start-credits' + (n.short ? ' short' : '') }, el('p', {}, n.text),
+    n.short && el('p', { class: 'start-credits-warn' }, n.warning + ' ', el('a', { href: '#/credits' }, 'Ask for more credits')));
+}
+
 async function showStart(courses, courseId, runId) {
   const course = courses.find((c) => c.id === courseId);
   if (!course) throw new Error('course not found');
@@ -461,7 +470,7 @@ async function showStart(courses, courseId, runId) {
     el('h1', {}, 'What score do you need to pass a lesson?'),
     value, slider,
     el('div', { class: 'start-scale muted' }, el('span', {}, '50%'), el('span', {}, '100%')),
-    word, err, go);
+    word, creditsNote(course), err, go);
   card.style.setProperty('--course', course.color);
   return [el('a', { class: 'back-link', href: run ? `#/run/${run.id}` : `#/course/${course.id}` }, run ? '← Back to my course' : '← Syllabus'), card];
 }

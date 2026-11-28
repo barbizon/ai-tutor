@@ -115,6 +115,8 @@ test('approve generates every unit to review with no errors; publish moves the d
   assert.ok(fs.existsSync(path.join(courses, 'full-run', 'course.yaml')));
   assert.equal((await json('/api/courses')).some((c: any) => c.id === 'full-run'), true);
   assert.equal((await detail(id)).build.phase, 'published');
+  const saved = JSON.parse(fs.readFileSync(path.join(process.env.AI_TUTOR_DATA!, 'course-estimates.json'), 'utf8'))['full-run'];     // the estimate is saved at publish
+  assert.deepEqual([saved.basis, saved.credits > 0], ['structure', true]);
 });
 
 test('publish with validator errors is refused with 409 and the errors', async () => {

@@ -20,6 +20,7 @@ import { stepsFile } from './steps.ts';
 import { lessonInsights, lessonInsightsText } from './insights.ts';
 import { commentsOf } from './feedback.ts';
 import { validateCourse } from './validate.ts';
+import { saveEstimate } from './estimates.ts';
 
 export const BUILD_FIX_ROUNDS = 2;
 export const BUILD_PARALLEL_UNITS = 3;
@@ -165,7 +166,7 @@ async function callEngine(b: Build, mode: Mode, unitId: string | undefined, mess
     },
   });
   addUsage(b.id, usage);
-  recordUsage(b.userId, b.model, usage);
+  recordUsage(b.userId, b.model, usage, { courseId: b.courseId, buildId: b.id, kind: 'build', ...(unitId && unitId !== 'course' ? { itemId: unitId } : {}) });
   return { ok: r.ok, sessionId: r.sessionId, text: reply, error };
 }
 
@@ -336,6 +337,7 @@ export function publishBuild(bid: string): { courseId: string } | { errors: stri
   if (b.kind === 'new' && fs.existsSync(target)) return { errors: [`courses/${b.courseId} already exists`] };
   if (b.kind !== 'new') move(target, path.join(buildDir(bid), 'previous', b.courseId));
   move(path.join(draftRoot(bid), b.courseId), target);
+  saveEstimate(b.courseId);
   b.phase = 'published';
   saveBuild(b);
   return { courseId: b.courseId };

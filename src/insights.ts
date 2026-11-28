@@ -11,6 +11,8 @@ import { isKnownExplain } from './player.ts';
 import { loadSteps, stepLabel } from './steps.ts';
 import { commentsOf, ratingOf } from './feedback.ts';
 import type { Step } from './steps.ts';
+import { creditsByCourse } from './spend.ts';
+import { estimateOf } from './estimates.ts';
 
 type Counts = Record<Cause, number>;
 const zero = (): Counts => Object.fromEntries(CAUSES.map((c) => [c, 0])) as Counts;
@@ -231,6 +233,15 @@ function evidenceLines(s: StepInsight): string[] {
   return out;
 }
 
+// credits the course has used, the averages, and the estimate next to the actual average per finished course
+function creditsJson(courseId: string) {
+  const sp = creditsByCourse(courseId);
+  const est = estimateOf(courseId);
+  return { total: sp.total, build: sp.build, perLearner: sp.averages.perLearner, perLesson: sp.averages.perLesson,
+    perFinishedRun: sp.averages.perFinishedRun, finishedRuns: sp.averages.finishedRuns,
+    estimate: est ? { credits: est.credits, basis: est.basis } : null };
+}
+
 export function courseInsights(courseId: string) {
   const course = loadCourse(courseId);
   const known = new Set(course.items.map((i) => i.id));
@@ -349,6 +360,7 @@ export function courseInsights(courseId: string) {
       avgGrade: g.length ? Math.round(g.reduce((n, x) => n + x, 0) / g.length) : null,
       activeSeconds: Math.round(summary.activeMs / 1000), onScreen: runs.length > 0 && summary.onScreenRuns === runs.length, timeKinds: summary.timeKinds, tokens: summary.tokens, rating: { avg, count },
     },
+    credits: creditsJson(courseId),
     lessons,
     corrections: { totals, items, recent },
     comments: commentsOut,

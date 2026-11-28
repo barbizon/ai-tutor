@@ -92,7 +92,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
     },
   });
 
-  recordUsage(start.userId, model, usage);
+  recordUsage(start.userId, model, usage, { courseId: start.courseId, enrollmentId: eid, itemId: start.position, kind: 'tutor' });
   const now = new Date().toISOString();
   if (signal.aborted) {
     if (text) appendMessage(eid, { role: 'tutor', text: text + ' …(stopped)', at: now });

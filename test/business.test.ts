@@ -132,7 +132,7 @@ test('team stats come from the members runs: progress, grade, time, assigned sta
   assert.deepEqual([row(member).runs, row(member).progress, row(member).averageGrade, row(member).timeOnScreen, row(member).coursesInProgress, row(member).coursesCompleted], [1, 50, 90, 20, 1, 0]);
   assert.deepEqual([row(member).currentCourse, row(member).currentLesson], ['Two Modules', 'Lesson X1']);
   const { lastActive, ...course } = row(member).courses[0];
-  assert.deepEqual(course, { title: 'Two Modules', icon: '📘', lesson: 'Lesson X1', percent: 50, averageGrade: 90, timeOnScreen: 20 });
+  assert.deepEqual(course, { title: 'Two Modules', icon: '📘', credits: 0, lesson: 'Lesson X1', percent: 50, averageGrade: 90, timeOnScreen: 20 });
   assert.equal(row(member).courses.length, 1);
   assert.ok(lastActive);
   assert.deepEqual(row(member).assigned[0], { courseId: 'two-modules', status: 'in-progress', percent: 50 });

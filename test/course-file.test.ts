@@ -58,6 +58,9 @@ test('a valid upload of a new id installs the course and makes the uploader its 
   assert.equal(courseOwners()['ann-course'], ann.id);
   assert.equal(fs.existsSync(path.join(process.env.AI_TUTOR_COURSES!, 'ann-course', 'l1.steps.yaml')), true);
   assert.equal(((await (await call(ann.id, 'GET', '/api/courses')).json()) as any[]).find((c) => c.id === 'ann-course').canEdit, true);
+  const listed = ((await (await call(ann.id, 'GET', '/api/courses')).json()) as any[]).find((c) => c.id === 'ann-course');
+  assert.deepEqual([listed.estimateBasis, listed.estimatedCredits > 0], ['structure', true]);          // the estimate is saved with the upload
+  assert.equal(JSON.parse(fs.readFileSync(path.join(process.env.AI_TUTOR_DATA!, 'course-estimates.json'), 'utf8'))['ann-course'].basis, 'structure');
 });
 
 test('an invalid course shows its errors and installs nothing', async () => {

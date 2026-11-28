@@ -213,6 +213,16 @@ function starPicker(mine, onPick) {
   return row;
 }
 
+// "≈ 180 credits" chip of a course; nothing until the course has an estimate
+const estimateChip = (c) => c.estimatedCredits ? chip(`≈ ${fmtCredits(c.estimatedCredits)} credits`, 'plain') : '';
+
+// the start page line: what the course needs and what the learner has; `short` = the balance does not cover it
+function startCreditsNote(estimate, balance) {
+  if (!estimate) return null;
+  const text = `This course needs about ${fmtCredits(estimate)} credits. You have ${fmtCredits(balance)}.`;
+  return estimate > balance ? { text, short: true, warning: 'You may run out of credits before the end. You can still start.' } : { text, short: false, warning: '' };
+}
+
 function chip(text, cls = '') { return el('span', { class: `chip ${cls}` }, text); }
 
 function progressBar(passed, total) {

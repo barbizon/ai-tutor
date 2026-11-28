@@ -38,15 +38,15 @@ function showEnter() {
 
   // the two courses added last, as plain lines under the tagline (public, no sign-in needed)
   // the description's first sentence, cut at a word to about 70 characters
-  const shortDesc = (t) => {
+  const shortDesc = (t, max = 70) => {
     const first = (t.match(/^.*?[.!?:](\s|$)/)?.[0] ?? t).trim().replace(/[.:]$/, '');
-    return first.length <= 70 ? first : first.slice(0, 70).replace(/\s+\S*$/, '') + '…';
+    return first.length <= max ? first : first.slice(0, max).replace(/\s+\S*$/, '') + '…';
   };
   const latest = el('div', { class: 'land-latest' });
   fetch('/api/latest-courses').then((r) => r.ok ? r.json() : []).then((list) => {
     if (!list.length) return;
     latest.replaceChildren(el('span', { class: 'land-latest-label' }, 'Just added'),
-      ...list.map((c) => el('p', {}, el('strong', {}, `${c.icon} ${c.title}`), ' — ', shortDesc(c.description))));
+      ...list.map((c) => el('p', {}, el('strong', {}, `${c.icon} ${c.title}`), ' — ', shortDesc(c.description), c.estimatedCredits ? ` · ≈${fmtCredits(c.estimatedCredits)} credits` : '')));
   }).catch(() => {});
 
   const hero = el('section', { class: 'land-hero' },
