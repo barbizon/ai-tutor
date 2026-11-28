@@ -619,7 +619,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (kind === 'session') return handleSession(req, res);
   if (kind === 'latest-courses' && req.method === 'GET') return send(res, 200, latestCourses());
   // the main page before sign-in: the plans and the free credits a new user starts with
-  if (kind === 'plans' && req.method === 'GET') {
+  if (kind === 'public-plans' && req.method === 'GET') {
     const st = getSettings();
     return send(res, 200, { freeCredits: Math.round(st.freeStartUser * st.margin * 100), plans: st.plans.map((p) => ({ name: p.name, credits: p.credits, price: p.price })) });
   }

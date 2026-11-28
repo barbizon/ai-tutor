@@ -70,7 +70,7 @@ function showEnter() {
 
   // plans: start free, then buy credits as you go (filled from the server, public)
   const plans = el('section', { class: 'land-plans', hidden: true });
-  fetch('/api/plans').then((r) => r.ok ? r.json() : null).then((d) => {
+  fetch('/api/public-plans').then((r) => r.ok ? r.json() : null).then((d) => {
     if (!d) return;
     plans.replaceChildren(
       el('div', { class: 'land-plans-text' }, el('h2', {}, 'Pay as you learn'),
