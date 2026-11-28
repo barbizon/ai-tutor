@@ -55,12 +55,10 @@ function userBlock() {
   const out = el('button', { class: 'logoff', title: 'Log off', ariaLabel: 'Log off', onclick: logOff },
     el('span', { class: 'logoff-icon' }), el('span', { class: 'logoff-label' }, 'Log off'));
   out.firstChild.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>';
-  const who = el('button', { class: 'user-btn', title: `${currentUser.name} · ${currentUser.email}`, ariaLabel: 'Account and team menu', onclick: () => openUserMenu(who) },
+  const who = el('a', { class: 'user-btn', href: '#/profile', title: `${currentUser.name} · ${currentUser.email} — your page` },
     el('div', { class: 'user-avatar' }, currentUser.name.trim().charAt(0).toUpperCase()),
     el('div', { class: 'user-text' }, el('strong', {}, currentUser.name), el('span', { class: 'muted' }, currentUser.email)));
-  return el('div', { class: 'sb-user' }, who,
-    currentBusiness && el('span', { class: 'chip biz-chip', title: currentBusiness.name }, currentBusiness.name),
-    out);
+  return el('div', { class: 'sb-user' }, who, out);
 }
 
 // courses being written in the background: a live count on the Course builder link, hidden when none
@@ -343,7 +341,7 @@ async function showArchived(courses, reload) {
     list.length ? grid : empty('archive', 'Nothing archived', 'Archive a course from its page to hide it from All courses.')];
 }
 
-const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived, teams: () => showTeams() };
+const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived, teams: () => showTeams(), profile: () => showProfile() };
 
 async function showCatalog(screen, courseId, companyId) {
   const courses = await api('/courses');

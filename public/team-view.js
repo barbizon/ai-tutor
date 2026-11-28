@@ -17,45 +17,46 @@ function notice(title, text) {
     el('div', { class: 'modal-actions' }, el('button', { class: 'primary', onclick: () => close() }, 'OK'))));
 }
 
-/* ---- sidebar user menu: join / create a company, or leave the one you are in ---- */
-function openUserMenu(anchor) {
-  document.getElementById('user-pop')?.remove();
+/* ---- the user's page: appearance, and their team (join / create / leave) ---- */
+function showProfile() {
+  let theme = 'system';
+  try { theme = localStorage.getItem(THEME_KEY) || 'system'; } catch { /* no storage */ }
+  const choice = el('div', { class: 'theme-choice' });
+  const draw = () => choice.replaceChildren(...[['system', 'Like my device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, label]) =>
+    el('button', { type: 'button', class: k === theme ? 'active' : '', onclick: () => {
+      theme = k;
+      try { if (k === 'system') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, k); } catch { /* no storage */ }
+      applyTheme(k); draw();
+    } }, label)));
+  draw();
+  return [header(currentUser.name, currentUser.email),
+    el('section', { class: 'panel profile-panel' }, el('h2', {}, 'Appearance'),
+      el('p', { class: 'muted' }, 'Light or dark screens. Saved in this browser.'), choice),
+    el('section', { class: 'panel profile-panel profile-team' }, ...teamSection())];
+}
+
+function teamSection() {
   const err = el('div', { class: 'error' });
-  const close = () => { pop.remove(); document.removeEventListener('click', away); };
-  const away = (ev) => { if (!pop.contains(ev.target) && !anchor.contains(ev.target)) close(); };
-  const run = async (fn) => {
-    err.textContent = '';
-    try { await fn(); close(); route(); } catch (x) { err.textContent = x.message; }
-  };
-  const pop = el('div', { class: 'user-pop', id: 'user-pop' });
+  const run = async (fn) => { err.textContent = ''; try { await fn(); route(); } catch (x) { err.textContent = x.message; } };
   if (currentBusiness) {
-    pop.append(el('p', { class: 'pop-title' }, currentBusiness.name),
-      el('p', { class: 'muted pop-sub' }, currentBusiness.role === 'admin' ? 'You are a Team admin of this team.' : 'You are a member of this team.'),
-      el('button', { class: 'danger-text pop-leave', onclick: async () => {
-        close();
+    return [el('h2', {}, 'Team'),
+      el('p', {}, el('strong', {}, currentBusiness.name), el('span', { class: 'muted' }, currentBusiness.role === 'admin' ? ' · you are a Team admin' : ' · you are a member')),
+      el('div', {}, el('button', { class: 'danger-text', onclick: async () => {
         const ok = await confirmModal({ title: `Leave ${currentBusiness.name}?`, action: 'Leave team', danger: true,
           text: 'You keep your own courses and progress. The team no longer sees your progress and its assigned courses leave your list.' });
         if (!ok) return;
         try { await api('/business/leave', 'POST'); route(); } catch (x) { notice('You cannot leave yet', x.message); }
-      } }, 'Leave team'));
-  } else {
-    const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
-    const name = el('input', { type: 'text', placeholder: 'Team name', maxLength: 60 });
-    pop.append(
-      el('form', { class: 'pop-form', onsubmit: (ev) => { ev.preventDefault(); run(() => api('/business/join', 'POST', { code: code.value })); } },
-        el('h3', {}, 'Join a team'), el('p', { class: 'muted pop-sub' }, 'Ask your Team admin for the invite code.'),
-        el('div', { class: 'pop-row' }, code, el('button', { class: 'primary', type: 'submit' }, 'Join'))),
-      el('form', { class: 'pop-form', onsubmit: (ev) => { ev.preventDefault(); if (name.value.trim()) run(() => api('/business', 'POST', { name: name.value })); } },
-        el('h3', {}, 'Create a team'), el('p', { class: 'muted pop-sub' }, 'See your team’s progress and assign courses.'),
-        el('div', { class: 'pop-row' }, name, el('button', { type: 'submit' }, 'Create'))));
+      } }, 'Leave team')), err];
   }
-  pop.append(err);
-  document.body.append(pop);
-  const r = anchor.getBoundingClientRect();
-  pop.style.left = Math.max(8, r.left) + 'px';
-  pop.style.bottom = (innerHeight - r.top + 8) + 'px';
-  setTimeout(() => document.addEventListener('click', away), 0);
-  pop.querySelector('input')?.focus();
+  const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
+  const name = el('input', { type: 'text', placeholder: 'Team name', maxLength: 60 });
+  return [el('h2', {}, 'Team'), el('p', { class: 'muted' }, 'You are not in a team.'),
+    el('form', { onsubmit: (ev) => { ev.preventDefault(); run(() => api('/business/join', 'POST', { code: code.value })); } },
+      el('strong', {}, 'Join a team'), el('span', { class: 'muted' }, 'Ask your Team admin for the invite code.'),
+      el('div', { class: 'pop-row' }, code, el('button', { class: 'primary', type: 'submit' }, 'Join'))),
+    el('form', { onsubmit: (ev) => { ev.preventDefault(); if (name.value.trim()) run(() => api('/business', 'POST', { name: name.value })); } },
+      el('strong', {}, 'Create a team'), el('span', { class: 'muted' }, 'See your team’s progress and assign courses.'),
+      el('div', { class: 'pop-row' }, name, el('button', { type: 'submit' }, 'Create'))), err];
 }
 
 /* ---- Team page ---- */

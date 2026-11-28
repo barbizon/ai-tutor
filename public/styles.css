@@ -15,8 +15,9 @@
   --sb-w: 264px;
   color-scheme: light;
 }
+/* dark tokens: the system setting, unless the user picked light; or always when they picked dark (user page) */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --bg: #0b1020; --surface: #151c2e; --sidebar: #10172a; --border: #2a3652; --text: #f5f7ff; --muted: #a6b0c3;
     --accent: #9b8cff; --accent-strong: #b9aeff; --accent-soft: #272552; --on-accent: #0b1020; --on-strong: #0b1020;
     --success: #4ade80; --danger: #f87171; --warning: #fbbf24;
@@ -29,6 +30,19 @@
     --shadow-hover: 0 2px 4px rgba(0, 0, 0, .5), 0 12px 28px rgba(0, 0, 0, .45);
     color-scheme: dark;
   }
+}
+:root[data-theme="dark"] {
+    --bg: #0b1020; --surface: #151c2e; --sidebar: #10172a; --border: #2a3652; --text: #f5f7ff; --muted: #a6b0c3;
+    --accent: #9b8cff; --accent-strong: #b9aeff; --accent-soft: #272552; --on-accent: #0b1020; --on-strong: #0b1020;
+    --success: #4ade80; --danger: #f87171; --warning: #fbbf24;
+    --teal: #23bfa5; --danger-solid: #dc2626;
+    --track: #24304a; --surface-2: #1c2438; --hover: #1d2640; --border-strong: #3a4768;
+    --success-soft: #12301f; --success-text: #4ade80; --danger-soft: #3b1822; --danger-border: #6b2a35;
+    --warning-soft: #392c0e; --warning-border: #5a4515; --warning-text: #fbbf24;
+    --star-off: #3a4768; --scrim: rgba(3, 6, 15, .65);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px rgba(0, 0, 0, .3);
+    --shadow-hover: 0 2px 4px rgba(0, 0, 0, .5), 0 12px 28px rgba(0, 0, 0, .45);
+    color-scheme: dark;
 }.sb-rail { --sb-w: 64px; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.6 Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
@@ -1048,10 +1062,12 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
 .land-form .error { min-height: 1.5em; margin: -4px 0; display: flex; align-items: center; }
 .land-form .error:empty { display: flex; visibility: hidden; }
 /* light: the pale square behind Aura disappears into the banner; dark: a tighter round fade hides it */
-@media (prefers-color-scheme: light) { .land-aura { mix-blend-mode: multiply; } }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .land-aura { mix-blend-mode: multiply; } }
+:root[data-theme="light"] .land-aura { mix-blend-mode: multiply; }
 @media (prefers-color-scheme: dark) {
-  .land-aura { -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); }
+  :root:not([data-theme="light"]) .land-aura { -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); }
 }
+:root[data-theme="dark"] .land-aura { -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); mask-image: radial-gradient(closest-side, #000 58%, transparent 80%); }
 @media (max-width: 1100px) {
   .land-hero { grid-template-columns: 1fr 340px; grid-template-areas: "brand form" "aura form"; }
   .land-aura { max-height: 220px; justify-self: center; width: auto; }
@@ -1108,3 +1124,13 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
   .member-course { grid-template-columns: 28px 1fr; gap: 4px 10px; }
   .member-course .mc-stat { grid-column: 2; }
 }
+
+/* user page */
+.profile-panel { display: grid; gap: 14px; max-width: 640px; }
+.profile-panel h2 { font-size: 18px; }
+.theme-choice { display: flex; gap: 8px; flex-wrap: wrap; }
+.theme-choice button.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+.profile-team form { display: grid; gap: 6px; }
+.profile-team .pop-row { display: flex; gap: 8px; }
+.profile-team .pop-row input { flex: 1; min-width: 0; }
+.user-btn { text-decoration: none; color: inherit; }

@@ -251,6 +251,11 @@ function menu(items) {
 /* ---------- sidebar: one layout for every screen ---------- */
 // Desktop: the toggle collapses the sidebar to a thin icon rail (remembered). Under 760px the rail is always
 // there and the toggle opens the full sidebar as a drawer. `sb-rail` on <html> means "the rail is showing".
+// light / dark / system, picked on the user page; this browser only
+const THEME_KEY = 'ai-tutor.theme';
+function applyTheme(t) { if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme; }
+try { applyTheme(localStorage.getItem(THEME_KEY)); } catch { /* no storage: follow the system */ }
+
 const SIDEBAR_KEY = 'ai-tutor.sidebar';
 const root = document.documentElement;
 const narrow = matchMedia('(max-width: 760px)');
