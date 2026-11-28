@@ -95,18 +95,24 @@ function assignDialog(allCourses, assigned, reload) {
 
 const TEAM_PERM_LABELS = [['teamLearner', 'Team learner'], ['teamAuthor', 'Team author'], ['teamAdmin', 'Team admin']];
 
-// a Team Admin ticks the team permissions of a member; a platform admin looking at the team only reads them
+// the team permissions as icons (same as Admin → Users): a Team Admin clicks one to give or take it away;
+// a platform admin looking at the team only reads them
 function permsCell(m, ctx, reload) {
-  if (ctx.admin) return el('div', { class: 'chips' }, ...TEAM_PERM_LABELS.filter(([k]) => m.perms[k]).map(([, label]) => chip(label, label === 'Team admin' ? 'role' : 'role plain')));
-  const boxes = {};
+  const perms = { ...m.perms };
   const save = async () => {
-    const perms = Object.fromEntries(TEAM_PERM_LABELS.map(([k]) => [k, boxes[k].checked]));
     try { await api(`/business/members/${m.userId}/perms`, 'POST', { perms }); reload(); }
     catch (x) { notice('That did not work', x.message); reload(); }
   };
-  return el('div', { class: 'perm-boxes' }, ...TEAM_PERM_LABELS.map(([k, label]) => {
-    boxes[k] = el('input', { type: 'checkbox', checked: !!m.perms[k], onchange: save });
-    return el('label', { class: 'perm-box' }, boxes[k], label);
+  return el('div', { class: 'perm-icons' }, ...TEAM_PERM_LABELS.map(([k, label]) => {
+    const [ic, hint] = PERM_ICONS[k];
+    const on = !!perms[k];
+    const tip = `${label}${on ? '' : ' (not granted)'}: ${hint}`;
+    const node = ctx.admin ? el('span', {}) : el('button', { type: 'button', onclick: () => { perms[k] = !on; save(); } });
+    node.className = `perm-icon${on ? ' on' : ''}${ctx.admin ? '' : ' toggle'}`;
+    node.title = ctx.admin ? tip : `${tip} — click to ${on ? 'take it away' : 'give it'}`;
+    node.setAttribute('aria-label', node.title);
+    node.innerHTML = svgIcon(ic, 18);
+    return node;
   }));
 }
 
@@ -126,7 +132,8 @@ function memberRow(m, team, reload, ctx) {
       el('span', { class: 'muted member-email' }, m.email))),
     td('Permissions', permsCell(m, ctx, reload)),
     td('Progress', m.runs ? miniProgress(m.progress) : el('span', { class: 'muted' }, '—')),
-    td('Current course', m.currentCourse ? el('span', { class: 'lesson-cell' }, el('strong', {}, m.currentCourse), el('span', { class: 'muted' }, m.currentLesson.replace(': ', ' — '))) : el('span', { class: 'lesson-cell' }, '—')),
+    td('Courses', m.courses.length ? el('div', { class: 'course-cells' }, ...m.courses.map((c) => el('span', { class: 'lesson-cell' },
+      el('strong', { title: c.title }, c.title), el('span', { class: 'muted' }, `${c.percent}% · ${c.lesson.replace(': ', ' — ')}`)))) : el('span', { class: 'lesson-cell' }, '—')),
     td('Avg grade', dash(m.averageGrade)),
     td('Time on screen', fmtTime(m.timeOnScreen)),
     td('Last active', when(m.lastActive)),
@@ -167,7 +174,7 @@ async function showTeamHome(courses, ctx) {
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
-  const heads = ['Member', 'Permissions', 'Progress', 'Current course', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
+  const heads = ['Member', 'Permissions', 'Progress', 'Courses', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.map((m) => memberRow(m, team, reload, ctx))));

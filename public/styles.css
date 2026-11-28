@@ -1087,3 +1087,7 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
 .perm-icons { display: flex; gap: 4px; }
 .perm-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); opacity: .35; cursor: help; }
 .perm-icon.on { opacity: 1; color: var(--accent-strong); background: var(--accent-soft); }
+.course-cells { display: grid; gap: 8px; }
+button.perm-icon { border: 0; padding: 0; background: transparent; cursor: pointer; }
+button.perm-icon.on { background: var(--accent-soft); }
+button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-offset: 1px; }
