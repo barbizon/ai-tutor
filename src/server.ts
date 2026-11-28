@@ -23,7 +23,7 @@ import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
 import { readPeriods } from './study-time.ts';import { addComment, ratingOf, setRating } from './feedback.ts';
-import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
+import { COOKIE, ROLES, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setRole, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
 import { certificateJson } from './certificate.ts';
@@ -87,7 +87,12 @@ function validate(s: Settings): { passMark?: number } {
 }
 
 function requireOwner(courseId: string, user: User): void {
-  if (!user.admin && courseOwners()[courseId] !== user.id) throw new HttpError(403, 'not-owner');
+  if (user.role !== 'admin' && courseOwners()[courseId] !== user.id) throw new HttpError(403, 'not-owner');
+}
+
+// the Course builder and Upload course are for authors and admins
+function requireAuthor(user: User): void {
+  if (user.role === 'learner') throw new HttpError(403, 'not-author');
 }
 
 function courseOr404(id: string) {
@@ -124,8 +129,8 @@ function listJson(user: User) {
   const owners = courseOwners();
   const archived = archivedCourses();
   // archived courses stay for those who can edit them and for those with a run; the catalog screen hides them from the rest
-  return listCourses().filter((c) => !archived[c.id] || user.admin || owners[c.id] === user.id || runsOf(c.id, user.id).length).map((c) => ({
-    archived: !!archived[c.id], owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: user.admin === true || owners[c.id] === user.id,
+  return listCourses().filter((c) => !archived[c.id] || user.role === 'admin' || owners[c.id] === user.id || runsOf(c.id, user.id).length).map((c) => ({
+    archived: !!archived[c.id], owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: user.role === 'admin' || owners[c.id] === user.id,
     id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
@@ -257,6 +262,7 @@ function buildDetailJson(b: Build) {
 }
 
 async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse, url: URL, parts: string[], user: User): Promise<void> {
+  requireAuthor(user);
   const [, , bid, action] = parts;
   if (req.method === 'GET' && parts.length === 2) return send(res, 200, listBuilds().filter((b) => b.userId === user.id).map((b) => ({ ...b, progress: progressOf(b) })));
   if (req.method === 'POST' && parts.length === 2) {
@@ -355,7 +361,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
 }
 
 const BLOCKED = { error: 'blocked' };
-const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, ...(u.admin ? { admin: true } : {}), tokens: tokensOf(u) });
+const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, role: u.role, ...(u.role === 'admin' ? { admin: true } : {}), tokens: tokensOf(u) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -450,7 +456,7 @@ const cleanName = (name: unknown, what: string): string => {
 
 // platform admins: every user and company
 async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, parts: string[], user: User): Promise<void> {
-  if (!user.admin) throw new HttpError(403, 'not-admin');
+  if (user.role !== 'admin') throw new HttpError(403, 'not-admin');
   const [, , sub, id, action, uid] = parts;
   const method = req.method;
   if (sub === 'users') {
@@ -462,9 +468,10 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       setTokenAllowance(id, allowance === null ? null : Math.round(allowance));
       return send(res, 200, { ok: true });
     }
-    if (action === 'admin' && method === 'POST') {
-      const { on } = await readJson(req);
-      setAdmin(id, on === true);
+    if (action === 'role' && method === 'POST') {
+      const { role } = await readJson(req);
+      if (!ROLES.includes(role)) throw new HttpError(400, 'role must be learner, author or admin');
+      setRole(id, role);
       return send(res, 200, { ok: true });
     }
     if (action === 'block' && method === 'POST') {
@@ -544,6 +551,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(courseOr404(id)), rating: ratingOf(id, user.id) });
   // an uploaded course file: a new course is owned by the uploader, an existing one can only be replaced by its owner or an admin
   if (req.method === 'POST' && kind === 'courses' && id === 'upload' && parts.length === 3) {
+    requireAuthor(user);
     const body = await readJson(req);
     const courseId = courseIdOf(body);
     const exists = fs.existsSync(path.join(coursesDir(), courseId, 'course.yaml'));

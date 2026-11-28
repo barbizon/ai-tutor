@@ -16,7 +16,7 @@ const { createServer } = await import('../src/server.ts');
 const { createEnrollment, getProgress } = await import('../src/enrollment.ts');
 const { createBuild, getBuild, saveBuild } = await import('../src/builds.ts');
 const { loadCourse } = await import('../src/courses.ts');
-const { courseOwners } = await import('../src/users.ts');
+const { courseOwners, setRole } = await import('../src/users.ts');
 
 let server: http.Server;
 let base: string;
@@ -54,13 +54,15 @@ test('the first user claims the runs, builds and courses that existed before use
 
 test('sign up sets the cookie and returns the user; the same email signs in and keeps the stored name', async () => {
   const a = await login('Alice Again', '  ALICE@Example.com ');
-  assert.deepEqual(a.body, { id: A, name: 'Alice', email: 'alice@example.com', admin: true, tokens: { used: 0, allowance: null } });
+  assert.deepEqual(a.body, { id: A, name: 'Alice', email: 'alice@example.com', role: 'admin', admin: true, tokens: { used: 0, allowance: null } });
   assert.match(a.cookie, /^ai_tutor_user=\w+; Path=\/; SameSite=Lax; Max-Age=31536000; HttpOnly$/);
   const b = await login('Bob', 'bob@example.com');
   B = b.id;
+  assert.equal(b.body.role, 'learner');
+  setRole(B, 'author');        // Bob builds courses in the tests below
   assert.notEqual(B, A);
   assert.equal(b.body.name, 'Bob');
-  assert.deepEqual(await json(B, '/api/session'), { id: B, name: 'Bob', email: 'bob@example.com', tokens: { used: 0, allowance: 2000000 } });
+  assert.deepEqual(await json(B, '/api/session'), { id: B, name: 'Bob', email: 'bob@example.com', role: 'author', tokens: { used: 0, allowance: 2000000 } });
 });
 
 test('an empty name or an email without @ is a 400', async () => {

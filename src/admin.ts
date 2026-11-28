@@ -11,7 +11,7 @@ export function usersJson() {
   return listUsers().map((u) => {
     const mine = runs.filter((p) => p.userId === u.id);
     return {
-      id: u.id, name: u.name, email: u.email, admin: u.admin === true, blocked: u.blocked === true, company: businessOf(u.id)?.name ?? null,
+      id: u.id, name: u.name, email: u.email, role: u.role, admin: u.role === 'admin', blocked: u.blocked === true, company: businessOf(u.id)?.name ?? null,
       tokensUsed: usedThisMonth(u.id), tokenAllowance: allowanceOf(u),
       coursesCreated: owners.filter((o) => o === u.id).length, runs: mine.length,
       lastActive: mine.map((p) => p.lastActivityAt).sort().at(-1) ?? null,
