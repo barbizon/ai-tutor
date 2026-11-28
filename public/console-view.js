@@ -266,7 +266,7 @@ async function showConsole(id, startItem = null) {
     const study = el('button', { class: 'tool-chip', title: 'Every time you studied this course', 'aria-haspopup': 'true',
       onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openStudy(study); } },
       icon('progress', 14), ' Study time');
-    return el('div', { class: 'top-tools' }, cert, review, note, rate, settings, creditMeter('chip'), study, sc);
+    return el('div', { class: 'top-tools' }, cert, review, note, rate, settings, study, sc);
   }
 
   // a note on the lesson (and step) on screen; the author reads it in the course insights

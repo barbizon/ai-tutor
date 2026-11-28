@@ -92,7 +92,7 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 
-/* ---------- credits: the sidebar balance, the course chip, the low-credit notice ---------- */
+/* ---------- credits: the bar at the top of every page, the number in the thin rail, the low-credit notice ---------- */
 // whole credits, "<1" for a little left; the exact 2-decimal number is in the tooltip
 const fmtCredits = (n) => (n <= 0 ? '0' : n < 1 ? '<1' : Math.floor(n).toLocaleString('en'));
 const CREDIT_ALERT_KEY = 'ai-tutor.credit-alert';
@@ -108,9 +108,10 @@ function creditLevel() {
 const noCreditsText = () => (currentUser?.credits?.canRequest === false
   ? 'Your team is out of credits. Ask your Team admin to add credits.' : 'You are out of credits. Add credits to keep using the AI.');
 
-// kind 'side': "Credits: 420" with a bar (a number in the thin rail), a link to Add credits; 'chip': "420 credits" in the course tools
+// kind 'top': the sticky strip at the top of the main column, "Credits left: 420 of 500" with a bar and a link to Add credits;
+// 'side': only the % in the thin sidebar rail
 function creditMeter(kind) {
-  const m = el('a', { class: `cred-meter ${kind}` });
+  const m = el(kind === 'top' ? 'div' : 'a', { class: `cred-meter ${kind}${kind === 'top' ? ' cred-top' : ''}` });
   m.dataset.kind = kind;
   setTimeout(paintCredits, 0);
   return m;
@@ -124,12 +125,16 @@ function paintCredits() {
     const label = `${lv.team ? 'Team credits' : 'Credits'}`;
     const pct = Math.round(lv.pct * 100);
     const ask = lv.canRequest ? 'Click to add credits' : 'Ask your Team admin to add credits';
-    m.className = `cred-meter ${m.dataset.kind} ${lv.cls}${m.dataset.kind === 'chip' ? ' tool-chip' : ''}`;
+    m.className = `cred-meter ${m.dataset.kind} ${lv.cls}${m.dataset.kind === 'top' ? ' cred-top' : ''}`;
+    m.title = `${label}: ${lv.balance} (${pct}% of the last top-up).${m.dataset.kind === 'top' ? '' : ` ${ask}.`}`;
+    const bar = el('div', { class: 'bar cred-bar' }, el('div', { class: 'bar-fill', style: `width:${pct}%` }));
+    if (m.dataset.kind === 'top') {
+      m.replaceChildren(el('span', { class: 'cred-text' }, `${label} left: `, el('strong', {}, fmtCredits(lv.balance)), lv.balance <= lv.lastAdded && ` of ${fmtCredits(lv.lastAdded)}`),
+        bar, lv.canRequest ? el('a', { class: 'cred-add', href: '#/credits' }, 'Add credits') : el('span', { class: 'cred-add muted' }, 'Ask your Team admin'));
+      continue;
+    }
     if (lv.canRequest) m.href = '#/credits'; else m.removeAttribute('href');
-    m.title = `${label}: ${lv.balance} (${pct}% of the last top-up). ${ask}.`;
-    if (m.dataset.kind === 'chip') { m.textContent = `${fmtCredits(lv.balance)} credits`; continue; }
-    m.replaceChildren(el('div', { class: 'cred-text' }, `${label}: `, el('strong', {}, fmtCredits(lv.balance))),
-      el('div', { class: 'bar cred-bar' }, el('div', { class: 'bar-fill', style: `width:${pct}%` })), el('div', { class: 'cred-pct' }, fmtCredits(lv.balance)));
+    m.replaceChildren(el('div', { class: 'cred-pct' }, `${pct}%`));
   }
   creditNotice(lv);
 }
@@ -294,7 +299,7 @@ function layout(sidebar, main) {
   return el('div', { class: 'app' },
     el('aside', { class: 'sidebar', onclick: (ev) => { if (ev.target.closest('a')) close(); } }, sidebar),
     el('div', { class: 'backdrop', onclick: close }),
-    el('div', { class: 'main-col' }, main));
+    el('div', { class: 'main-col' }, creditMeter('top'), main));
 }
 
 // The tutor may end a message with "[[choices: A | B | C]]". Returns the text without it (also while it is

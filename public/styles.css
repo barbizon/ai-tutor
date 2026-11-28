@@ -856,21 +856,23 @@ label textarea { resize: vertical; line-height: 1.5; }
 /* credits: sidebar balance (above the user block, a number in the rail), course chip, notice banner */
 .sb-bottom { margin-top: auto; }
 .cred-meter { display: block; color: var(--muted); text-decoration: none; }
-.cred-meter[href] { cursor: pointer; }
-.cred-meter.side { margin: 10px 8px 0; padding: 8px 10px; font-size: 13px; border-radius: 10px; }
-.cred-meter.side[href]:hover { background: var(--hover); }
 .cred-meter strong { color: var(--text); font-weight: 650; }
-.cred-bar { height: 4px; margin-top: 6px; }
-.cred-pct { display: none; }
-.sb-rail .cred-text, .sb-rail .cred-bar { display: none; }
-.sb-rail .cred-meter.side { margin: 10px 0 0; padding: 6px 0; }
-.sb-rail .cred-pct { display: block; text-align: center; font-size: 12px; font-weight: 600; }
+.cred-bar { height: 4px; }
+/* the top strip: sticky, right-aligned, always visible */
+.cred-top { --cred-h: 40px; position: sticky; top: 0; z-index: 10; display: flex; align-items: center; justify-content: flex-end; gap: 12px; height: var(--cred-h); box-sizing: border-box; padding: 0 24px; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); font-size: 13.5px; white-space: nowrap; }
+.cred-top[hidden] { display: none; }
+.cred-top .cred-bar { width: 120px; flex: none; }
+.cred-top .cred-add { font-weight: 600; color: var(--accent-strong); }
+.cred-top .cred-add.muted { color: var(--muted); font-weight: 500; }
+.cred-top ~ .console { height: calc(100vh - 40px); height: calc(100dvh - 40px); }
+/* the sidebar keeps only a tiny % in the thin rail */
+.cred-meter.side { display: none; }
+.sb-rail .cred-meter.side { display: block; margin: 10px 0 0; padding: 6px 0; }
+.sb-rail .cred-pct { text-align: center; font-size: 12px; font-weight: 600; }
 .cred-meter.low, .cred-meter.low strong { color: var(--warning-text); }
 .cred-meter.low .bar-fill { background: var(--warning); }
 .cred-meter.out, .cred-meter.out strong { color: var(--danger); }
 .cred-meter.out .bar-fill { background: var(--danger); }
-.cred-meter.chip.low { background: var(--warning-soft); }
-.cred-meter.chip.out { background: var(--danger-soft); }
 .cred-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; background: var(--warning-soft); color: var(--warning-text); font-size: 14px; }
 .cred-banner.out { background: var(--danger-soft); color: var(--danger); }
 .cred-banner span { flex: 1; }
@@ -953,7 +955,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 @media print {
   @page { margin: 12mm; }
   body { background: #fff; }
-  .sidebar, .backdrop, .no-print, .cred-banner { display: none !important; }
+  .sidebar, .backdrop, .no-print, .cred-banner, .cred-top { display: none !important; }
   .main-col { margin-left: 0; }
   .content { padding: 0; }
   .certificate, .cert-points { box-shadow: none; break-inside: avoid; }
@@ -1227,3 +1229,8 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .examples { display: grid; gap: 8px; }
 .example { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 8px 12px; border-radius: 10px; background: var(--surface-2); font-size: 14px; }
 .plan-computed { white-space: nowrap; }
+@media (max-width: 760px) {
+  .cred-top { --cred-h: 34px; padding: 0 12px; gap: 8px; font-size: 12.5px; justify-content: space-between; }
+  .cred-top .cred-bar { width: auto; flex: 1; min-width: 30px; }
+  .cred-top ~ .console { height: calc(100vh - 34px); height: calc(100dvh - 34px); }
+}
