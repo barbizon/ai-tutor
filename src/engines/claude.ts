@@ -39,12 +39,16 @@ export function parseClaudeLine(line: string): EngineEvent[] {
   }
   if (j.type === 'result') {
     const u = j.usage ?? {};
-    const out: EngineEvent[] = [{
+    // usage sums every API call of the turn; the last iteration's prompt is the real session size
+    const last = Array.isArray(u.iterations) ? u.iterations[u.iterations.length - 1] : undefined;
+    const usage: EngineEvent = {
       type: 'usage',
       input: (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
       cached: u.cache_read_input_tokens ?? 0,
       output: u.output_tokens ?? 0,
-    }];
+    };
+    if (last) usage.context = (last.input_tokens ?? 0) + (last.cache_creation_input_tokens ?? 0) + (last.cache_read_input_tokens ?? 0);
+    const out: EngineEvent[] = [usage];
     if (j.is_error) out.push({ type: 'error', message: String(j.result ?? 'claude reported an error') });
     return out;
   }

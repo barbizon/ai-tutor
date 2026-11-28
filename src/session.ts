@@ -78,7 +78,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
   const events: EngineEvent[] = [];
   let text = '';
   let error: string | null = null;
-  let usage = { input: 0, cached: 0, output: 0 };
+  let usage = { input: 0, cached: 0, output: 0, context: 0 };
   const result = await getRunner(start.engine)({
     enrollmentId: eid, cwd: enrollmentDir(eid), systemPrompt, message, model: stageOf(course, start, readAttempts(eid))?.name === 'exercise' ? getSettings().gradingModel : getSettings().tutorModel,
     sessionId: fresh ? null : s!.id, signal,
@@ -86,7 +86,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
       events.push(e);
       if (e.type === 'text') text += e.delta;
       if (e.type === 'error') error = e.message;
-      if (e.type === 'usage') usage = { input: e.input, cached: e.cached, output: e.output };
+      if (e.type === 'usage') usage = { input: e.input, cached: e.cached, output: e.output, context: e.context ?? e.input + e.cached };
       onEvent(e);
     },
   });
@@ -111,7 +111,7 @@ async function doTurn(eid: string, learnerText: string | null, onEvent: (e: Engi
   if (result.ok && result.sessionId) {
     p.session = {
       engine: start.engine, id: result.sessionId, turns: fresh ? 1 : s!.turns + 1, passMarkSeen: start.passMark,
-      position: fresh ? start.position : s!.position, context: usage.input + usage.cached,
+      position: fresh ? start.position : s!.position, context: usage.context,
     };
     p.tokens = {
       input: p.tokens.input + usage.input, cached: (p.tokens.cached ?? 0) + usage.cached, output: p.tokens.output + usage.output,

@@ -42,6 +42,15 @@ test('parseClaudeLine maps stream events', () => {
   assert.deepEqual(parseClaudeLine('not json'), []);
 });
 
+test('parseClaudeLine reports the last API call prompt size as the context', () => {
+  const u = { input_tokens: 5, cache_creation_input_tokens: 200, cache_read_input_tokens: 3000, output_tokens: 40, iterations: [
+    { input_tokens: 2, cache_creation_input_tokens: 100, cache_read_input_tokens: 1000, output_tokens: 20 },
+    { input_tokens: 3, cache_creation_input_tokens: 100, cache_read_input_tokens: 2000, output_tokens: 20 },
+  ] };
+  assert.deepEqual(parseClaudeLine(JSON.stringify({ type: 'result', is_error: false, usage: u })),
+    [{ type: 'usage', input: 205, cached: 3000, output: 40, context: 2103 }]);
+});
+
 test('parseClaudeLine reports an error result', () => {
   const r = parseClaudeLine(JSON.stringify({ type: 'result', is_error: true, result: 'Not logged in', usage: {} }));
   assert.deepEqual(r[1], { type: 'error', message: 'Not logged in' });
