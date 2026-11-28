@@ -152,6 +152,17 @@ export function readRecaps(eid: string): Recap[] {
   return [...latest.values()];
 }
 
+// a wrong choice/short answer the learner got right in review mode (review.jsonl); grades and progress are not touched
+export type Reviewed = { itemId: string; stepId: string; answer: string; at: string };
+
+export function appendReviewed(eid: string, r: Reviewed): void {
+  fs.appendFileSync(file(eid, 'review.jsonl'), JSON.stringify(r) + '\n');
+}
+
+export function readReviewed(eid: string): Reviewed[] {
+  return readJsonl<Reviewed>(path.join(enrollmentDir(eid), 'review.jsonl'));
+}
+
 export function readNotes(eid: string): string {
   const p = path.join(enrollmentDir(eid), 'learner-notes.md');
   return fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '';

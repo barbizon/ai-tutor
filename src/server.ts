@@ -27,6 +27,7 @@ import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
 import { exportProgress, importProgress, progressFileName } from './progress-file.ts';
+import { answerReview, reviewCount, reviewItems } from './review.ts';
 import { availableModels, readScan, scan } from './scan.ts';
 import type { Scan } from './scan.ts';
 import { needTokens, tokensOf } from './usage.ts';
@@ -48,6 +49,7 @@ const STATIC: Record<string, [string, string]> = {
   '/console-view.js': ['console-view.js', 'text/javascript; charset=utf-8'],
   '/builder-view.js': ['builder-view.js', 'text/javascript; charset=utf-8'],
   '/player-view.js': ['player-view.js', 'text/javascript; charset=utf-8'],
+  '/review-view.js': ['review-view.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
 
@@ -149,6 +151,7 @@ function detailJson(eid: string, user: User) {
       critical: s.result.critical, passed: isPass(s.result, p.passMark),
     })),
     stage: stageOf(course, p, attempts),
+    reviewCount: reviewCount(eid),
     messages: messages.filter((m) => m.itemId === p.position),
   };
 }
@@ -573,6 +576,17 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && action === 'export' && parts.length === 4) {
     res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${progressFileName(p.courseId)}"` });
     return void res.end(JSON.stringify(exportProgress(id)));
+  }
+
+  if (action === 'review' && parts.length === 4) {
+    if (req.method === 'GET') {
+      const c = courseOr404(p.courseId);
+      return send(res, 200, { course: { id: c.id, title: c.title, icon: c.icon, color: c.color }, items: reviewItems(id) });
+    }
+    if (req.method === 'POST') {
+      const { itemId, stepId, answer } = await readJson(req);
+      return send(res, 200, answerReview(id, itemId, stepId, answer));
+    }
   }
 
   if (req.method === 'PATCH' && action === 'settings') {

@@ -6,7 +6,7 @@ import {
 import type { AttemptRecord, Progress, Thread, ThreadMode } from './enrollment.ts';
 import { stripChoices } from './dashboard.ts';
 import { isPass } from './grading.ts';
-import { checkShort, loadSteps, stepLabel } from './steps.ts';
+import { checkChoice, checkShort, loadSteps, stepLabel } from './steps.ts';
 import type { ChoiceStep, OpenStep, ShortStep, Step } from './steps.ts';
 import { createThread, runThreadTurn, threadMessages, threadOpen } from './threads.ts';
 import { isBusy } from './session.ts';
@@ -241,7 +241,7 @@ export function answer(eid: string, text: unknown):
     if (lastStepRecord(c, step)) throw new PlayerError(409, 'already-answered');
     const choice = step as ChoiceStep;
     if (step.type === 'choice' && !choice.options.some((o) => o.key === text.trim())) throw new PlayerError(400, 'unknown option');
-    const correct = step.type === 'choice' ? text.trim() === choice.answer : checkShort(step as ShortStep, text);
+    const correct = step.type === 'choice' ? checkChoice(choice, text) : checkShort(step as ShortStep, text);
     appendAttempt(eid, { type: 'step', itemId: c.item.id, stepId: step.id, answer: text.trim(), correct, at: new Date().toISOString() });
     return { checked: { correct, why: step.why } };
   }

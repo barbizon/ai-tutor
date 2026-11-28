@@ -28,6 +28,8 @@ export function loadSteps(course: Course, item: Item): Step[] | null {
   return Array.isArray(raw?.steps) ? raw.steps as Step[] : [];
 }
 
+export const checkChoice = (step: ChoiceStep, answer: string): boolean => answer.trim() === step.answer;
+
 // a number answer matches within its tolerance ("900", "900 requests"); a text answer matches case-insensitively, trimmed
 export function checkShort(step: ShortStep, answer: string): boolean {
   const given = answer.trim();

@@ -263,7 +263,8 @@ async function showConsole(id, startItem = null) {
       renderTop();
     }));
     const note = el('button', { class: 'tool-chip', title: 'Leave a comment on this part for the course author', onclick: openComment }, '💬 Comment');
-    return el('div', { class: 'top-tools' }, note, rate, settings, tokens, tokenMeter('chip'), sc);
+    const review = detail.reviewCount > 0 && el('button', { class: 'tool-chip', title: 'Go over the questions you got wrong', onclick: () => { location.hash = `#/review/${id}`; } }, `Review mistakes (${detail.reviewCount})`);
+    return el('div', { class: 'top-tools' }, review, note, rate, settings, tokens, tokenMeter('chip'), sc);
   }
 
   // a note on the lesson (and step) on screen; the author reads it in the course insights

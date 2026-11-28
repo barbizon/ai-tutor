@@ -846,3 +846,10 @@ label textarea { resize: vertical; line-height: 1.5; }
 .scan-panel .modal-actions { align-items: center; justify-content: space-between; }
 
 .page-tools { display: flex; justify-content: flex-end; margin: -8px 0 16px; }
+
+/* review mode */
+.review-card { max-width: 720px; }
+.review-count { margin: 0 0 8px; font-size: 13px; }
+.review-done { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 16px 0; }
+.review-done .step-actions { justify-content: center; }
+.review-btn { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }

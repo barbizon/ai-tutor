@@ -84,13 +84,14 @@ async function route() {
   const am = location.hash.match(/^#\/admin$/);
   const sm = location.hash.match(/^#\/start\/([\w-]+)(?:\/([\w-]+))?$/);     // the start page of a course, or the pass mark of one run
   const atm = location.hash.match(/^#\/team\/c\/([\w-]+)(?:\/([\w-]+))?$/);     // a company's Team page, for platform admins
-  const screen = sm ? 'start' : am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived)$/)?.[1] ?? 'my';
+  const rv = location.hash.match(/^#\/review\/([\w-]+)$/);
+  const screen = rv ? 'review' : sm ? 'start' : am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived)$/)?.[1] ?? 'my';
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
     catch (x) { showFailure(x); }
     return;
   }
-  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, sm?.[1] ?? ins?.[1] ?? cm?.[1] ?? tm?.[1] ?? atm?.[2], sm?.[2] ?? atm?.[1])); }
+  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, rv?.[1] ?? sm?.[1] ?? ins?.[1] ?? cm?.[1] ?? tm?.[1] ?? atm?.[2], sm?.[2] ?? atm?.[1])); }
   catch (x) { showFailure(x); }
 }
 window.addEventListener('hashchange', route);
