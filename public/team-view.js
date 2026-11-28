@@ -87,7 +87,7 @@ async function copyCode(btn, code) {
 function assignDialog(allCourses, assigned, reload) {
   const picked = new Set(assigned.map((a) => a.courseId));
   // the team's own courses (and any assigned before)
-  const courses = allCourses.filter((c) => c.team?.id === currentBusiness.id || picked.has(c.id));
+  const courses = allCourses.filter((c) => !c.approval && (c.team?.id === currentBusiness.id || picked.has(c.id)));
   const err = el('div', { class: 'error' });
   const list = el('div', { class: 'pick-list' }, ...courses.map((c) => {
     const box = el('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => { box.checked ? picked.add(c.id) : picked.delete(c.id); } });
@@ -173,6 +173,7 @@ async function showTeam(courses, userId, companyId) {
 async function showTeamHome(courses, ctx) {
   const reload = () => route();
   const team = await api(`${ctx.api}/team`);
+  const toApprove = ctx.admin ? [] : await api('/business/course-approvals');
   const b = ctx.admin ? team.company : currentBusiness;
   const s = team.summary;
   const copy = el('button', { onclick: () => copyCode(copy, b.inviteCode) }, 'Copy');
@@ -195,11 +196,12 @@ async function showTeamHome(courses, ctx) {
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
+  const approve = toApprove.length ? el('section', { class: 'panel table-panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'Courses to approve')), approvalsTable(toApprove, reload)) : '';
   const heads = ['Member', 'Courses', 'Average grade', 'Last active', 'Credits used this month', ...team.assigned.map((a) => a.title), 'Permissions', ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.flatMap((m) => memberRow(m, team, reload, ctx))));
-  return [ctx.admin && el('a', { class: 'back-link', href: '#/teams' }, '← Teams'), header(b.name, ctx.admin ? 'This team’s progress.' : 'Your team’s progress.'), invite, tiles, assigned,
+  return [ctx.admin && el('a', { class: 'back-link', href: '#/teams' }, '← Teams'), header(b.name, ctx.admin ? 'This team’s progress.' : 'Your team’s progress.'), invite, tiles, approve, assigned,
     el('section', { class: 'panel table-panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'Members')), el('div', { class: 'table-scroll' }, table))];
 }
 

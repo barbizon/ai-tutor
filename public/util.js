@@ -380,3 +380,36 @@ function studyList(periods, limit = 60) {
   return el('ul', { class: 'st-list' }, ...rows,
     periods.length > limit && el('li', { class: 'muted st-more' }, `${periods.length - limit} older periods not shown`));
 }
+
+/* ---------- course approval (Admin tab, My Team section and the course page share these) ---------- */
+// "Waiting for approval" or "Not approved: <reason>"
+const approvalText = (a) => (a.status === 'pending' ? 'Waiting for approval' : `Not approved${a.reason ? `: ${a.reason}` : ''}`);
+
+async function approveCourse(courseId, done) {
+  try { await api(`/courses/${courseId}/approve`, 'POST'); done(); } catch (x) { notice('That did not work', x.message); }
+}
+
+// the reason is optional; the course stays hidden and its author sees the reason
+function rejectModal(title, courseId, done) {
+  const reason = el('textarea', { rows: 3, maxLength: 500, placeholder: 'Reason (optional)' });
+  const err = el('div', { class: 'error' });
+  const close = openModal(el('form', { onsubmit: async (ev) => {
+    ev.preventDefault();
+    try { await api(`/courses/${courseId}/reject`, 'POST', { reason: reason.value.trim() }); close(); done(); } catch (x) { err.textContent = x.message; }
+  } },
+    el('h2', {}, 'Reject this course?'), el('p', { class: 'muted' }, `"${title}" stays hidden. Its author sees your reason and can publish an improved version.`),
+    el('label', {}, 'Reason', reason), err,
+    el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'danger', type: 'submit' }, 'Reject'))));
+  reason.focus();
+}
+
+// the pending courses: title, author, team or Public, date, then Open / Approve / Reject
+function approvalsTable(list, done) {
+  const row = (r) => el('tr', {},
+    adminCell('Course', el('strong', {}, `${r.icon} ${r.title}`)), adminCell('Author', r.author || '—'), adminCell('Team', r.team ? r.team.name : 'Public'),
+    adminCell('Submitted', new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })),
+    adminCell('', el('div', { class: 'req-actions' }, el('button', { onclick: () => { location.hash = `#/course/${r.courseId}`; } }, 'Open'),
+      el('button', { class: 'primary', onclick: () => approveCourse(r.courseId, done) }, 'Approve'),
+      el('button', { class: 'danger-text', onclick: () => rejectModal(r.title, r.courseId, done) }, 'Reject'))));
+  return adminTable(['Course', 'Author', 'Team', 'Submitted', ''], list.map(row));
+}

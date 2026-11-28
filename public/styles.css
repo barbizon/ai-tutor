@@ -498,6 +498,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .chip.phase.stopped { background: var(--track); color: var(--muted); }
 .chip.phase.review, .chip.phase.published, .chip.good { background: var(--success-soft); color: var(--success-text); }
 .chip.bad { background: var(--danger-soft); color: var(--danger); }
+.chip.wait { background: var(--warning-soft); color: var(--warning-text); }
 .chip.gate { margin-left: 8px; background: var(--warning-soft); color: var(--warning-text); }
 .bld-progress { display: flex; align-items: center; gap: 10px; font-size: 12.5px; }
 .bld-progress .bar { flex: 1; }
@@ -887,7 +888,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .credit-state strong { font-size: 17px; }
 
 /* Admin: credit requests and the credits part of Settings */
-.req-actions { display: flex; gap: 8px; }
+.req-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .rates-grid { display: grid; grid-template-columns: minmax(80px, auto) repeat(3, minmax(90px, 1fr)); gap: 8px 10px; align-items: center; }
 .rates-grid .stat-label { font-size: 11px; }
 .plan-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(90px, 120px) minmax(70px, 100px) auto; gap: 8px; align-items: center; }

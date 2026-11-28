@@ -272,10 +272,10 @@ function requestsPanel(list) {
 }
 
 async function showAdmin() {
-  const [users, settings, scan, requests] = await Promise.all([api('/admin/users'), api('/admin/settings'), api('/admin/scan'), api('/admin/credit-requests')]);
+  const [users, settings, scan, requests, approvals] = await Promise.all([api('/admin/users'), api('/admin/settings'), api('/admin/scan'), api('/admin/credit-requests'), api('/admin/course-approvals')]);
   const waiting = requests.filter((r) => r.status === 'pending').length;
   let tab = 'users';
-  try { tab = ['settings', 'requests'].includes(localStorage.getItem(ADMIN_TAB_KEY)) ? localStorage.getItem(ADMIN_TAB_KEY) : 'users'; } catch { /* no storage */ }
+  try { tab = ['settings', 'requests', 'approvals'].includes(localStorage.getItem(ADMIN_TAB_KEY)) ? localStorage.getItem(ADMIN_TAB_KEY) : 'users'; } catch { /* no storage */ }
   const body = el('section', { class: 'panel table-panel' });
   const tabs = el('div', { class: 'cat-filter admin-tabs' });
   const draw = () => {
@@ -283,9 +283,10 @@ async function showAdmin() {
     body.replaceChildren(tab === 'users'
       ? adminTable(['User', 'Permissions', 'Team', 'Courses created', 'Courses started', 'Credits', 'Course limits', 'Last active', ''], users.map(userRow))
       : tab === 'requests' ? requestsPanel(requests)
+      : tab === 'approvals' ? (approvals.length ? approvalsTable(approvals, () => route()) : el('p', { class: 'muted admin-empty' }, 'No courses are waiting. A new course from an author who is not an Admin appears here.'))
       : el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan)));
   };
-  for (const [key, label] of [['users', `Users (${users.length})`], ['requests', `Credit requests${waiting ? ` (${waiting})` : ''}`], ['settings', 'Settings']]) {
+  for (const [key, label] of [['users', `Users (${users.length})`], ['requests', `Credit requests${waiting ? ` (${waiting})` : ''}`], ['approvals', `Course approvals${approvals.length ? ` (${approvals.length})` : ''}`], ['settings', 'Settings']]) {
     const b = el('button', { class: 'cat-chip', onclick: () => {
       tab = key;
       try { localStorage.setItem(ADMIN_TAB_KEY, key); } catch { /* no storage */ }

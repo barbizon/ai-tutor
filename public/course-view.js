@@ -98,15 +98,18 @@ async function showCourse(courses, courseId) {
 
   // the creator's and admins' tools: a separate bar above the hero, never shown to learners
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
-  const tools = c.canEdit && el('section', { class: 'course-tools', ariaLabel: 'Course tools' },
-    el('div', { class: 'ct-label' }, icon('shield', 16), el('strong', {}, 'Course tools'), el('span', { class: 'muted' }, c.mine ? 'You created this course' : 'Shown to admins')),
-    el('div', { class: 'ct-actions' },
+  const approver = c.approval && c.canApprove;
+  const tools = (c.canEdit || approver) && el('section', { class: 'course-tools', ariaLabel: 'Course tools' },
+    el('div', { class: 'ct-label' }, icon('shield', 16), el('strong', {}, 'Course tools'), el('span', { class: 'muted' }, c.mine ? 'You created this course' : c.canEdit ? 'Shown to admins' : 'Shown to approvers')),
+    approver && el('div', { class: 'ct-actions' }, el('button', { class: 'primary', onclick: () => approveCourse(c.id, () => route()) }, 'Approve'),
+      c.approval.status === 'pending' && el('button', { class: 'danger-text', onclick: () => rejectModal(c.title, c.id, () => route()) }, 'Reject')),
+    c.canEdit && el('div', { class: 'ct-actions' },
       el('button', { onclick: () => { location.hash = `#/insights/${c.id}`; } }, icon('progress', 15), ' Course insights'),
       stepsBtn,
       el('button', { onclick: () => { location.href = `/api/courses/${c.id}/export`; } }, 'Download course'),
       c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
         : el('button', { onclick: () => archiveCourse(c) }, 'Archive course')),
-    el('button', { class: 'danger-text delete-course', onclick: () => deleteCourseDialog(c) }, icon('trash', 15), ' Delete course'));
+    c.canEdit && el('button', { class: 'danger-text delete-course', onclick: () => deleteCourseDialog(c) }, icon('trash', 15), ' Delete course'));
 
   const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;
   const hero = el('section', { class: 'course-hero' },
@@ -114,7 +117,7 @@ async function showCourse(courses, courseId) {
     el('div', { class: 'hero-text' },
       el('h1', {}, syllabus.title),
       c.owner && el('p', { class: 'hero-by' }, `by ${c.mine ? 'you' : c.owner.name}`),
-      el('div', { class: 'chips' }, currentBusiness?.assigned.some((a) => a.courseId === c.id) && chip(`Assigned by ${currentBusiness.name}`),
+      el('div', { class: 'chips' }, c.approval && chip(approvalText(c.approval), c.approval.status === 'pending' ? 'wait' : 'bad'), currentBusiness?.assigned.some((a) => a.courseId === c.id) && chip(`Assigned by ${currentBusiness.name}`),
         syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
         chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
       run && el('div', { class: 'hero-rate' }, 'Your rating ', starPicker(syllabus.rating.mine, async (n) => { await api(`/courses/${c.id}/rating`, 'POST', { stars: n }); route(); })),
