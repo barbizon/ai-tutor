@@ -35,6 +35,21 @@ function showEnter() {
     el('button', { class: 'primary', type: 'submit' }, 'Continue'),
     el('p', { class: 'muted enter-note' }, 'No password — your email just keeps your progress yours.'));
 
+  // the two courses added last, under the tagline (public, no sign-in needed)
+  const latest = el('div', { class: 'land-latest' });
+  fetch('/api/latest-courses').then((r) => r.ok ? r.json() : []).then((list) => {
+    if (!list.length) return;
+    latest.replaceChildren(el('h2', {}, 'New courses'), el('div', { class: 'land-latest-list' }, ...list.map((c) => {
+      const card = el('article', { class: 'land-course' },
+        el('div', { class: 'land-course-icon' }, c.icon),
+        el('div', {}, el('h3', {}, c.title),
+          el('p', { class: 'muted' }, c.description),
+          el('div', { class: 'land-course-meta' }, [c.category, `${c.lessons} lessons`].filter(Boolean).join(' · '))));
+      card.style.setProperty('--course', c.color);
+      return card;
+    })));
+  }).catch(() => {});
+
   const hero = el('section', { class: 'land-hero' },
     el('div', { class: 'land-brand' },
       el('div', { class: 'brand-lockup' },
@@ -44,7 +59,7 @@ function showEnter() {
       el('div', { class: 'land-rule' }),
       el('p', { class: 'subline' }, BRAND.subline)),
     el('img', { class: 'land-aura', src: '/brand/aura/hero.png', alt: 'Aura, the Maestrivo mentor', width: 465, height: 407 }),
-    form);
+    form, latest);
 
   const moods = el('section', { class: 'land-panel land-moods' },
     el('div', { class: 'land-moods-text' },

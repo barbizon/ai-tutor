@@ -95,3 +95,18 @@ test('a blocked user gets 403 blocked everywhere but log off; unblock restores',
   assert.equal(await status(ADMIN, 'POST', `/api/admin/users/${OTHER}/block`, { on: false }), 200);
   assert.equal(await status(OTHER, 'GET', '/api/courses'), 200);
 });
+
+test('the main page lists the 2 latest courses without sign-in and leaves archived ones out', async () => {
+  const dir = path.join(process.env.AI_TUTOR_COURSES!, ID);
+  fs.renameSync(path.join(dir, 'course.yaml'), path.join(dir, 'tmp.yaml'));    // a fresh course.yaml: boiled-eggs is now the newest
+  fs.copyFileSync(path.join(dir, 'tmp.yaml'), path.join(dir, 'course.yaml'));
+  fs.rmSync(path.join(dir, 'tmp.yaml'));
+  const latest = async () => (await (await call(null, 'GET', '/api/latest-courses')).json()) as any[];
+  assert.equal(await status(ADMIN, 'POST', `/api/courses/${ID}/unarchive`), 200);
+  const shown = await latest();
+  assert.equal(shown.length, 2);
+  assert.equal(shown[0].id, ID);
+  assert.ok(shown.every((c) => typeof c.description === 'string' && c.description.length <= 140));
+  assert.equal(await status(ADMIN, 'POST', `/api/courses/${ID}/archive`), 200);
+  assert.ok(!(await latest()).some((c) => c.id === ID));
+});

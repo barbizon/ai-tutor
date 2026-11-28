@@ -512,10 +512,22 @@ function deleteCourse(course: Course): void {
   removeCourseOwner(course.id);
 }
 
+// the main page before sign-in: the two courses added last (course.yaml creation time), archived ones left out
+export function latestCourses(n = 2) {
+  const archived = archivedCourses();
+  return listCourses().filter((c) => !archived[c.id])
+    .map((c) => ({ c, at: fs.statSync(path.join(c.dir, 'course.yaml')).birthtimeMs }))
+    .sort((a, b) => b.at - a.at).slice(0, n)
+    .map(({ c }) => ({ id: c.id, title: c.title, icon: c.icon, color: c.color, category: c.category || null,
+      description: c.description.length > 140 ? c.description.slice(0, 137).trimEnd() + '…' : c.description,
+      lessons: c.items.filter((i) => i.kind === 'lesson').length }));
+}
+
 async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<void> {
   const parts = url.pathname.split('/').filter(Boolean);          // ['api', 'courses'|'enrollments'|'dashboard', id?, action?]
   const [, kind, id, action] = parts;
   if (kind === 'session') return handleSession(req, res);
+  if (kind === 'latest-courses' && req.method === 'GET') return send(res, 200, latestCourses());
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });
   if (user.blocked) return send(res, 403, BLOCKED);
