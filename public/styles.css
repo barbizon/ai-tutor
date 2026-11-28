@@ -1234,3 +1234,4 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
   .cred-top .cred-bar { width: auto; flex: 1; min-width: 30px; }
   .cred-top ~ .console { height: calc(100vh - 34px); height: calc(100dvh - 34px); }
 }
+.rate-help { margin: 0; padding-left: 18px; font-size: 13.5px; display: grid; gap: 2px; }

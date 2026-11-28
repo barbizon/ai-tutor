@@ -188,11 +188,12 @@ function scanPanel(scan) {
 // Settings as cards, each with its own Save (the server takes partial bodies): Models, Pricing, Plans, Course limits and
 // the collapsed Advanced: AI prices. The pickers offer the models the last scan found working. The examples under Pricing read the
 // live inputs of the other cards, saved or not.
-const TUTOR_REPLY = { input: 5000, cached: 5000, output: 1000 };       // measured averages of this install
+// measured averages of this install; the new tokens of a turn are written to the CLI's cache, so they cost the cache-write price
+const TUTOR_REPLY = { written: 5000, cached: 5000, output: 1000 };
 const GRADED_ANSWER = TUTOR_REPLY;
-const COURSE_BUILD = { input: 350000, cached: 0, output: 100000 };
+const COURSE_BUILD = { written: 350000, cached: 0, output: 100000 };
 const RATE_KEYS = ['input', 'written', 'cached', 'output'];
-const RATE_LABELS = { input: 'New input', written: 'Cache write', cached: 'Cache read', output: 'Output' };
+const RATE_LABELS = { input: 'Input', written: 'Input kept in cache', cached: 'Input read from cache', output: 'Output' };
 
 // a labelled input with a fixed "$" in front or "%" behind it
 const unitInput = (input, unit, side = 'pre') => el('span', { class: 'unit-input' }, side === 'pre' && el('span', { class: 'sym' }, unit), input, side === 'post' && el('span', { class: 'sym' }, unit));
@@ -232,17 +233,24 @@ function settingsCards(s, scan) {
     showExamples();
   } }, 'Reset to list prices');
   const advanced = settingsCard('', '', [
-    el('p', { class: 'muted' }, 'These are the list prices of Haiku 5.5, Sonnet 5.5 and Opus 5.5. Cache write is the 1-hour cache the Claude CLI uses (2× the new input price); cache read is 0.1×.'),
-    el('div', { class: 'stat-label' }, 'Price per 1M tokens'), ratesGrid, el('div', {}, reset)],
+    el('p', {}, 'What Anthropic charges you for the AI, in US dollars ', el('strong', {}, 'per 1 million tokens'), ' (a token is about ¾ of a word).'),
+    el('p', { class: 'muted' }, 'Filled with Anthropic’s list prices for Claude Haiku 5.5, Sonnet 5.5 and Opus 5.5 (Claude API pricing, checked 28 Nov 2026). The Claude CLI on this computer runs these three models. Change a price only if yours is different.'),
+    el('ul', { class: 'muted rate-help' },
+      el('li', {}, el('strong', {}, 'Input'), ': text sent to the AI.'),
+      el('li', {}, el('strong', {}, 'Input kept in cache'), ': text the AI keeps in its 1-hour memory so the next message can reuse it; 2× the input price.'),
+      el('li', {}, el('strong', {}, 'Input read from cache'), ': that same text reused on later messages; 0.1× the input price.'),
+      el('li', {}, el('strong', {}, 'Output'), ': text the AI writes back.')),
+    el('div', { class: 'stat-label' }, 'US dollars per 1 million tokens'), ratesGrid, el('div', {}, reset)],
   () => ({ rates: Object.fromEntries(MODEL_NAMES.map((m) => [m, Object.fromEntries(RATE_KEYS.map((k) => [k, num(rate[m][k])]))])) }), 'in-details');
-  const details = el('details', { class: 'panel settings-adv' }, el('summary', {}, 'Advanced: AI prices'), advanced);
+  const details = el('details', { class: 'panel settings-adv' }, el('summary', {}, 'Advanced: what the AI costs you (per 1M tokens)'), advanced);
 
   // pricing
   const markup = numField(s.markupPercent, { step: 1 }), freeUser = numField(s.freeStartUser, { step: 0.01 }), freeTeam = numField(s.freeStartTeam, { step: 0.01 }), alert = numField(s.alertPercent, { max: 100, step: 1 });
   const freeUserHint = el('p', { class: 'muted' }), freeTeamHint = el('p', { class: 'muted' });
   const examples = el('div', { class: 'examples' });
   const factor = () => 1 + Number(markup.value) / 100;
-  const ourCost = (model, t) => (t.input * Number(rate[model]?.input.value) + t.cached * Number(rate[model]?.cached.value) + t.output * Number(rate[model]?.output.value)) / 1e6;
+  const r = (model, k) => Number(rate[model]?.[k].value) || 0;
+  const ourCost = (model, t) => ((t.input ?? 0) * r(model, 'input') + (t.written ?? 0) * r(model, 'written') + (t.cached ?? 0) * r(model, 'cached') + (t.output ?? 0) * r(model, 'output')) / 1e6;
   const creditsOf = (model, t) => ourCost(model, t) * factor() * 100;
   const free = (input, hint) => { const c = Number(input.value) * 100; hint.textContent = `= ${creditsNum(c)} credits, costs you ${dollars(Number(input.value) / factor())}`; };
   function showExamples() {
@@ -251,9 +259,9 @@ function settingsCards(s, scan) {
       el('div', {}, `costs you ${dollars(ourCost(model, t))} · user pays ${creditsNum(creditsOf(model, t))} credits`));
     const reply = creditsOf(tutor.value, TUTOR_REPLY), covers = reply > 0 ? Math.floor(Number(freeUser.value) * 100 / reply) : null;
     examples.replaceChildren(
-      line('Tutor reply', '5,000 new + 5,000 cached + 1,000 output tokens', tutor.value, TUTOR_REPLY),
+      line('Tutor reply', '5k new · 5k from cache · 1k out', tutor.value, TUTOR_REPLY),
       line('Graded answer', 'same tokens', grading.value, GRADED_ANSWER),
-      line('Course build', '350,000 new + 100,000 output tokens', builder.value, COURSE_BUILD),
+      line('Course build', '350k new · 100k out', builder.value, COURSE_BUILD),
       covers !== null && el('p', { class: 'muted' }, `Free start covers ≈ ${covers.toLocaleString('en')} tutor replies.`));
   }
   for (const i of [markup, freeUser, freeTeam, tutor, grading, builder, ...MODEL_NAMES.flatMap((m) => Object.values(rate[m]))]) i.addEventListener('input', showExamples);
