@@ -13,7 +13,8 @@ export function readTree(dir: string, skip: string[] = []): Record<string, strin
   for (const rel of fs.readdirSync(dir, { recursive: true, encoding: 'utf8' }).sort()) {
     const full = path.join(dir, rel);
     if (skip.includes(rel.split(path.sep)[0]) || !fs.statSync(full).isFile()) continue;
-    files[rel.split(path.sep).join('/')] = fs.readFileSync(full, 'utf8');
+    const text = fs.readFileSync(full, 'utf8');
+    if (!text.includes('\0')) files[rel.split(path.sep).join('/')] = text;       // binary files do not travel
   }
   return files;
 }

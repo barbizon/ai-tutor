@@ -98,6 +98,7 @@ async function showCourse(courses, courseId) {
   if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   if (stepsBtn) actions.push(stepsBtn);
+  if (c.canEdit) actions.push(el('button', { onclick: () => { location.href = `/api/courses/${c.id}/export`; } }, 'Download course'));
   if (c.canEdit) actions.push(c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
     : el('button', { onclick: () => archiveCourse(c) }, 'Archive course'));
   if (c.canEdit) actions.push(el('button', { class: 'delete-course', onclick: () => deleteCourseDialog(c) }, 'Delete course'));

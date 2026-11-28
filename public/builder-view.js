@@ -37,6 +37,25 @@ async function showBuilder(bid) {
 }
 
 /* ---------- list of builds ---------- */
+// "Upload course": pick a downloaded course file; it is checked first and installed only when it has no errors
+function uploadCourse() {
+  const input = el('input', { type: 'file', accept: '.json,application/json' });
+  input.addEventListener('change', async () => {
+    try {
+      const res = await fetch('/api/courses/upload', { method: 'POST', body: await input.files[0].text() });
+      const data = await res.json();
+      if (res.status === 409 && data.errors) {
+        const close = openModal(el('div', {}, el('h2', {}, 'This course was not installed'),
+          el('p', { class: 'muted' }, 'Fix these problems in the file and upload it again.'),
+          el('ul', { class: 'val-list errors' }, ...data.errors.map((e) => el('li', {}, e))),
+          el('div', { class: 'modal-actions' }, el('button', { class: 'primary', onclick: () => close() }, 'OK'))));
+      } else if (!res.ok) notice('The upload did not work', data.error);
+      else location.hash = `#/course/${data.courseId}`;
+    } catch (x) { notice('The upload did not work', x.message); }
+  });
+  input.click();
+}
+
 async function showBuilderList(courses) {
   const builds = await api('/builds');
   const createBtn = () => el('button', { class: 'primary', onclick: () => { location.hash = '#/builder/new'; } }, '+ Create new course');
@@ -61,7 +80,8 @@ async function showBuilderList(courses) {
     : empty('🛠️', 'No courses in the builder yet', 'Describe a course and the AI will interview you, propose an outline and write it.', createBtn());
   app.replaceChildren(shell('builder', courses, [
     el('div', { class: 'bld-list-head' },
-      header('Course builder', 'Courses you are creating with the AI, and missing steps being added to existing ones.'), builds.length ? createBtn() : ''),
+      header('Course builder', 'Courses you are creating with the AI, and missing steps being added to existing ones.'),
+      el('div', { class: 'head-buttons' }, el('button', { onclick: uploadCourse }, 'Upload course'), builds.length ? createBtn() : '')),
     body]));
 }
 

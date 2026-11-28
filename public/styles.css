@@ -853,3 +853,5 @@ label textarea { resize: vertical; line-height: 1.5; }
 .review-done { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 16px 0; }
 .review-done .step-actions { justify-content: center; }
 .review-btn { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+
+.head-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

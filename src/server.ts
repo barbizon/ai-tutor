@@ -26,6 +26,7 @@ import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
+import { courseIdOf, exportCourse, installCourse } from './course-file.ts';
 import { exportProgress, importProgress, progressFileName } from './progress-file.ts';
 import { answerReview, reviewCount, reviewItems } from './review.ts';
 import { availableModels, readScan, scan } from './scan.ts';
@@ -516,6 +517,23 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(courseOr404(id)), rating: ratingOf(id, user.id) });
+  // an uploaded course file: a new course is owned by the uploader, an existing one can only be replaced by its owner or an admin
+  if (req.method === 'POST' && kind === 'courses' && id === 'upload' && parts.length === 3) {
+    const body = await readJson(req);
+    const courseId = courseIdOf(body);
+    const exists = fs.existsSync(path.join(coursesDir(), courseId, 'course.yaml'));
+    if (exists) requireOwner(courseId, user);
+    const r = installCourse(body);
+    if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
+    if (!exists) setCourseOwner(courseId, user.id);
+    return send(res, 200, { courseId, replaced: exists });
+  }
+  if (req.method === 'GET' && kind === 'courses' && action === 'export' && parts.length === 4) {
+    const course = courseOr404(id);
+    requireOwner(course.id, user);
+    res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${course.id}-course-${new Date().toISOString().slice(0, 10)}.json"` });
+    return void res.end(JSON.stringify(exportCourse(course)));
+  }
   // a downloaded progress file comes back as a new run of this user
   if (req.method === 'POST' && kind === 'courses' && action === 'progress' && parts.length === 4) {
     const course = courseOr404(id);
