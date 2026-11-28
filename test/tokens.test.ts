@@ -42,9 +42,9 @@ const noop = () => {};
 const usageFile = () => path.join(process.env.AI_TUTOR_DATA!, 'usage.jsonl');
 
 test('settings: defaults, admin PUT, validation, non-admins are refused', async () => {
-  assert.deepEqual(getSettings(), { tutorModel: 'haiku', gradingModel: 'sonnet', builderModel: 'sonnet', monthlyTokens: 2000000 });
+  assert.deepEqual(getSettings(), { tutorModel: 'haiku', gradingModel: 'sonnet', builderModel: 'sonnet', monthlyTokens: 2000000, learnerCourseLimit: null, authorCourseLimit: null, authorCreateLimit: null });
   assert.deepEqual(await get(A, '/api/admin/settings'), getSettings());
-  const next = { tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', monthlyTokens: 1000 };
+  const next = { tutorModel: 'sonnet', gradingModel: 'opus', builderModel: 'haiku', monthlyTokens: 1000, learnerCourseLimit: null, authorCourseLimit: null, authorCreateLimit: null };
   assert.equal((await call(A, 'PUT', '/api/admin/settings', next)).status, 200);
   assert.deepEqual(getSettings(), next);
   assert.equal((await call(A, 'PUT', '/api/admin/settings', { ...next, tutorModel: 'gpt' })).status, 400);

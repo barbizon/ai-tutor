@@ -11,7 +11,7 @@ export type Role = 'learner' | 'author' | 'admin';
 export const ROLES: readonly Role[] = ['learner', 'author', 'admin'];
 
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
-export type User = { id: string; name: string; email: string; createdAt: string; role: Role; blocked?: true; tokenAllowance?: number };
+export type User = { id: string; name: string; email: string; createdAt: string; role: Role; blocked?: true; tokenAllowance?: number; courseLimit?: number; createLimit?: number };
 
 export class UserError extends Error {
   status: number;
@@ -94,6 +94,15 @@ export function setTokenAllowance(userId: string, allowance: number | null): voi
     if (u.id !== userId) return u;
     const { tokenAllowance: _, ...rest } = u;
     return allowance === null ? rest : { ...rest, tokenAllowance: allowance };
+  }));
+}
+
+// numbers override the default course limits (0 = none allowed), null goes back to the default
+export function setLimits(userId: string, courseLimit: number | null, createLimit: number | null): void {
+  saveUsers(listUsers().map((u) => {
+    if (u.id !== userId) return u;
+    const { courseLimit: _, createLimit: __, ...rest } = u;
+    return { ...rest, ...(courseLimit === null ? {} : { courseLimit }), ...(createLimit === null ? {} : { createLimit }) };
   }));
 }
 
