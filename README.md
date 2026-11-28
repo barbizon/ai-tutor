@@ -70,6 +70,20 @@ A user can create or join one company (at most one; Team Admins are members too)
 - API: `POST/GET /api/business`, `POST /api/business/join|leave`; Team Admin only (403 otherwise): `GET /api/business/team`, `GET /api/business/members/:userId`, `POST .../members/:userId/remove|perms`, `POST /api/business/invite/reset`, `PUT /api/business/assigned`. `POST /api/session` also accepts `inviteCode`.
 - Stats reuse the My courses dashboard numbers (`src/dashboard.ts`) over each member's live runs; code in `src/business.ts`, `src/team.ts`, `public/team-view.js`.
 
+## Credits and plans
+
+AI is prepaid. 1 credit = 1 cent of the user's price. After every AI turn, `recordUsage` (`src/usage.ts`) logs the tokens and
+model in `usage.jsonl` and charges the turn to the paying wallet (`src/credits.ts`): credits = cost × margin × 100, where cost
+comes from the model's rates in Admin > Settings (USD per 1M tokens: new input, cached input, output; an empty rate counts as 0).
+A Team learner or Team author pays from the team's wallet, everyone else from their own, platform admins are not charged.
+
+- Wallets live in `data/wallets.json` (`user:<id>` / `team:<id>`: `balance`, `lastAdded`, `topUpAt`), every change in `data/wallet-history.jsonl` (`free`, `plan`, `gift`, `use`), plan requests in `data/credit-requests.json`; rates, margin, free starts, alert percent and plans in `settings.json`.
+- Free start: a user's wallet is created the first time it is needed (first sign-in; existing users too) with "Free start" USD × margin × 100 credits. A team wallet is created the same way with "Free start for a team" (default 0).
+- At 0 or below every AI route answers 402 `no-credits`; a turn that started with credit may end slightly below 0. Non-AI features keep working, and a course build pauses before its next unit.
+- Plans (default Starter 500 "$5", Plus 2,000 "$18", Pro 5,000 "$40", editable in Settings): the user, or a Team admin for the team wallet, picks one on **Add credits** (`#/credits`) which stores a pending request; Admin > Credit requests approves (adds the credits) or declines. Admins can also gift credits to a user or a team. Team members who are not Team admins are told to ask their Team admin.
+- The sidebar shows "Credits: N" / "Team credits: N" with a bar of balance ÷ `lastAdded` (amber at or below the alert %, red at 0) and the course screen a chip; one banner per top-up at the alert level and one at 0.
+- API: `GET /api/credits` (also `credits` in the session), `GET /api/plans`, `POST /api/credits/request { planId }`; admin: `GET /api/admin/credit-requests`, `POST .../:id/approve|decline`, `POST /api/admin/gift { userId | teamId, credits }`. Admin Users and Teams tables show balances; My Team shows the team balance and credits used per member this month.
+
 ## Course builder
 
 **Course builder** in the sidebar (`#/builder`) creates a course with the AI. Give a title, a description and a model
