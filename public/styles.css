@@ -993,3 +993,10 @@ label textarea { resize: vertical; line-height: 1.5; }
 .st-courses { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
 .st-course { padding: 2px 10px; border-radius: 999px; background: var(--track); font-size: 12px; color: var(--muted); }
 .st-course strong { color: var(--text); font-weight: 600; }
+.member-study .st-list { max-height: 440px; overflow-y: auto; }
+@media (max-width: 480px) {
+  .st-totals { gap: 6px; }
+  .st-total { padding: 8px; }
+  .st-num { font-size: 14px; }
+  .st-label { font-size: 10px; letter-spacing: .03em; }
+}

@@ -179,11 +179,24 @@ function memberRun(r) {
   return node;
 }
 
+// the member's study time: totals, per-course totals and every period across their live runs
+function memberStudy(d) {
+  const byCourse = new Map();
+  for (const r of d.runs) byCourse.set(r.courseId, { icon: r.icon, title: r.title, sec: (byCourse.get(r.courseId)?.sec ?? 0) + r.timeOnScreen });
+  const all = d.runs.reduce((a, r) => a + r.timeOnScreen, 0);
+  return el('section', { class: 'panel member-study' },
+    el('div', { class: 'panel-head' }, el('h2', {}, 'Study time')),
+    studyTotalsRow(d.studyTime.periods, all),
+    el('div', { class: 'st-courses' }, ...[...byCourse.values()].map((c) => el('span', { class: 'st-course' }, `${c.icon} ${c.title} · `, el('strong', {}, studyDur(c.sec))))),
+    studyList(d.studyTime.periods));
+}
+
 async function showMember(userId, ctx) {
   const d = await api(`${ctx.api}/members/${userId}`);
   const m = d.member;
   return [el('a', { class: 'back-link', href: ctx.href }, ctx.admin ? `← ${d.company.name}` : '← Team'),
     el('header', { class: 'page-head member-head' }, el('div', { class: 'user-avatar big' }, m.name.trim().charAt(0).toUpperCase()),
       el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
+    d.runs.length && memberStudy(d),
     d.runs.length ? el('div', { class: 'dash-list' }, ...d.runs.map(memberRun)) : empty('course', 'No courses started', `${m.name} has not started a course yet.`)];
 }

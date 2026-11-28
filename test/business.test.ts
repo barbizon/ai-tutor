@@ -158,6 +158,18 @@ test('the member page lists their runs read-only, with gates, recaps and time', 
   assert.equal(await status(admin, 'DELETE', `/api/business/members/${member}`), 404);
 });
 
+test('a member\'s study time lists periods of all their runs with the course title, newest first', async () => {
+  const eggs = createEnrollment(loadCourse('boiled-eggs'), 80, 'claude', 'sonnet', member);
+  const t = Date.UTC(2026, 10, 26, 19, 10);
+  recordBeat(eggs.id, 'x', null, true, t);
+  recordBeat(eggs.id, 'x', null, false, t + 30_000);
+  const d = await get(admin, `/api/business/members/${member}`);
+  const periods = d.studyTime.periods;
+  assert.deepEqual(periods.map((p: any) => [p.courseId, p.title, p.seconds]), [['boiled-eggs', 'How to Boil Eggs', 30], ['two-modules', 'Two Modules', 20]]);
+  assert.ok(periods[0].icon);
+  assert.equal(periods[0].start, new Date(t).toISOString());
+});
+
 test('make admin, then the new admin can read the team', async () => {
   assert.equal(await status(admin, 'POST', `/api/business/members/${member}/admin`), 200);
   assert.equal((await get(member, '/api/business')).role, 'admin');

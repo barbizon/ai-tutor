@@ -1,5 +1,6 @@
 import { listCourses } from './courses.ts';
 import { readActivity, readRecaps } from './enrollment.ts';
+import { readPeriods } from './study-time.ts';
 import { dashboardJson } from './dashboard.ts';
 import { getUser } from './users.ts';
 import type { Business } from './business.ts';
@@ -82,5 +83,8 @@ export function memberJson(b: Business, userId: string) {
         timeOnScreen: seconds([r.id]), lastActive: r.lastActivityAt,
       };
     }),
+    // every study period of the live runs, newest first
+    studyTime: { periods: d.courses.flatMap((r) => readPeriods(r.id).map((p) => ({ ...p, courseId: r.courseId, title: r.title, icon: r.icon })))
+      .sort((a, b) => b.start.localeCompare(a.start)) },
   };
 }
