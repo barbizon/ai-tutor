@@ -1,4 +1,4 @@
-/* ---------- platform admin: the Admin page (Users and Settings tabs) and the Teams page ---------- */
+/* ---------- platform admin: the Admin page (Users, Credit requests and Settings tabs) and the Teams page ---------- */
 const ADMIN_TAB_KEY = 'ai-tutor.admin-tab';
 
 // small modal with one text field: rename a user or a company
@@ -19,17 +19,21 @@ async function adminDo(fn) {
   try { await fn(); currentUser = await api('/session'); route(); } catch (x) { notice('That did not work', x.message); }
 }
 
-// "1.2M / 2M", "unlimited" for admins
-const tokenText = (u) => (u.tokenAllowance === null ? 'unlimited' : `${fmtTokens(u.tokensUsed)} / ${fmtTokens(u.tokenAllowance)}`);
+// "420", "—" for admins (they are not charged); the exact number with its decimals
+const creditsText = (n) => (n === null ? '—' : String(n));
 
-function allowanceModal(u) {
-  const input = el('input', { type: 'number', min: 0, step: 1, value: u.tokenAllowance ?? '' });
+// the admin gives any number of credits to a user or a team (kind "gift")
+function giftModal(title, target) {
+  const input = el('input', { type: 'number', min: 1, step: 'any', placeholder: 'Credits', required: true });
   const err = el('div', { class: 'error' });
-  const save = async (allowance) => { try { await api(`/admin/users/${u.id}/tokens`, 'POST', { allowance }); close(); route(); } catch (x) { err.textContent = x.message; } };
-  const close = openModal(el('form', { onsubmit: (ev) => { ev.preventDefault(); if (input.value !== '') save(Number(input.value)); } },
-    el('h2', {}, `AI allowance: ${u.name}`), el('label', {}, 'Tokens per month (AI usage)', input), err,
-    el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => save(null) }, 'Use default'),
-      el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save'))));
+  const close = openModal(el('form', { onsubmit: async (ev) => {
+    ev.preventDefault();
+    if (input.value === '') return;
+    try { await api('/admin/gift', 'POST', { ...target, credits: Number(input.value) }); close(); route(); } catch (x) { err.textContent = x.message; }
+  } },
+    el('h2', {}, title), el('label', {}, 'Credits to add', input), err,
+    el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Add credits'))));
+  input.focus();
 }
 
 // both numbers, empty meaning no limit: the same two the Users table shows
@@ -111,8 +115,8 @@ function userRow(u) {
   const self = u.id === currentUser.id;
   const actions = [['Permissions…', () => permsModal(u)],
     ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))],
-    ['AI allowance', () => allowanceModal(u)]];
-  if (!u.admin) actions.push(['Course limits', () => limitsModal(u)]);
+    ];
+  if (!u.admin) actions.push(['Gift credits', () => giftModal(`Gift credits: ${u.name}`, { userId: u.id })], ['Course limits', () => limitsModal(u)]);
   if (!self && !u.admin) actions.push(u.blocked ? ['Unblock', () => adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: false }))] : ['Block', async () => {
     const ok = await confirmModal({ title: `Block ${u.name}?`, action: 'Block', danger: true,
       text: 'They cannot open the app until you unblock them. Their courses and progress stay.' });
@@ -128,14 +132,15 @@ function userRow(u) {
       el('span', { class: 'member-name' }, el('strong', {}, u.name), u.blocked && chip('Blocked', 'role')),
       el('span', { class: 'muted member-email' }, u.email))),
     adminCell('Permissions', permChips(u)),
-    adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Courses started', String(u.runs)), adminCell('AI used this month', tokenText(u)), adminCell('Course limits', limitsText(u)),
+    adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Courses started', String(u.runs)), adminCell('Credits', creditsText(u.credits)), adminCell('Course limits', limitsText(u)),
     adminCell('Last active', when(u.lastActive)), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
   return row;
 }
 
 function companyRow(c) {
-  const actions = [['Rename', () => renameModal('Rename team', c.name, (name) => api(`/admin/companies/${c.id}/rename`, 'POST', { name }).then(() => route()))],
+  const actions = [['Gift credits', () => giftModal(`Gift credits: ${c.name}`, { teamId: c.id })],
+    ['Rename', () => renameModal('Rename team', c.name, (name) => api(`/admin/companies/${c.id}/rename`, 'POST', { name }).then(() => route()))],
     ['Delete team', async () => {
       const ok = await confirmModal({ title: `Delete ${c.name}?`, action: 'Delete team', danger: true,
         text: `The team, its invite code and its assigned courses are removed. Its ${c.members} member${c.members === 1 ? '' : 's'} stay as users with their courses and progress.` });
@@ -144,7 +149,7 @@ function companyRow(c) {
   const row = el('tr', {},
     adminCell('', el('a', { class: 'member-link', href: `#/team/c/${c.id}` }, el('strong', {}, c.name))),
     adminCell('Members', String(c.members)), adminCell('Main users', c.admins.join(', ') || '—'),
-    adminCell('Invite code', el('code', {}, c.inviteCode)),
+    adminCell('Credits', creditsText(c.credits)), adminCell('Invite code', el('code', {}, c.inviteCode)),
     adminCell('Created', new Date(c.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
   return row;
@@ -179,48 +184,107 @@ function scanPanel(scan) {
   return body;
 }
 
-// the models and the monthly allowance, chosen once for everyone; the pickers offer the models the last scan found working
+// the models, what each costs us, the margin, the free starts, the alert and the plans, chosen once for everyone;
+// the pickers offer the models the last scan found working
 function settingsForm(s, scan) {
   const err = el('div', { class: 'error' });
   const pick = (value) => el('select', {}, ...[...new Set([...scan.available, value])].map((m) => el('option', { value: m, selected: m === value }, scan.available.includes(m) ? m : `${m} (not available)`)));
   const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
-  const tokens = el('input', { type: 'number', min: 0, step: 1, value: s.monthlyTokens });
   const limit = (value) => el('input', { type: 'number', min: 0, step: 1, value: value ?? '', placeholder: 'No limit' });
   const learnerLimit = limit(s.learnerCourseLimit), createLimit = limit(s.authorCreateLimit);
   const num = (input) => (input.value === '' ? null : Number(input.value));
-  const tokensHint = el('p', { class: 'muted' }, `= ${fmtTokens(s.monthlyTokens)} a month`);
-  tokens.addEventListener('input', () => { tokensHint.textContent = `= ${fmtTokens(Number(tokens.value) || 0)} a month`; });
+  const field = (value, attrs = {}) => el('input', { type: 'number', min: 0, step: 'any', value: value ?? '', ...attrs });
+
+  // rates per model: new input, cached input, output (USD per 1M tokens); empty = not filled in
+  const MODEL_NAMES = Object.keys(s.rates);
+  const rate = Object.fromEntries(MODEL_NAMES.map((m) => [m, Object.fromEntries(['input', 'cached', 'output'].map((k) => [k, field(s.rates[m][k], { placeholder: 'USD' })]))]));
+  const warn = el('p', { class: 'warn-line' });
+  const showWarn = () => {
+    const empty = [...new Set([tutor.value, grading.value, builder.value])].filter((m) => rate[m] && Object.values(rate[m]).some((i) => i.value === ''));
+    warn.hidden = !empty.length;
+    warn.textContent = `Rates are missing for ${empty.join(', ')}, which ${empty.length === 1 ? 'is' : 'are'} in use. Until they are filled in, those AI turns cost nothing.`;
+  };
+  for (const i of [tutor, grading, builder, ...MODEL_NAMES.flatMap((m) => Object.values(rate[m]))]) i.addEventListener('input', showWarn);
+  showWarn();
+  const ratesGrid = el('div', { class: 'rates-grid' },
+    el('span', {}), ...['New input', 'Cached input', 'Output'].map((h) => el('span', { class: 'stat-label' }, h)),
+    ...MODEL_NAMES.flatMap((m) => [el('strong', {}, m), rate[m].input, rate[m].cached, rate[m].output]));
+
+  const margin = field(s.margin, { min: 0.01 }), freeUser = field(s.freeStartUser), freeTeam = field(s.freeStartTeam), alert = field(s.alertPercent, { max: 100 });
+  const freeHint = el('p', { class: 'muted' });
+  const showFree = () => { freeHint.textContent = `A new user starts with ${Math.round(Number(freeUser.value) * Number(margin.value) * 100 * 100) / 100} credits, a new team with ${Math.round(Number(freeTeam.value) * Number(margin.value) * 100 * 100) / 100}.`; };
+  for (const i of [freeUser, freeTeam, margin]) i.addEventListener('input', showFree);
+  showFree();
+
+  // plans: name, credits, price label; the id stays with an existing plan
+  const planRows = [];
+  const addPlan = (p) => {
+    const row = { id: p.id, name: el('input', { type: 'text', value: p.name, maxLength: 40, placeholder: 'Name' }), credits: field(p.credits, { min: 1, placeholder: 'Credits' }),
+      price: el('input', { type: 'text', value: p.price, maxLength: 20, placeholder: 'Price, e.g. $5' }) };
+    row.node = el('div', { class: 'plan-row' }, row.name, row.credits, row.price,
+      el('button', { type: 'button', onclick: () => { planRows.splice(planRows.indexOf(row), 1); row.node.remove(); } }, 'Remove'));
+    planRows.push(row);
+    planList.append(row.node);
+  };
+  const planList = el('div', { class: 'plan-list' });
+  s.plans.forEach(addPlan);
+
   const saved = el('span', { class: 'muted' });
   return el('form', { class: 'bld-form', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; saved.textContent = '';
     try {
-      await api('/admin/settings', 'PUT', { tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value, monthlyTokens: Number(tokens.value),
-        learnerCourseLimit: num(learnerLimit), authorCreateLimit: num(createLimit) });
+      await api('/admin/settings', 'PUT', { tutorModel: tutor.value, gradingModel: grading.value, builderModel: builder.value,
+        learnerCourseLimit: num(learnerLimit), authorCreateLimit: num(createLimit),
+        rates: Object.fromEntries(MODEL_NAMES.map((m) => [m, Object.fromEntries(['input', 'cached', 'output'].map((k) => [k, num(rate[m][k])]))])),
+        margin: Number(margin.value), freeStartUser: Number(freeUser.value), freeStartTeam: Number(freeTeam.value), alertPercent: Number(alert.value),
+        plans: planRows.map((r) => ({ id: r.id, name: r.name.value, credits: Number(r.credits.value), price: r.price.value })) });
       saved.textContent = 'Saved.';
     } catch (x) { err.textContent = x.message; }
   } },
     el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
     el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
     el('label', {}, 'Course builder model', builder), el('p', { class: 'muted' }, 'Course builder: creating and improving courses'),
-    el('label', {}, 'Monthly AI allowance per user (tokens)', tokens), tokensHint,
+    el('h2', { class: 'settings-sub' }, 'Credits'),
+    el('p', { class: 'muted' }, 'What each model costs us, in USD per 1M tokens. 1 credit = 1 cent of the user’s price: cost × margin × 100.'), ratesGrid, warn,
+    el('label', {}, 'Margin (times our cost)', margin),
+    el('label', {}, 'Free start for a new user (AI cost, USD)', freeUser), el('label', {}, 'Free start for a new team (USD)', freeTeam), freeHint,
+    el('label', {}, 'Warn when credits fall below (% of the last top-up)', alert),
+    el('h2', { class: 'settings-sub' }, 'Plans'), el('p', { class: 'muted' }, 'What users and Team admins can ask for on Add credits.'),
+    planList, el('div', {}, el('button', { type: 'button', onclick: () => addPlan({ id: '', name: '', credits: 1000, price: '' }) }, '+ Add plan')),
+    el('h2', { class: 'settings-sub' }, 'Course limits'),
     el('label', {}, 'Courses a learner can take', learnerLimit), el('p', { class: 'muted' }, 'Public and team courses both count, a user’s own never do. Empty means no limit, 0 means none.'),
     el('label', {}, 'Courses a team author can create', createLimit), err,
     el('div', { class: 'modal-actions' }, saved, el('button', { class: 'primary', type: 'submit' }, 'Save')));
 }
 
+// pending requests with Approve / Decline, then the latest handled ones
+function requestsPanel(list) {
+  const act = (r, what) => adminDo(() => api(`/admin/credit-requests/${r.id}/${what}`, 'POST'));
+  const row = (r) => el('tr', {},
+    adminCell('', el('span', { class: 'member-link' }, el('span', { class: 'member-name' }, el('strong', {}, r.wallet.name), chip(r.wallet.kind === 'team' ? 'Team' : 'User', 'role')),
+      r.wallet.kind === 'team' && el('span', { class: 'muted member-email' }, `asked by ${r.by}`))),
+    adminCell('Plan', `${r.plan.name} · ${r.plan.credits.toLocaleString('en')} credits · ${r.plan.price}`), adminCell('Asked', when(r.at)),
+    adminCell('Status', r.status === 'pending' ? 'Waiting' : r.status === 'approved' ? 'Approved' : 'Declined'),
+    adminCell('', r.status === 'pending' ? el('div', { class: 'req-actions' }, el('button', { class: 'primary', onclick: () => act(r, 'approve') }, 'Approve'), el('button', { onclick: () => act(r, 'decline') }, 'Decline')) : ''));
+  return list.length ? adminTable(['Who', 'Plan', 'Asked', 'Status', ''], list.map(row))
+    : el('p', { class: 'muted admin-empty' }, 'No credit requests yet. They appear here when a user or Team admin picks a plan.');
+}
+
 async function showAdmin() {
-  const [users, settings, scan] = await Promise.all([api('/admin/users'), api('/admin/settings'), api('/admin/scan')]);
+  const [users, settings, scan, requests] = await Promise.all([api('/admin/users'), api('/admin/settings'), api('/admin/scan'), api('/admin/credit-requests')]);
+  const waiting = requests.filter((r) => r.status === 'pending').length;
   let tab = 'users';
-  try { tab = localStorage.getItem(ADMIN_TAB_KEY) === 'settings' ? 'settings' : 'users'; } catch { /* no storage */ }
+  try { tab = ['settings', 'requests'].includes(localStorage.getItem(ADMIN_TAB_KEY)) ? localStorage.getItem(ADMIN_TAB_KEY) : 'users'; } catch { /* no storage */ }
   const body = el('section', { class: 'panel table-panel' });
   const tabs = el('div', { class: 'cat-filter admin-tabs' });
   const draw = () => {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
     body.replaceChildren(tab === 'users'
-      ? adminTable(['User', 'Permissions', 'Team', 'Courses created', 'Courses started', 'AI used this month', 'Course limits', 'Last active', ''], users.map(userRow))
+      ? adminTable(['User', 'Permissions', 'Team', 'Courses created', 'Courses started', 'Credits', 'Course limits', 'Last active', ''], users.map(userRow))
+      : tab === 'requests' ? requestsPanel(requests)
       : el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan)));
   };
-  for (const [key, label] of [['users', `Users (${users.length})`], ['settings', 'Settings']]) {
+  for (const [key, label] of [['users', `Users (${users.length})`], ['requests', `Credit requests${waiting ? ` (${waiting})` : ''}`], ['settings', 'Settings']]) {
     const b = el('button', { class: 'cat-chip', onclick: () => {
       tab = key;
       try { localStorage.setItem(ADMIN_TAB_KEY, key); } catch { /* no storage */ }
@@ -230,7 +294,7 @@ async function showAdmin() {
     tabs.append(b);
   }
   draw();
-  return [header('Admin', 'Everyone on this platform, and the AI settings.'), tabs, body];
+  return [header('Admin', 'Everyone on this platform, credits and the AI settings.'), tabs, body];
 }
 
 // every team (company) on the platform; a team's main user sees all its members' progress on My Team
@@ -240,7 +304,7 @@ async function showTeams() {
   return [el('header', { class: 'page-head teams-head' },
     el('div', {}, el('h1', {}, 'Teams'), el('p', { class: 'muted' }, 'A team’s main user sees every member’s progress on My Team. Members join with the invite code.')), add),
     el('section', { class: 'panel table-panel' }, teams.length
-      ? adminTable(['Team', 'Members', 'Main users', 'Invite code', 'Created', ''], teams.map(companyRow))
+      ? adminTable(['Team', 'Members', 'Main users', 'Credits', 'Invite code', 'Created', ''], teams.map(companyRow))
       : el('p', { class: 'muted admin-empty' }, 'No teams yet. Create the first one.'))];
 }
 

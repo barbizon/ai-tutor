@@ -333,7 +333,7 @@ async function showBuild(courses, bid) {
       scroll.append(lineEl('system', x.message));
     } finally {
       streaming = false;
-      refreshTokens();
+      refreshCredits();
       if (!left) {
         input.disabled = false; input.focus();
         data = await api(`/builds/${bid}`);
@@ -492,7 +492,7 @@ async function showBuild(courses, bid) {
     } catch (x) { fixText = x.message; }
     finally {
       streaming = false;
-      refreshTokens();
+      refreshCredits();
       if (!left) { data = await api(`/builds/${bid}`); showFix = data.lastFix.length > 0; renderAll(); }
     }
   }

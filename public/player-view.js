@@ -118,7 +118,7 @@ function playerPane(h, initial) {
       }
     } catch (x) { notice = x.message; }
     busy = false; h.setBusy(false);
-    refreshTokens();
+    refreshCredits();
     live.status?.remove();
     settleAura(live.el);
     if (advanced) {

@@ -60,7 +60,6 @@ function setAura(img, mood) { img.src = `/brand/aura/${mood}.png`; img.alt = AUR
 
 const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';
 
-const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s AI allowance. Ask the admin for more.';
 // the limit messages carry the number, the other errors are plain codes
 function limitText(data) {
   if (data.error === 'create-limit') return `You can create up to ${data.limit} courses. Ask the admin for more.`;
@@ -69,7 +68,6 @@ function limitText(data) {
 }
 // error codes the server sends, in plain words; anything else is already a readable sentence
 const ERROR_TEXTS = {
-  'no-tokens': NO_TOKENS_TEXT,
   'not-owner': 'Only the course creator or an admin can do this.',
   'not-author': 'You need the Team author permission to do this.',
   'not-admin': 'You do not have permission to do this.',
@@ -83,79 +81,80 @@ const ERROR_TEXTS = {
   blocked: 'Your account is blocked. Ask the admin to unblock it.',
   'no-user': 'Please sign in again.',
 };
-const errText = (code) => ERROR_TEXTS[code] ?? code;
+const errText = (code) => (code === 'no-credits' ? noCreditsText() : ERROR_TEXTS[code] ?? code);
 
 async function api(path, method = 'GET', body) {
   const res = await fetch('/api' + path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = await res.json();
   if (res.status === 401 && data.error === 'no-user') { currentUser = null; throw Object.assign(new Error('no-user'), { noUser: true }); }
   if (res.status === 403 && data.error === 'blocked') { currentUser = null; throw Object.assign(new Error(BLOCKED_TEXT), { blocked: true }); }
-  if (!res.ok) { if (res.status === 402) refreshTokens(); throw new Error(limitText(data) || errText(data.error) || res.statusText); }
+  if (!res.ok) { if (res.status === 402) refreshCredits(); throw new Error(limitText(data) || errText(data.error) || res.statusText); }
   return data;
 }
 
-/* ---------- monthly token allowance: 950 / 12k / 1.4M, the sidebar meter, the run chip, the 30% notice ---------- */
-const fmtTokens = (n) => (n < 1000 ? String(n) : n < 1e6 ? `${Math.round(n / 1000)}k` : `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`);
-const TOKEN_ALERT_KEY = 'ai-tutor.token-alert';
+/* ---------- credits: the sidebar balance, the course chip, the low-credit notice ---------- */
+// whole credits, "<1" for a little left; the exact 2-decimal number is in the tooltip
+const fmtCredits = (n) => (n <= 0 ? '0' : n < 1 ? '<1' : Math.floor(n).toLocaleString('en'));
+const CREDIT_ALERT_KEY = 'ai-tutor.credit-alert';
 
-// { left, allowance, pct (0-1), cls } or null for unlimited users
-function tokenLevel() {
-  const t = currentUser?.tokens;
-  if (!t) return null;
-  if (t.allowance === null) return { unlimited: true, used: t.used };
-  const left = Math.max(0, t.allowance - t.used);
-  const pct = t.allowance ? left / t.allowance : 0;
-  return { left, allowance: t.allowance, pct, cls: left === 0 ? 'out' : pct <= 0.3 ? 'low' : '' };
+// { balance, pct (0-1 of what was added last), cls, team, canRequest } or null for admins
+function creditLevel() {
+  const c = currentUser?.credits;
+  if (!c) return null;
+  const pct = c.lastAdded > 0 ? Math.min(1, Math.max(0, c.balance / c.lastAdded)) : 0;
+  return { ...c, pct, cls: c.balance <= 0 ? 'out' : pct * 100 <= c.alertPercent ? 'low' : '' };
 }
 
-// kind 'side': "Tokens: 1.4M of 2M left" with a bar (a percent in the thin rail); 'chip': "1.4M left"
-function tokenMeter(kind) {
-  const m = el('div', { class: `tok-meter ${kind}` });
+const noCreditsText = () => (currentUser?.credits?.canRequest === false
+  ? 'Your team is out of credits. Ask your Team admin to add credits.' : 'You are out of credits. Add credits to keep using the AI.');
+
+// kind 'side': "Credits: 420" with a bar (a number in the thin rail), a link to Add credits; 'chip': "420 credits" in the course tools
+function creditMeter(kind) {
+  const m = el('a', { class: `cred-meter ${kind}` });
   m.dataset.kind = kind;
-  setTimeout(paintTokens, 0);
+  setTimeout(paintCredits, 0);
   return m;
 }
 
-function paintTokens() {
-  const lv = tokenLevel();
-  for (const m of document.querySelectorAll('.tok-meter')) {
-    m.hidden = !lv || (lv.unlimited && m.dataset.kind === 'chip');
+function paintCredits() {
+  const lv = creditLevel();
+  for (const m of document.querySelectorAll('.cred-meter')) {
+    m.hidden = !lv;
     if (m.hidden) continue;
-    if (lv.unlimited) {        // no allowance (admins): just what was used this month
-      m.className = `tok-meter ${m.dataset.kind}`;
-      m.title = `AI used this month: ${fmtTokens(lv.used)} tokens (no limit)`;
-      m.replaceChildren(el('div', { class: 'tok-text' }, `AI used this month: ${fmtTokens(lv.used)}`), el('div', { class: 'tok-pct' }, fmtTokens(lv.used)));
-      continue;
-    }
-    m.className = `tok-meter ${m.dataset.kind} ${lv.cls}`;
+    const label = `${lv.team ? 'Team credits' : 'Credits'}`;
     const pct = Math.round(lv.pct * 100);
-    if (m.dataset.kind === 'chip') { m.className += ' tool-chip static'; m.textContent = `${fmtTokens(lv.left)} left`; m.title = `Monthly AI allowance (tokens): ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`; continue; }
-    m.title = `Monthly AI allowance (tokens): ${pct}% left`;
-    m.replaceChildren(el('div', { class: 'tok-text' }, `AI allowance: ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`),
-      el('div', { class: 'bar tok-bar' }, el('div', { class: 'bar-fill', style: `width:${pct}%` })), el('div', { class: 'tok-pct' }, `${pct}%`));
+    const ask = lv.canRequest ? 'Click to add credits' : 'Ask your Team admin to add credits';
+    m.className = `cred-meter ${m.dataset.kind} ${lv.cls}${m.dataset.kind === 'chip' ? ' tool-chip' : ''}`;
+    if (lv.canRequest) m.href = '#/credits'; else m.removeAttribute('href');
+    m.title = `${label}: ${lv.balance} (${pct}% of the last top-up). ${ask}.`;
+    if (m.dataset.kind === 'chip') { m.textContent = `${fmtCredits(lv.balance)} credits`; continue; }
+    m.replaceChildren(el('div', { class: 'cred-text' }, `${label}: `, el('strong', {}, fmtCredits(lv.balance))),
+      el('div', { class: 'bar cred-bar' }, el('div', { class: 'bar-fill', style: `width:${pct}%` })), el('div', { class: 'cred-pct' }, fmtCredits(lv.balance)));
   }
-  tokenNotice(lv);
+  creditNotice(lv);
 }
 
-// the first time in a month the user is at 30% or less: one dismissible banner at the top of the main column
-function tokenNotice(lv) {
-  const month = new Date().toISOString().slice(0, 7);
+// once per top-up and level (low, then out): one dismissible banner at the top of the main column
+function creditNotice(lv) {
+  const old = document.getElementById('cred-banner');
+  const level = !lv || !lv.cls ? '' : lv.cls;
+  const mark = `${lv?.topUpAt ?? 'start'}:${level}`;
   let seen = null;
-  try { seen = localStorage.getItem(TOKEN_ALERT_KEY); } catch { /* no storage */ }
-  const old = document.getElementById('tok-banner');
-  if (!lv || lv.unlimited || lv.pct > 0.3 || seen === month) { old?.remove(); return; }
+  try { seen = localStorage.getItem(CREDIT_ALERT_KEY); } catch { /* no storage */ }
+  if (!level || (seen ?? '').split(',').includes(mark)) { old?.remove(); return; }
   const col = document.querySelector('.main-col');
   if (old || !col) return;
-  const close = () => { try { localStorage.setItem(TOKEN_ALERT_KEY, month); } catch { /* no storage */ } document.getElementById('tok-banner')?.remove(); };
-  col.prepend(el('div', { id: 'tok-banner', class: 'tok-banner' },
-    el('span', {}, lv.left === 0 ? NO_TOKENS_TEXT : `Only ${Math.round(lv.pct * 100)}% of your monthly AI allowance left (${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} tokens).`),
-    el('button', { onclick: close, ariaLabel: 'Dismiss' }, '\u2715')));
+  const close = () => { try { localStorage.setItem(CREDIT_ALERT_KEY, `${seen ? seen + ',' : ''}${mark}`.split(',').slice(-6).join(',')); } catch { /* no storage */ } document.getElementById('cred-banner')?.remove(); };
+  col.prepend(el('div', { id: 'cred-banner', class: `cred-banner ${level}` },
+    el('span', {}, level === 'out' ? noCreditsText() : `Only ${Math.round(lv.pct * 100)}% of your credits are left (${fmtCredits(lv.balance)}).${lv.canRequest ? '' : ' Ask your Team admin to add credits.'}`),
+    lv.canRequest && el('a', { class: 'cred-banner-link', href: '#/credits', onclick: close }, 'Add credits'),
+    el('button', { onclick: close, ariaLabel: 'Dismiss' }, '✕')));
 }
 
 // reload the numbers (after a tutor reply or a build turn)
-async function refreshTokens() {
+async function refreshCredits() {
   if (!currentUser) return;
-  try { currentUser.tokens = await api('/tokens'); paintTokens(); } catch { /* the meter keeps its last numbers */ }
+  try { currentUser.credits = await api('/credits'); paintCredits(); } catch { /* the meter keeps its last numbers */ }
 }
 
 function timeAgo(iso) {

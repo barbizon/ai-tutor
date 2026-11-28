@@ -134,7 +134,6 @@ async function showConsole(id, startItem = null) {
   let pane = null;
   activeConsole = id;
   let streaming = false;
-  let lastTurn = 0;
 
   const scroll = el('div', { class: 'scroll' });
   const input = el('textarea', { rows: 1, placeholder: ps ? 'Ask about this step…' : 'Type your answer. Enter sends, Shift+Enter adds a line.' });
@@ -206,7 +205,7 @@ async function showConsole(id, startItem = null) {
 
     side.replaceChildren(
       sidebarHead(el('a', { class: 'back', href: '#/my', title: 'My courses' }, el('span', {}, '←'), el('span', { class: 'back-label' }, ' My courses'))),
-      el('h3', {}, 'Course map'), map, rail, ...laterList(), el('div', { class: 'sb-bottom' }, tokenMeter('side')));
+      el('h3', {}, 'Course map'), map, rail, ...laterList(), el('div', { class: 'sb-bottom' }, creditMeter('side')));
     renderTop();
   }
 
@@ -249,16 +248,11 @@ async function showConsole(id, startItem = null) {
     top.style.setProperty('--course', course.color);
   }
 
-  // header chips: settings, token use, last scores
+  // header chips: settings, credits, last scores
   function topTools() {
     const { course, enrollment: en, scores } = detail;
     const settings = el('button', { class: 'tool-chip', title: 'Change the pass mark for this course',
       onclick: () => showSetup({ ...course, enrollment: en }) }, `Pass mark ${en.passMark} ✎`);
-    // the whole course so far, every session (new input + output, as the monthly allowance counts them)
-    const t = en.tokens;
-    const tokens = el('span', { class: 'tool-chip static',
-      title: `AI used in this course so far: ${compact(t.input)} new input + ${compact(t.output)} output tokens. Also ${compact(t.cached ?? 0)} cached input (cheap, not counted in your allowance).${lastTurn ? ` Last reply: +${compact(lastTurn)}.` : ''}` },
-      `${compact(t.input + t.output)} AI tokens used here${lastTurn ? ` · last +${compact(lastTurn)}` : ''}`);
     const sc = el('button', { class: 'tool-chip', title: 'Your latest scores', 'aria-haspopup': 'true',
       onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openScores(sc); } },
       `Scores ${scores.length}`);
@@ -272,7 +266,7 @@ async function showConsole(id, startItem = null) {
     const study = el('button', { class: 'tool-chip', title: 'Every time you studied this course', 'aria-haspopup': 'true',
       onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openStudy(study); } },
       icon('progress', 14), ' Study time');
-    return el('div', { class: 'top-tools' }, cert, review, note, rate, settings, tokens, tokenMeter('chip'), study, sc);
+    return el('div', { class: 'top-tools' }, cert, review, note, rate, settings, creditMeter('chip'), study, sc);
   }
 
   // a note on the lesson (and step) on screen; the author reads it in the course insights
@@ -475,7 +469,6 @@ async function showConsole(id, startItem = null) {
     let tutorBox = null, raw = '';
     const status = auraStatus('thinking', 'Thinking…');
     scroll.append(status); bottom();
-    lastTurn = 0;
     try {
       const res = await fetch(`/api/enrollments/${id}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
       if (res.status === 409) { addLine('system', 'The tutor is still answering. Wait a moment.'); return; }
@@ -497,8 +490,6 @@ async function showConsole(id, startItem = null) {
           } else if (e.type === 'tool') {
             tutorBox = null; raw = '';       // text after a tool call starts a new block
             addLine('tool', `· ${TOOL_LABELS[e.name] || e.name}`);
-          } else if (e.type === 'usage') {
-            lastTurn = e.input + e.output;
           } else if (e.type === 'error') {
             addLine('system', e.message);
           }
@@ -511,7 +502,7 @@ async function showConsole(id, startItem = null) {
       streaming = false; input.disabled = false; syncEditor();
       if (!document.querySelector('.editor-overlay')) input.focus();
       await refresh();
-      refreshTokens();
+      refreshCredits();
     }
   }
 

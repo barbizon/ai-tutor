@@ -129,7 +129,7 @@ function memberRow(m, team, reload, ctx) {
   const td = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
   // the courses: an icon with how many; a click opens a line per course under the member
   const details = el('tr', { class: 'member-courses', hidden: true },
-    el('td', { colSpan: 6 + team.assigned.length }, el('div', { class: 'member-course-list' }, ...m.courses.map((c) => el('div', { class: 'member-course' },
+    el('td', { colSpan: 7 + team.assigned.length }, el('div', { class: 'member-course-list' }, ...m.courses.map((c) => el('div', { class: 'member-course' },
       el('span', { class: 'mc-icon' }, c.icon),
       el('span', { class: 'lesson-cell mc-title' }, el('strong', { title: c.title }, c.title), el('span', { class: 'muted' }, c.lesson.replace(': ', ' — '))),
       el('span', { class: 'mc-stat' }, miniProgress(c.percent)),
@@ -148,6 +148,7 @@ function memberRow(m, team, reload, ctx) {
     td('Courses', coursesBtn),
     td('Average grade', dash(m.averageGrade)),
     td('Last active', when(m.lastActive)),
+    td('Credits used this month', String(m.creditsUsed)),
     ...team.assigned.map((a, i) => td(a.title, courseCell(m.assigned[i]))),
     td('Permissions', permsCell(m, ctx, reload)),
     td('', actions.length ? menu(actions) : ''));
@@ -180,13 +181,14 @@ async function showTeamHome(courses, ctx) {
   const tiles = el('div', { class: 'stats' },
     statTile('Members', String(s.members)), statTile('Active this week', String(s.activeThisWeek)),
     statTile('Average progress', s.averageProgress === null ? '—' : s.averageProgress + '%', 'members with a course'),
-    statTile('Average grade', s.averageGrade === null ? '—' : String(s.averageGrade), 'latest assessments'));
+    statTile('Average grade', s.averageGrade === null ? '—' : String(s.averageGrade), 'latest assessments'),
+    statTile('Team credits', fmtCredits(team.credits.balance), ctx.admin ? 'in the team wallet' : el('a', { href: '#/credits' }, 'Add credits')));
   const assigned = el('section', { class: 'panel' },
     el('div', { class: 'panel-head' }, el('h2', {}, 'Assigned courses'), !ctx.admin && el('button', { onclick: () => assignDialog(courses, team.assigned, reload) }, team.assigned.length ? 'Change' : 'Assign courses')),
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
-  const heads = ['Member', 'Courses', 'Average grade', 'Last active', ...team.assigned.map((a) => a.title), 'Permissions', ''];
+  const heads = ['Member', 'Courses', 'Average grade', 'Last active', 'Credits used this month', ...team.assigned.map((a) => a.title), 'Permissions', ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.flatMap((m) => memberRow(m, team, reload, ctx))));

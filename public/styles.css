@@ -852,21 +852,48 @@ label textarea { resize: vertical; line-height: 1.5; }
 .cmt { display: grid; gap: 2px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
 .cmt-where { font-size: 12px; font-weight: 600; }
 
-/* monthly token meter: sidebar (above the user block, a percent in the rail), run chip, notice banner */
+/* credits: sidebar balance (above the user block, a number in the rail), course chip, notice banner */
 .sb-bottom { margin-top: auto; }
-.tok-meter.side { padding: 10px 8px 0; font-size: 12px; color: var(--muted); }
-.tok-bar { height: 4px; margin-top: 6px; }
-.tok-pct { display: none; }
-.sb-rail .tok-text, .sb-rail .tok-bar { display: none; }
-.sb-rail .tok-pct { display: block; text-align: center; font-weight: 600; }
-.tok-meter.low { color: var(--warning); }
-.tok-meter.low .bar-fill { background: var(--warning); }
-.tok-meter.out { color: var(--danger); }
-.tok-meter.out .bar-fill { background: var(--danger); }
-.tok-meter.chip.low { background: var(--warning-soft); }
-.tok-meter.chip.out { background: var(--danger-soft); }
-.tok-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; background: var(--warning-soft); color: var(--warning-text); font-size: 14px; }
-.tok-banner button { border: 0; background: transparent; color: inherit; }
+.cred-meter { display: block; color: var(--muted); text-decoration: none; }
+.cred-meter[href] { cursor: pointer; }
+.cred-meter.side { margin: 10px 8px 0; padding: 8px 10px; font-size: 13px; border-radius: 10px; }
+.cred-meter.side[href]:hover { background: var(--hover); }
+.cred-meter strong { color: var(--text); font-weight: 650; }
+.cred-bar { height: 4px; margin-top: 6px; }
+.cred-pct { display: none; }
+.sb-rail .cred-text, .sb-rail .cred-bar { display: none; }
+.sb-rail .cred-meter.side { margin: 10px 0 0; padding: 6px 0; }
+.sb-rail .cred-pct { display: block; text-align: center; font-size: 12px; font-weight: 600; }
+.cred-meter.low, .cred-meter.low strong { color: var(--warning-text); }
+.cred-meter.low .bar-fill { background: var(--warning); }
+.cred-meter.out, .cred-meter.out strong { color: var(--danger); }
+.cred-meter.out .bar-fill { background: var(--danger); }
+.cred-meter.chip.low { background: var(--warning-soft); }
+.cred-meter.chip.out { background: var(--danger-soft); }
+.cred-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; background: var(--warning-soft); color: var(--warning-text); font-size: 14px; }
+.cred-banner.out { background: var(--danger-soft); color: var(--danger); }
+.cred-banner span { flex: 1; }
+.cred-banner button { border: 0; background: transparent; color: inherit; }
+.cred-banner-link { color: inherit; font-weight: 600; text-decoration: underline; }
+
+/* Add credits: one card per plan */
+.plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.plan-card { display: grid; gap: 8px; align-content: start; padding: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); }
+.plan-card h2 { font-size: 18px; }
+.plan-credits { font-size: 28px; font-weight: 700; letter-spacing: -.02em; color: var(--accent-strong); }
+.plan-price { font-size: 15px; }
+.plan-card button { margin-top: 8px; }
+.credit-state { display: grid; gap: 6px; }
+.credit-state strong { font-size: 17px; }
+
+/* Admin: credit requests and the credits part of Settings */
+.req-actions { display: flex; gap: 8px; }
+.rates-grid { display: grid; grid-template-columns: minmax(80px, auto) repeat(3, minmax(90px, 1fr)); gap: 8px 10px; align-items: center; }
+.rates-grid .stat-label { font-size: 11px; }
+.plan-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(90px, 120px) minmax(70px, 100px) auto; gap: 8px; align-items: center; }
+.plan-list { display: grid; gap: 8px; }
+.warn-line { padding: 8px 12px; border-radius: 10px; background: var(--warning-soft); color: var(--warning-text); font-size: 14px; }
+.settings-sub { margin: 6px 0 -4px; font-size: 15px; }
 
 /* the start page: one question with a slider, then the course begins */
 .start-card { max-width: 520px; margin: 24px auto 0; display: grid; gap: 14px; justify-items: center; text-align: center; padding: 36px 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: var(--shadow-hover); }
@@ -923,7 +950,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 @media print {
   @page { margin: 12mm; }
   body { background: #fff; }
-  .sidebar, .backdrop, .no-print, .tok-banner { display: none !important; }
+  .sidebar, .backdrop, .no-print, .cred-banner { display: none !important; }
   .main-col { margin-left: 0; }
   .content { padding: 0; }
   .certificate, .cert-points { box-shadow: none; break-inside: avoid; }
@@ -1134,3 +1161,11 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .profile-team .pop-row { display: flex; gap: 8px; }
 .profile-team .pop-row input { flex: 1; min-width: 0; }
 .user-btn { text-decoration: none; color: inherit; }
+
+@media (max-width: 600px) {
+  .rates-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rates-grid > span:first-child { display: none; }
+  .rates-grid > strong { grid-column: 1 / -1; }
+  .plan-row { grid-template-columns: 1fr 1fr; }
+  .plan-row input:first-child { grid-column: 1 / -1; }
+}

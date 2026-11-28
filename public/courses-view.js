@@ -20,7 +20,7 @@ function navSidebar(active, courses) {
         el('span', { class: 'nav-icon' }, icon('practice')), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
       link('bin', 'trash', 'Recycle bin')),
     manageNav(active, insightsId, counts, link),
-    el('div', { class: 'sb-bottom' }, tokenMeter('side'), userBlock()));
+    el('div', { class: 'sb-bottom' }, creditMeter('side'), userBlock()));
 }
 
 // the second group: course insights and archive for course creators, My Team for a team's main users,
@@ -342,7 +342,40 @@ async function showArchived(courses, reload) {
     list.length ? grid : empty('archive', 'Nothing archived', 'Archive a course from its page to hide it from All courses.')];
 }
 
-const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived, teams: () => showTeams(), profile: () => showProfile() };
+// Add credits: the plans as cards; choosing one sends a request the admin approves (no payment yet).
+// Team members who are not Team admins only see who to ask.
+async function showCredits() {
+  if (!currentUser.credits) { location.hash = '#/my'; return []; }
+  await refreshCredits();
+  const c = currentUser.credits;
+  const plans = await api('/plans');
+  const what = c.team ? `${c.team} team credits` : 'your credits';
+  const head = header('Add credits', `Credits pay for every AI reply. You have ${fmtCredits(c.balance)} in ${what} now.`);
+  if (!c.canRequest) {
+    return [head, el('section', { class: 'panel credit-state' }, el('strong', {}, 'Ask your Team admin to add credits'),
+      el('p', { class: 'muted' }, `${c.team} pays for the AI. Your Team admin can add credits for the whole team.`))];
+  }
+  const body = el('div', {});
+  const draw = () => {
+    const cur = currentUser.credits;
+    if (cur.pending) {
+      body.replaceChildren(el('section', { class: 'panel credit-state' }, el('strong', {}, 'Request sent'),
+        el('p', { class: 'muted' }, `${cur.pending.plan} plan. Credits are added when the admin confirms.`)));
+      return;
+    }
+    body.replaceChildren(el('div', { class: 'plan-grid' }, ...plans.map((p) => el('article', { class: 'plan-card' },
+      el('h2', {}, p.name), el('div', { class: 'plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('div', { class: 'plan-price muted' }, p.price),
+      el('button', { class: 'primary', onclick: async () => {
+        try { currentUser.credits = await api('/credits/request', 'POST', { planId: p.id }); paintCredits(); draw(); }
+        catch (x) { notice('That did not work', x.message); }
+      } }, `Choose ${p.name}`)))),
+      plans.length ? '' : el('p', { class: 'muted' }, 'No plans are set up yet. Ask the admin.'));
+  };
+  draw();
+  return [head, body];
+}
+
+const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived, teams: () => showTeams(), profile: () => showProfile(), credits: () => showCredits() };
 
 async function showCatalog(screen, courseId, companyId) {
   const courses = await api('/courses');
