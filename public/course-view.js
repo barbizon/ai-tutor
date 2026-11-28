@@ -94,7 +94,7 @@ async function showCourse(courses, courseId) {
   // learner buttons: Start / Continue and Start over; the file buttons sit in a small menu
   const actions = [run ? continueBtn(run.id) : !c.archived && el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start course')];
   if (run && !c.archived) actions.push(iconBtn(ICONS.restart, 'Start over (your current progress is kept)', () => showSetup(c)));
-  actions.push(menu([...(run ? [['Download my progress', () => downloadProgress(run.id)]] : []), ['Upload progress', () => uploadProgress(c.id)]]));
+  actions.push(menu([...(run ? [['Download my progress', () => downloadProgress(run.id)]] : []), ['Restore my progress from a file', () => uploadProgress(c.id)]]));
 
   // the creator's and admins' tools: a separate bar above the hero, never shown to learners
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));

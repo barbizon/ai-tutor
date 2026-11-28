@@ -228,7 +228,8 @@ async function showMy(courses, reload) {
     statTile('Last active', s.lastActivityAt ? timeAgo(s.lastActivityAt) : '—'));
   const list = el('div', { class: 'dash-list' }, ...dash.courses.map((c) => dashCard(c, courses, reload)));
   const assigned = assignedSection(courses);
-  const upload = el('button', { class: 'upload-progress', onclick: () => uploadProgress(null) }, 'Upload progress');
+  const upload = el('button', { class: 'upload-progress', onclick: () => uploadProgress(null),
+    title: 'Pick a file you saved with “Download my progress”. The course in that file comes back to My courses, where you left off.' }, 'Restore a course from a file');
   return [header('My courses', 'Pick up where you left off.'), el('div', { class: 'page-tools' }, upload), assigned,
     dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('course', 'Nothing on your list yet', 'Browse All courses and start your first one.',
       el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse All courses'))];
