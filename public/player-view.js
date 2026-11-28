@@ -84,6 +84,9 @@ function playerPane(h, initial) {
     busy = true; h.setBusy(true);
     live = { tid: meta.tid ?? null, mode: meta.mode, learner: meta.learner ?? null, el: el('div', { class: 'live' }), box: null, raw: '' };
     if (live.learner) live.el.append(learnerBubble(live.learner));
+    live.mood = meta.mode === 'grade' ? 'evaluating' : 'thinking';
+    live.status = auraStatus(live.mood, live.mood === 'evaluating' ? 'Checking your answer…' : 'Thinking…');
+    live.el.append(live.status);
     let advanced = false;
     render();
     try {
@@ -101,8 +104,9 @@ function playerPane(h, initial) {
             if (e.type === 'thread') live.tid = e.id;
             else if (e.type === 'text') {
               live.raw += e.delta;
-              if (!live.box) { live.box = tutorEl(''); live.el.append(live.box); }
-              live.box.innerHTML = marked.parse(splitChoices(live.raw).text);
+              live.status?.remove();
+              if (!live.box) { live.box = tutorEl('', live.mood); live.el.append(live.box); }
+              setTutorText(live.box, live.raw);
               scroll.scrollTop = scroll.scrollHeight;
             } else if (e.type === 'tool') {
               live.box = null; live.raw = '';
@@ -115,6 +119,8 @@ function playerPane(h, initial) {
     } catch (x) { notice = x.message; }
     busy = false; h.setBusy(false);
     refreshTokens();
+    live.status?.remove();
+    settleAura(live.el);
     if (advanced) {
       // keep what the learner is reading; the next lesson opens on Continue
       finished = { el: live.el };
@@ -267,7 +273,8 @@ function playerPane(h, initial) {
       else if (state.needsVariant) parts.push(el('div', { class: 'scenario' }, 'The written scenarios are used up. The tutor writes a new one for your next attempt.'));
       parts.push(rubricChips(c.rubric));
       const r = state.steps[state.index].result;
-      if (r) parts.push(el('div', { class: `verdict ${r.passed ? 'ok' : 'bad'}` },
+      if (r) parts.push(el('div', { class: `verdict ${r.passed ? 'ok' : 'bad'}${r.passed && c.gate ? ' celebrate' : ''}` },
+        r.passed && c.gate && aura('celebrating', 44),
         `${r.passed ? '✓' : '✗'} Last score ${r.total}/100${r.critical ? ' · critical misconception' : ''} · pass mark ${h.getDetail().enrollment.passMark}`));
     }
     return parts;
@@ -306,7 +313,7 @@ function playerPane(h, initial) {
     if (finished) {
       // the lesson ended inside this stream: show it, then offer the next lesson
       kids.push(el('section', { class: 'step-card' }, finished.el,
-        el('div', { class: 'verdict ok' }, el('strong', {}, '✓ Lesson complete')),
+        el('div', { class: 'verdict ok celebrate' }, aura('celebrating', 44), el('strong', {}, '✓ Lesson complete')),
         el('div', { class: 'step-actions' }, btn('Continue to the next lesson', () => h.reload(), 'primary', false))));
       scroll.replaceChildren(...kids);
       scroll.scrollTop = scroll.scrollHeight;

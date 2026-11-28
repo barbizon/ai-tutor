@@ -185,7 +185,7 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .choice:hover:not(:disabled) { background: var(--accent-soft); }
 .choice:disabled { opacity: .5; cursor: default; }
 @media (max-width: 760px) { .choice { max-width: 100%; text-align: left; } }
-.tutor > :first-child { margin-top: 0; }
+.tutor > :first-child, .tutor-body > :first-child { margin-top: 0; }
 .tutor pre, .tutor code { font-family: var(--mono); font-size: 14px; }
 .tutor pre { background: var(--accent-soft); padding: 12px; overflow-x: auto; border-radius: 10px; }
 .tutor table { border-collapse: collapse; }
@@ -886,7 +886,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .cert-title { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(26px, 5vw, 40px); font-weight: 700; letter-spacing: .01em; color: var(--accent-strong); }
 .cert-line { margin: 6px 0 0; color: var(--muted); }
 .cert-name { margin: 2px 0 6px; padding: 0 24px 6px; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(28px, 6vw, 46px); font-style: italic; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
-.cert-course { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin: 0; font-size: clamp(20px, 3.4vw, 28px); font-weight: 700; color: var(--course, var(--accent-strong)); }
+.cert-course { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; margin: 0; font-size: clamp(20px, 3.4vw, 28px); font-weight: 700; color: color-mix(in srgb, var(--course, var(--accent-strong)) 55%, var(--text)); }
 .cert-icon { font-size: 1.3em; }
 .cert-foot { display: grid; gap: 2px; margin-top: 22px; padding-top: 8px; border-top: 1px solid var(--border); min-width: 200px; font-weight: 600; }
 .cert-foot .muted { font-size: 12px; font-weight: 400; }
@@ -941,3 +941,18 @@ label textarea { resize: vertical; line-height: 1.5; }
 .rail-later { color: var(--muted); display: none; place-items: center; }
 .sb-rail .rail-later { display: grid; }
 .review-btn, .certificate-btn { display: inline-flex; align-items: center; }
+
+/* Aura beside the tutor's words */
+.tutor.has-aura { display: flex; align-items: flex-start; gap: 10px; }
+.tutor.has-aura > .aura { margin-top: 2px; }
+.tutor-body { flex: 1; min-width: 0; }
+.tutor-body > :last-child { margin-bottom: 0; }
+.aura-status { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 13px; }
+.aura-status .aura { animation: aura-pulse 1.4s ease-in-out infinite; }
+@keyframes aura-pulse { 50% { transform: scale(.92); opacity: .75; } }
+.verdict.celebrate { display: flex; align-items: center; gap: 12px; }
+.verdict.celebrate .aura { flex: none; }
+.cert-tools { max-width: 880px; margin-left: auto; margin-right: auto; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cert-congrats { display: flex; align-items: center; gap: 12px; }
+.cert-congrats p { margin: 0; font-size: 13px; }
+.review-done .aura { width: 72px; height: 72px; }

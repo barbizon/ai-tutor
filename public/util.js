@@ -54,6 +54,8 @@ const AURA_ALT = { teaching: 'Aura, your tutor', thinking: 'Aura is thinking', e
 function aura(mood = 'teaching', size = 32) {
   return el('img', { class: `aura aura-${mood}`, src: `/brand/aura/${mood}.png`, alt: AURA_ALT[mood], width: size, height: size });
 }
+// "Thinking…" with Aura, shown while a reply is on its way
+const auraStatus = (mood, label) => el('div', { class: 'aura-status' }, aura(mood, 30), el('span', { class: 'muted' }, label));
 function setAura(img, mood) { img.src = `/brand/aura/${mood}.png`; img.alt = AURA_ALT[mood]; img.className = `aura aura-${mood}`; }
 
 const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';

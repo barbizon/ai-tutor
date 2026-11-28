@@ -84,12 +84,16 @@ function showTip(target, text) {
 function hideTip() { document.getElementById('tip')?.remove(); }
 
 function lineEl(cls, text) { return el('div', { class: `line ${cls}` }, text); }
-function tutorEl(text) {
-  const d = el('div', { class: 'tutor' });
+// a tutor message: Aura beside the text; setTutorText swaps the text while it streams
+function tutorEl(text, mood = 'teaching') {
+  const d = el('div', { class: 'tutor has-aura' }, aura(mood, 30), el('div', { class: 'tutor-body' }));
   d.raw = text;
-  d.innerHTML = marked.parse(splitChoices(text).text);
+  setTutorText(d, text);
   return d;
 }
+function setTutorText(d, raw) { d.querySelector('.tutor-body').innerHTML = marked.parse(splitChoices(raw).text); }
+// the avatars of a finished reply go back to teaching
+const settleAura = (root) => { for (const i of root.querySelectorAll('.aura-thinking, .aura-evaluating')) setAura(i, 'teaching'); };
 function messageEl(m) {
   return m.role === 'tutor' ? tutorEl(m.text) : lineEl(m.role, m.role === 'learner' ? '> ' + m.text : m.text);
 }
@@ -174,8 +178,8 @@ async function showConsole(id, startItem = null) {
     const d = lineEl(cls, text);
     scroll.append(d); bottom(); return d;
   }
-  function addTutor(text) {
-    const d = tutorEl(text);
+  function addTutor(text, mood) {
+    const d = tutorEl(text, mood);
     scroll.append(d); bottom(); return d;
   }
 
@@ -354,7 +358,7 @@ async function showConsole(id, startItem = null) {
     const question = opts.question
       ? el('div', { class: 'editor-question tall' }, el('div', { class: 'editor-question-label' }, opts.label || 'Tutor asked'), el('div', { class: 'tutor' }, opts.question))
       : lastTutor && lastTutor.textContent.trim()
-      ? el('div', { class: 'editor-question' }, el('div', { class: 'editor-question-label' }, 'Tutor asked'), el('div', { class: 'tutor', innerHTML: lastTutor.innerHTML }))
+      ? el('div', { class: 'editor-question' }, el('div', { class: 'editor-question-label' }, 'Tutor asked'), el('div', { class: 'tutor', innerHTML: lastTutor.querySelector('.tutor-body')?.innerHTML ?? lastTutor.innerHTML }))
       : null;
     const overlay = el('div', { class: 'editor-overlay' },
       el('div', { class: 'editor', role: 'dialog', ariaLabel: 'Your answer' },
@@ -453,6 +457,8 @@ async function showConsole(id, startItem = null) {
     scroll.querySelector('.choices')?.remove();
     if (message !== null) addLine('learner', '> ' + message);
     let tutorBox = null, raw = '';
+    const status = auraStatus('thinking', 'Thinking…');
+    scroll.append(status); bottom();
     lastTurn = 0;
     try {
       const res = await fetch(`/api/enrollments/${id}/turn`, { method: 'POST', body: JSON.stringify({ message }) });
@@ -468,9 +474,10 @@ async function showConsole(id, startItem = null) {
           const e = JSON.parse(c.replace(/^data: /, ''));
           if (e.type === 'text') {
             raw += e.delta;
-            if (!tutorBox) tutorBox = addTutor('');
+            status.remove();
+            if (!tutorBox) tutorBox = addTutor('', 'thinking');
             tutorBox.raw = raw;
-            tutorBox.innerHTML = marked.parse(splitChoices(raw).text); bottom();
+            setTutorText(tutorBox, raw); bottom();
           } else if (e.type === 'tool') {
             tutorBox = null; raw = '';       // text after a tool call starts a new block
             addLine('tool', `· ${TOOL_LABELS[e.name] || e.name}`);
@@ -484,6 +491,7 @@ async function showConsole(id, startItem = null) {
     } catch (x) {
       addLine('system', x.message);
     } finally {
+      status.remove(); settleAura(scroll);
       streaming = false; input.disabled = false; syncEditor();
       if (!document.querySelector('.editor-overlay')) input.focus();
       await refresh();

@@ -25,7 +25,9 @@ async function showCertificate(courses, runId) {
     pointList('Stronger points', c.strengths, 'Not enough graded work yet to show strong points.', 'strong'),
     pointList('Points to work on', c.weaknesses, 'Nothing stands out. Well done.', 'weak'));
   return [el('a', { class: 'back-link no-print', href: '#/my' }, '← My courses'),
-    el('div', { class: 'cert-tools no-print' }, el('button', { class: 'primary', onclick: () => window.print() }, 'Print')),
+    el('div', { class: 'cert-tools no-print' },
+      el('div', { class: 'cert-congrats' }, aura('celebrating', 56), el('div', {}, el('strong', {}, `Congratulations, ${c.learner}!`), el('p', { class: 'muted' }, 'You completed this course.'))),
+      el('button', { class: 'primary', onclick: () => window.print() }, 'Print')),
     sheet, lists];
 }
 

@@ -7,7 +7,7 @@ async function showReview(courses, runId) {
   const back = el('button', { onclick: () => { location.hash = '#/my'; } }, 'Back to my courses');
 
   const finish = (emoji, title, text, ...buttons) => card.replaceChildren(
-    el('div', { class: 'review-done' }, el('div', { class: 'empty-icon' }, icon(emoji, 44)), el('h2', {}, title), el('p', { class: 'muted' }, text),
+    el('div', { class: 'review-done' }, el('div', { class: 'empty-icon' }, emoji === 'mastery' ? aura('celebrating', 72) : icon(emoji, 44)), el('h2', {}, title), el('p', { class: 'muted' }, text),
       el('div', { class: 'step-actions' }, ...buttons)));
 
   async function next(items) {
