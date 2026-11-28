@@ -11,7 +11,7 @@ import { stageOf } from './tools.ts';
 
 // a resumed session carries its whole history; past this many input tokens a fresh one built from the digest is cheaper
 export const FRESH_AFTER_CONTEXT_TOKENS = 25000;
-export const FRESH_AFTER_IDLE_MS = 3 * 60 * 60 * 1000;
+export const FRESH_AFTER_IDLE_MS = 60 * 60 * 1000;
 
 const busy = new Set<string>();
 const running = new Map<string, { abort: AbortController; done: Promise<void> }>();
