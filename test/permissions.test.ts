@@ -98,6 +98,7 @@ test('a Team Author\'s new upload and new build are tagged with their team; an a
   const published = await (await call(author, 'POST', `/api/builds/${b.id}/publish`)).json() as any;
   built = published.courseId;
   assert.equal(courseTeams()[built], teamId);
+  for (const id of ['acme-upload', built]) assert.equal(await status(lead, 'POST', `/api/courses/${id}/approve`), 200);       // a team author's courses wait for their Team Admin
 });
 
 test('visibility: Learner sees public, Team Learner the team\'s, both both, Team Author their own, Admin all', async () => {
@@ -118,6 +119,7 @@ test('a Team Author sees only their own, not a teammate\'s', async () => {
   const other = await login('Ola', 'ola@x.test', (await get(lead, '/api/business')).inviteCode);
   assert.equal(await setUser(A, other, { teamAuthor: true }), 200);
   assert.equal(await status(other, 'POST', '/api/courses/upload', await fileAs(other, 'ola-course')), 200);
+  assert.equal(await status(lead, 'POST', '/api/courses/ola-course/approve'), 200);
   assert.deepEqual(await catalog(other), ['ola-course']);
   assert.equal(await status(other, 'GET', '/api/courses/acme-upload'), 404);
   assert.equal(await status(other, 'GET', '/api/courses/boiled-eggs'), 404);

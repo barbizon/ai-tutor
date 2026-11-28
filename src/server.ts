@@ -26,7 +26,8 @@ import { courseInsights } from './insights.ts';
 import { readPeriods } from './study-time.ts';import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms } from './business.ts';
-import { canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, visibility } from './access.ts';
+import { canApprove, canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, resubmitCourse, submitCourse, visibility } from './access.ts';
+import { approvals, clearApproval, markRejected, pendingJson } from './approvals.ts';
 import { MODELS, RATE_KINDS, getSettings, saveSettings } from './settings.ts';
 import type { Plan, Rates } from './settings.ts';
 import { certificateJson } from './certificate.ts';
@@ -148,10 +149,12 @@ function listJson(user: User) {
   const archived = archivedCourses();
   const visible = visibility(user);
   const teams = courseTeams();
+  const waiting = approvals();
   // hidden courses and archived ones stay for those who can edit them and for those with a run; the catalog screen hides them from the rest
   return listCourses().filter((c) => (visible(c.id) || runsOf(c.id, user.id).length) && (!archived[c.id] || canManage(user, c.id) || runsOf(c.id, user.id).length)).map((c) => ({
     archived: !!archived[c.id], visible: visible(c.id), team: teams[c.id] ? { id: teams[c.id], name: getBusiness(teams[c.id])?.name ?? '' } : null,
     owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: canManage(user, c.id),
+    ...(waiting[c.id] ? { approval: { status: waiting[c.id].status, ...(waiting[c.id].reason ? { reason: waiting[c.id].reason } : {}) }, canApprove: canApprove(user, c.id) } : {}),
     id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color,
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
@@ -378,6 +381,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const r = publishBuild(bid);
     if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
     if (b.kind === 'new') claimCourse(b.courseId, user);
+    else resubmitCourse(user, b.courseId);
     return send(res, 200, r);
   }
   throw new HttpError(404, 'not found');
@@ -387,6 +391,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
 function claimCourse(courseId: string, user: User): void {
   setCourseOwner(courseId, user.id);
   setCourseTeam(courseId, newCourseTeam(user));
+  submitCourse(user, courseId);
 }
 
 const BLOCKED = { error: 'blocked' };
@@ -460,12 +465,14 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
   const b = businessOf(user.id);
   if (!b || !isTeamAdmin(user)) throw new HttpError(403, 'not-admin');
   if (sub === 'team' && method === 'GET') return send(res, 200, teamJson(b));
+  if (sub === 'course-approvals' && method === 'GET') return send(res, 200, pendingJson(b.id));
   if (sub === 'invite' && uid === 'reset' && method === 'POST') { resetCode(b); return send(res, 200, businessJson(user.id)); }
   if (sub === 'assigned' && method === 'PUT') {
     const { courseIds } = await readJson(req);
     // a Team Admin assigns the team's own courses (ones assigned before stay assignable)
     const teams = courseTeams();
-    const known = new Set(listCourses().map((c) => c.id).filter((c) => teams[c] === b.id || b.assigned.includes(c)));
+    const waiting = approvals();
+    const known = new Set(listCourses().map((c) => c.id).filter((c) => !waiting[c] && (teams[c] === b.id || b.assigned.includes(c))));
     if (!Array.isArray(courseIds) || courseIds.some((c) => typeof c !== 'string' || !known.has(c))) throw new HttpError(400, 'courseIds must be courses of your team');
     setAssigned(b, courseIds);
     return send(res, 200, businessJson(user.id));
@@ -525,6 +532,7 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
   if (!user.admin) throw new HttpError(403, 'not-admin');
   const [, , sub, id, action, uid] = parts;
   const method = req.method;
+  if (sub === 'course-approvals' && method === 'GET') return send(res, 200, pendingJson());
   if (sub === 'users') {
     if (parts.length === 3 && method === 'GET') return send(res, 200, usersJson());
     if (!getUser(id)) throw new HttpError(404, 'user not found');
@@ -601,13 +609,15 @@ function deleteCourse(course: Course): void {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.renameSync(course.dir, target);
   removeCourseOwner(course.id);
+  clearApproval(course.id);
 }
 
 // the main page before sign-in: the two public courses added last (course.yaml creation time), archived and team ones left out
 export function latestCourses(n = 2) {
   const archived = archivedCourses();
   const teams = courseTeams();
-  return listCourses().filter((c) => !archived[c.id] && !teams[c.id])
+  const waiting = approvals();
+  return listCourses().filter((c) => !archived[c.id] && !teams[c.id] && !waiting[c.id])
     .map((c) => ({ c, at: fs.statSync(path.join(c.dir, 'course.yaml')).birthtimeMs }))
     .sort((a, b) => b.at - a.at).slice(0, n)
     .map(({ c }) => ({ id: c.id, title: c.title, icon: c.icon, color: c.color, category: c.category || null,
@@ -631,6 +641,19 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(openCourseOr404(id, user)), rating: ratingOf(id, user.id) });
+  // a waiting (or rejected) course is approved or rejected by an Admin or the Team Admin of its team; one they cannot see is a missing course
+  if (req.method === 'POST' && kind === 'courses' && (action === 'approve' || action === 'reject') && parts.length === 4) {
+    openCourseOr404(id, user);
+    if (!canApprove(user, id)) throw new HttpError(403, 'not-approver');
+    if (!approvals()[id]) throw new HttpError(409, 'not-waiting');
+    if (action === 'approve') clearApproval(id);
+    else {
+      const { reason } = await readJson(req);
+      if (reason !== undefined && (typeof reason !== 'string' || reason.length > 500)) throw new HttpError(400, 'reason must be text of at most 500 characters');
+      markRejected(id, user.id, (reason ?? '').trim());
+    }
+    return send(res, 200, { ok: true });
+  }
   // an uploaded course file: a new course is owned by the uploader, an existing one can only be replaced by its owner or an admin
   if (req.method === 'POST' && kind === 'courses' && id === 'upload' && parts.length === 3) {
     requireAuthor(user);
@@ -643,6 +666,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const r = installCourse(body);
     if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
     if (!exists) claimCourse(courseId, user);
+    else resubmitCourse(user, courseId);
     return send(res, 200, { courseId, replaced: exists });
   }
   if (req.method === 'GET' && kind === 'courses' && action === 'export' && parts.length === 4) {
