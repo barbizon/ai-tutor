@@ -1083,3 +1083,7 @@ body:has(.land-page) { background: radial-gradient(circle at 70% 0%, var(--accen
 .nav-group { padding: 0 12px 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 .sb-rail .nav-group { display: none; }
 .sb-rail .nav-manage { margin-top: 10px; padding-top: 10px; }
+/* permissions in the users table: one icon each, granted ones in the accent colour */
+.perm-icons { display: flex; gap: 4px; }
+.perm-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); opacity: .35; cursor: help; }
+.perm-icon.on { opacity: 1; color: var(--accent-strong); background: var(--accent-soft); }

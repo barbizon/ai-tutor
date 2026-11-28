@@ -63,10 +63,19 @@ const adminTable = (heads, rows) => el('div', { class: 'table-scroll' }, el('tab
 
 const PERM_LABELS = [['learner', 'Learner'], ['teamLearner', 'Team learner'], ['teamAuthor', 'Team author'], ['teamAdmin', 'Team admin']];
 
-// the user's permission chips: Admin stands alone
+// the user's permissions as a row of icons, granted ones lit, with a tooltip each; Admin stands alone
+const PERM_ICONS = { learner: ['book', 'sees and takes public courses'], teamLearner: ['course', 'sees and takes the team’s courses'],
+  teamAuthor: ['practice', 'creates courses for the team'], teamAdmin: ['profile', 'manages the team, sees its progress'] };
 function permChips(u) {
-  const names = u.admin ? [['admin', 'Admin']] : PERM_LABELS.filter(([k]) => u.perms[k]);
-  return el('div', { class: 'chips' }, ...(names.length ? names.map(([k, label]) => chip(label, k === 'learner' ? 'role plain' : 'role')) : [el('span', { class: 'muted' }, '—')]));
+  const one = (ic, label, hint, on) => {
+    const i = icon(ic, 18);
+    i.className = `perm-icon${on ? ' on' : ''}`;
+    i.title = `${label}${on ? '' : ' (not granted)'}: ${hint}`;
+    i.setAttribute('aria-label', i.title);
+    return i;
+  };
+  if (u.admin) return el('div', { class: 'perm-icons' }, one('shield', 'Admin', 'everything on the platform', true));
+  return el('div', { class: 'perm-icons' }, ...PERM_LABELS.map(([k, label]) => one(PERM_ICONS[k][0], label, PERM_ICONS[k][1], !!u.perms[k])));
 }
 
 // checkboxes for every permission; Admin overrides the rest, and the team ones need a team
