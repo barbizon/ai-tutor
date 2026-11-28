@@ -14,9 +14,9 @@ function navSidebar(active, courses) {
     el('span', { class: 'nav-icon' }, icon(ic)), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return el('nav', {},
     sidebarHead(wordmark()),
-    // for everyone: learning and building courses; then, only for those who have them, the management tools
+    // learning for everyone, the Course builder for authors and admins; then, only for those who have them, the management tools
     el('div', { class: 'nav' }, link('my', 'course', 'My courses'), link('all', 'book', 'All courses'),
-      el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
+      currentUser.role !== 'learner' && el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
         el('span', { class: 'nav-icon' }, icon('practice')), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
       link('bin', 'trash', 'Recycle bin')),
     manageNav(active, insightsId, counts, link),

@@ -126,6 +126,7 @@ async function route() {
   const atm = location.hash.match(/^#\/team\/c\/([\w-]+)(?:\/([\w-]+))?$/);     // a company's Team page, for platform admins
   const rv = location.hash.match(/^#\/(review|certificate)\/([\w-]+)$/);
   const screen = rv ? rv[1] : sm ? 'start' : am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived|teams)$/)?.[1] ?? 'my';
+  if (bm && currentUser.role === 'learner') { location.hash = '#/my'; return; }       // learners have no Course builder
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
     catch (x) { showFailure(x); }

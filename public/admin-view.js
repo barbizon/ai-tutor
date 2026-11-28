@@ -36,9 +36,13 @@ const adminCell = (label, ...kids) => { const c = el('td', {}, ...kids); c.datas
 const adminTable = (heads, rows) => el('div', { class: 'table-scroll' }, el('table', { class: 'team-table' },
   el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))), el('tbody', {}, ...rows)));
 
+const GROUP_LABEL = { learner: 'Learner', author: 'Author', admin: 'Admin' };
+
 function userRow(u) {
   const self = u.id === currentUser.id;
-  const actions = [[u.admin ? 'Remove admin' : 'Make admin', () => adminDo(() => api(`/admin/users/${u.id}/admin`, 'POST', { on: !u.admin }))],
+  const groups = [['learner', 'Make learner'], ['author', 'Make author'], ['admin', 'Make admin']].filter(([r]) => r !== u.role)
+    .map(([role, label]) => [label, () => adminDo(() => api(`/admin/users/${u.id}/role`, 'POST', { role }))]);
+  const actions = [...groups,
     ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))],
     ['Token allowance', () => allowanceModal(u)]];
   if (!self && !u.admin) actions.push(u.blocked ? ['Unblock', () => adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: false }))] : ['Block', async () => {
@@ -53,8 +57,9 @@ function userRow(u) {
   }]);
   const row = el('tr', {},
     adminCell('', el('span', { class: 'member-link' },
-      el('span', { class: 'member-name' }, el('strong', {}, u.name), u.admin && chip('Admin', 'role'), u.blocked && chip('Blocked', 'role')),
+      el('span', { class: 'member-name' }, el('strong', {}, u.name), u.blocked && chip('Blocked', 'role')),
       el('span', { class: 'muted member-email' }, u.email))),
+    adminCell('Group', chip(GROUP_LABEL[u.role], u.role === 'learner' ? 'role plain' : 'role')),
     adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)), adminCell('Tokens this month', tokenText(u)),
     adminCell('Last active', when(u.lastActive)), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
@@ -138,7 +143,7 @@ async function showAdmin() {
   const draw = () => {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
     body.replaceChildren(tab === 'users'
-      ? adminTable(['User', 'Team', 'Courses created', 'Runs', 'Tokens this month', 'Last active', ''], users.map(userRow))
+      ? adminTable(['User', 'Group', 'Team', 'Courses created', 'Runs', 'Tokens this month', 'Last active', ''], users.map(userRow))
       : el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan)));
   };
   for (const [key, label] of [['users', `Users (${users.length})`], ['settings', 'Settings']]) {
