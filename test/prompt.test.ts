@@ -22,6 +22,8 @@ test('system prompt for a fresh enrollment', () => {
   assert.match(prompt, /Course outline: How to Boil Eggs \(style: practical\)/);
   assert.match(prompt, /ice water/);               // l1 lesson text
   assert.ok(!prompt.includes('# Placement'));      // eggs has no placement.md
+  assert.ok(!prompt.includes('## Threads'));       // thread turns have their own prompt
+  assert.match(prompt, /## Teaching loop/);
   assert.ok(prompt.length < 20000);
   assert.ok(!prompt.includes('Green-grey ring'));   // l2 lesson body
 });
@@ -31,6 +33,14 @@ test('deep course: style header says deep and placement is included when the fil
   const prompt = buildSystemPrompt(course, createEnrollment(course, 80, 'claude', 'sonnet'));
   assert.match(prompt, /\(style: deep\)/);
   assert.match(prompt, /# Placement/);
+});
+
+test('placement is only for the course\'s first item', () => {
+  const course = loadCourse('deep-demo');
+  const p = createEnrollment(course, 80, 'claude', 'sonnet');
+  assert.match(buildSystemPrompt(course, p), /# Placement/);
+  assert.ok(course.items.length > 1);
+  assert.ok(!buildSystemPrompt(course, { ...p, position: course.items[1].id }).includes('# Placement'));
 });
 
 test('category goes next to the course title, only when set', () => {

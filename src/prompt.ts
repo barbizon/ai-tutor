@@ -98,13 +98,14 @@ export function stateBlock(course: Course, p: Progress): string {
 export function buildSystemPrompt(course: Course, p: Progress): string {
   const current = course.items.find((i) => i.id === p.position);
   const parts = [
-    fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8').trim(),
+    // the Threads section is only for thread turns, which have their own prompt
+    fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8').split(/^(?=## )/m).filter((sec) => !sec.startsWith('## Threads')).join('').trim(),
     readCourseFile(course, 'tutor.md').trim(),
     outline(course, p),
     stateBlock(course, p),
   ];
   if (current) parts.push(`# Current lesson file (${current.id})\n${readCourseFile(course, current.file).trim()}`);
-  if (readMessages(p.id).length === 0 && fs.existsSync(path.join(course.dir, 'placement.md'))) {
+  if (course.items[0]?.id === p.position && readMessages(p.id).length === 0 && fs.existsSync(path.join(course.dir, 'placement.md'))) {
     parts.push(`# Placement\n${readCourseFile(course, 'placement.md').trim()}`);
   }
   return parts.join('\n\n');
