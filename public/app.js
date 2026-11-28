@@ -22,10 +22,11 @@ function showEnter() {
   const email = el('input', { type: 'email', autocomplete: 'email', placeholder: 'you@example.com', required: true });
   const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
   const err = el('div', { class: 'error' });
+  let planId = 'free';        // the plan picked in the strip below; 'free' = the free start
   const form = el('form', { class: 'enter-card land-form', onsubmit: async (ev) => {
     ev.preventDefault();
     err.textContent = '';
-    try { currentUser = await api('/session', 'POST', { name: name.value, email: email.value, inviteCode: code.value }); route(); }
+    try { currentUser = await api('/session', 'POST', { name: name.value, email: email.value, inviteCode: code.value, ...(planId !== 'free' ? { planId } : {}) }); route(); }
     catch (x) { err.textContent = x.message; }
   } },
     el('h1', {}, 'Welcome'),
@@ -75,9 +76,12 @@ function showEnter() {
     plans.replaceChildren(
       el('div', { class: 'land-plans-text' }, el('h2', {}, 'Pay as you learn'),
         el('p', { class: 'muted' }, `Start free with ${d.freeCredits} credits. Reading and quick checks are always free; AI replies use credits.`)),
-      el('div', { class: 'land-plan-list' },
-        el('div', { class: 'land-plan free' }, el('strong', {}, 'Free start'), el('span', { class: 'land-plan-credits' }, `${d.freeCredits} credits`), el('span', { class: 'muted' }, 'on sign-up')),
-        ...d.plans.map((p) => el('div', { class: 'land-plan' }, el('strong', {}, p.name), el('span', { class: 'land-plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('span', { class: 'muted' }, p.price)))));
+      el('div', { class: 'land-plan-pick' },
+        el('div', { class: 'land-plan-list', role: 'radiogroup', 'aria-label': 'Plan' },
+          ...[{ id: 'free', name: 'Free start', credits: d.freeCredits, price: 'on sign-up' }, ...d.plans].map((p) => el('label', { class: 'land-plan' + (p.id === 'free' ? ' free' : '') },
+            el('input', { type: 'radio', name: 'plan', value: p.id, checked: p.id === planId, onchange: () => { planId = p.id; } }),
+            el('strong', {}, p.name), el('span', { class: 'land-plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('span', { class: 'muted' }, p.price)))),
+        el('p', { class: 'muted land-plan-note' }, 'Already a member? Your credits stay as they are.')));
     plans.hidden = false;
   }).catch(() => {});
 

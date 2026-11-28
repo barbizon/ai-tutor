@@ -56,7 +56,7 @@ test('the first user claims the runs, builds and courses that existed before use
 test('sign up sets the cookie and returns the user; the same email signs in and keeps the stored name', async () => {
   const a = await login('Alice Again', '  ALICE@Example.com ');
   const { credits, ...rest } = a.body;
-  assert.deepEqual(rest, { id: A, name: 'Alice', email: 'alice@example.com', perms: { learner: true }, canAuthor: true, admin: true });
+  assert.deepEqual(rest, { id: A, name: 'Alice', email: 'alice@example.com', perms: { learner: true }, canAuthor: true, admin: true, plan: 'Free start' });
   assert.equal(credits.team, null);                    // an admin pays from their own wallet
   assert.match(a.cookie, /^ai_tutor_user=\w+; Path=\/; SameSite=Lax; Max-Age=31536000; HttpOnly$/);
   const b = await login('Bob', 'bob@example.com');
@@ -67,7 +67,7 @@ test('sign up sets the cookie and returns the user; the same email signs in and 
   assert.equal(b.body.name, 'Bob');
   const session = await json(B, '/api/session');
   const { credits: bobCredits, ...bobRest } = session;
-  assert.deepEqual(bobRest, { id: B, name: 'Bob', email: 'bob@example.com', perms: { learner: true, teamLearner: true, teamAuthor: true, teamAdmin: true }, canAuthor: true });
+  assert.deepEqual(bobRest, { id: B, name: 'Bob', email: 'bob@example.com', perms: { learner: true, teamLearner: true, teamAuthor: true, teamAdmin: true }, canAuthor: true, plan: 'Free start' });
   assert.deepEqual({ ...bobCredits, topUpAt: null }, { balance: 1000, lastAdded: 1000, topUpAt: null, alertPercent: 30, team: 'Authors', canRequest: true, pending: null });
 });
 

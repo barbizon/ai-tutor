@@ -1178,7 +1178,14 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .land-plans-text p { margin: 4px 0 0; font-size: 13.5px; line-height: 1.45; }
 .land-plan-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
 .land-plan { display: grid; gap: 2px; padding: 10px 14px; border-radius: 14px; background: var(--surface-2); font-size: 13px; }
+.land-plan { position: relative; cursor: pointer; border: 2px solid transparent; }
+.land-plan input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.land-plan:hover { border-color: var(--border); }
+.land-plan:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.land-plan:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .land-plan.free { background: color-mix(in srgb, var(--teal) 14%, var(--surface)); }
+.land-plan.free:has(input:checked) { background: color-mix(in srgb, var(--teal) 14%, var(--surface)); border-color: var(--accent); }
+.land-plan-note { margin: 6px 0 0; font-size: 12px; }
 .land-plan-credits { font-family: var(--heading); font-weight: 700; font-size: 17px; color: var(--accent-strong); }
 @media (max-width: 760px) { .land-plans { grid-template-columns: 1fr; text-align: center; padding: 16px 12px; } .land-plan-list { grid-template-columns: repeat(2, 1fr); } }
 /* plans and Aura side by side on wide screens, each with its heading above */
@@ -1189,7 +1196,7 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
   .land-row .land-plans-text p, .land-row .land-moods-text p { display: none; }
   .land-row .land-plans-text h2::after { content: ' · start free'; font-size: 14px; font-weight: 500; color: var(--muted); }
   .land-row .land-plan-list { grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .land-row .land-plan { padding: 8px 10px; }
+  .land-row .land-plan { padding: 6px 10px; }
   .land-row .land-plan-credits { font-size: 15px; }
   .land-row .land-mood img { width: 52px; height: 52px; }
 }

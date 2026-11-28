@@ -35,7 +35,7 @@ import { exportProgress, importProgress, progressFileName } from './progress-fil
 import { answerReview, reviewCount, reviewItems } from './review.ts';
 import { availableModels, readScan, scan } from './scan.ts';
 import type { Scan } from './scan.ts';
-import { creditsJson, gift, handleRequest, needCredits, requestPlan, requestsJson } from './credits.ts';
+import { creditsJson, gift, startPlan, handleRequest, needCredits, requestPlan, requestsJson } from './credits.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
 import { checkCourseLimit, checkCreateLimit } from './limits.ts';
 import { companiesJson, companyJson, usersJson } from './admin.ts';
@@ -390,12 +390,12 @@ function claimCourse(courseId: string, user: User): void {
 }
 
 const BLOCKED = { error: 'blocked' };
-const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, perms: effectivePerms(u), canAuthor: canAuthor(u), ...(u.admin ? { admin: true } : {}), credits: creditsJson(u) });
+const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, perms: effectivePerms(u), canAuthor: canAuthor(u), ...(u.admin ? { admin: true } : {}), ...(u.plan ? { plan: u.plan } : {}), credits: creditsJson(u) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   if (req.method === 'POST') {
-    const { name, email, inviteCode } = await readJson(req);
+    const { name, email, inviteCode, planId } = await readJson(req);
     if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Enter your name.');
     if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, 'Enter a valid email address.');
     // a bad code stops everything: the user is not created
@@ -405,11 +405,13 @@ async function handleSession(req: http.IncomingMessage, res: http.ServerResponse
       const known = listUsers().find((u) => u.email === normalizeEmail(email));
       if (known && businessOf(known.id)) throw new HttpError(409, 'You are already in a team.');
     }
+    const isNew = !listUsers().some((u) => u.email === normalizeEmail(email));
     const user = signIn(name, email);
     if (user.blocked) return send(res, 403, BLOCKED);
     if (code) joinBusiness(code, user.id);
+    if (isNew) startPlan(user, planId, !!code);        // returning users keep what they have: the choice is ignored
     res.setHeader('set-cookie', `${COOKIE}=${user.id}; Path=/; SameSite=Lax; Max-Age=31536000; HttpOnly`);
-    return send(res, 200, userJson(user));
+    return send(res, 200, userJson(getUser(user.id)!));
   }
   if (req.method === 'DELETE') {
     res.setHeader('set-cookie', `${COOKIE}=; Path=/; SameSite=Lax; Max-Age=0; HttpOnly`);
@@ -621,7 +623,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   // the main page before sign-in: the plans and the free credits a new user starts with
   if (kind === 'public-plans' && req.method === 'GET') {
     const st = getSettings();
-    return send(res, 200, { freeCredits: Math.round(st.freeStartUser * st.margin * 100), plans: st.plans.map((p) => ({ name: p.name, credits: p.credits, price: p.price })) });
+    return send(res, 200, { freeCredits: Math.round(st.freeStartUser * st.margin * 100), plans: st.plans.map((p) => ({ id: p.id, name: p.name, credits: p.credits, price: p.price })) });
   }
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });

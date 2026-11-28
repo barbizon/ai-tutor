@@ -6,7 +6,7 @@ import { getSettings } from './settings.ts';
 import type { Plan } from './settings.ts';
 import { effectivePerms, isTeamAdmin } from './access.ts';
 import { businessOf, getBusiness } from './business.ts';
-import { getUser, readJson, writeJson } from './users.ts';
+import { getUser, readJson, setUserPlan, writeJson } from './users.ts';
 import type { User } from './users.ts';
 
 // Prepaid credits. 1 credit = 1 cent of the user's price. Every AI turn is charged to one paying wallet: the team's for a team
@@ -132,12 +132,24 @@ export function requestPlan(u: User, planId: unknown): CreditRequest {
   return r;
 }
 
+export const FREE_START = 'Free start';
+
+// a brand-new user who picked a paid plan on the main page: the plan becomes a pending request for their paying wallet (the admin approves);
+// no plan, an unknown plan or a team paying (invite code) leaves just the free start
+export function startPlan(u: User, planId: unknown, teamPays: boolean): void {
+  const plan = teamPays ? undefined : getSettings().plans.find((x) => x.id === planId);
+  if (plan) requestPlan(u, plan.id);
+  setUserPlan(u.id, plan?.name ?? FREE_START);
+}
+
 export function handleRequest(id: string, approve: boolean): void {
   const requests = readRequests();
   const r = requests.find((x) => x.id === id);
   if (!r) throw new CreditError(404, 'request not found');
   if (r.status !== 'pending') throw new CreditError(409, 'That request was already handled.');
   if (approve) change(r.walletKey, r.plan.credits, 'plan', { userId: r.userId, note: r.plan.name });
+  if (approve) setUserPlan(r.userId, r.plan.name);
+  else if (getUser(r.userId)?.plan === r.plan.name) setUserPlan(r.userId, FREE_START);   // the plan chosen at sign-up was not granted
   writeJson(requestsFile(), requests.map((x) => x === r ? { ...r, status: approve ? 'approved' : 'declined', handledAt: new Date().toISOString() } : x));
 }
 

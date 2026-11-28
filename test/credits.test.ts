@@ -304,3 +304,62 @@ test('the session carries the paying wallet; the old token routes are gone', asy
   assert.equal((await call(A, 'POST', `/api/admin/users/${B}/tokens`, { allowance: 5 })).status, 404);
   assert.equal((await get(A, '/api/session')).credits.balance, bal(A));       // an admin sees their own balance
 });
+
+/* ---------- plan chosen on the main page ---------- */
+const signUp = async (name: string, email: string, extra: object = {}) => {
+  const res = await fetch(base + '/api/session', { method: 'POST', body: JSON.stringify({ name, email, ...extra }) });
+  assert.equal(res.status, 200);
+  const body = await res.json() as any;
+  return { id: body.id as string, body };
+};
+const requestsOf = async (name: string) => (await get(A, '/api/admin/credit-requests')).filter((r: any) => r.wallet.name === name);
+
+test('a new user who picks a paid plan gets the free start and a pending request for it', async () => {
+  const { id, body } = await signUp('Pia', 'pia@x.test', { planId: 'plus' });
+  assert.equal(bal(id), 30);
+  assert.equal(body.plan, 'Plus');
+  assert.equal(body.credits.pending.plan, 'Plus');
+  assert.deepEqual((await requestsOf('Pia')).map((r: any) => [r.status, r.plan.name]), [['pending', 'Plus']]);
+});
+
+test('a new user with no plan, or the free start, gets only the free start', async () => {
+  const { id, body } = await signUp('Nina', 'nina@x.test');
+  assert.equal(bal(id), 30);
+  assert.equal(body.plan, 'Free start');
+  assert.equal(body.credits.pending, null);
+  assert.equal((await requestsOf('Nina')).length, 0);
+  const other = await signUp('Nick', 'nick@x.test', { planId: 'free' });
+  assert.equal(other.body.plan, 'Free start');
+  assert.equal((await requestsOf('Nick')).length, 0);
+});
+
+test('a returning user who picks a plan on the main page gets nothing new', async () => {
+  const before = (await get(A, '/api/admin/credit-requests')).length;
+  const { id, body } = await signUp('Bob Again', 'bob@x.test', { planId: 'pro' });
+  assert.equal(id, B);
+  assert.equal(body.plan, undefined);                                 // Bob was set up before plans were stored on users
+  assert.equal((await get(A, '/api/admin/credit-requests')).length, before);
+  const pia = await signUp('Pia', 'pia@x.test', { planId: 'pro' });
+  assert.equal(pia.body.plan, 'Plus');                                // kept as it was
+  assert.equal((await requestsOf('Pia')).length, 1);
+});
+
+test('signing up with a team invite code ignores the plan: the team pays, no request', async () => {
+  const { id, body } = await signUp('Ivy', 'ivy@x.test', { planId: 'plus', inviteCode: acme.inviteCode });
+  assert.equal(body.plan, 'Free start');
+  assert.equal(body.credits.team, 'Acme');
+  assert.equal((await get(A, '/api/admin/credit-requests')).some((r: any) => r.by === 'Ivy'), false);
+  assert.equal(getUser(id)!.plan, 'Free start');
+});
+
+test('approving a request sets the user plan; declining a sign-up plan falls back to the free start', async () => {
+  const [r] = await requestsOf('Pia');
+  assert.equal((await call(A, 'POST', `/api/admin/credit-requests/${r.id}/approve`)).status, 200);
+  const pia = signIn('Pia', 'pia@x.test');
+  assert.equal(pia.plan, 'Plus');
+  assert.equal(bal(pia.id), 30 + 2000);
+  const { id } = await signUp('Dora', 'dora@x.test', { planId: 'pro' });
+  const [d] = await requestsOf('Dora');
+  await call(A, 'POST', `/api/admin/credit-requests/${d.id}/decline`);
+  assert.equal(getUser(id)!.plan, 'Free start');
+});

@@ -32,7 +32,14 @@ function showProfile() {
   return [header(currentUser.name, currentUser.email),
     el('section', { class: 'panel profile-panel' }, el('h2', {}, 'Appearance'),
       el('p', { class: 'muted' }, 'Light or dark screens. Saved in this browser.'), choice),
+    el('section', { class: 'panel profile-panel' }, el('h2', {}, 'Plan'), el('p', {}, planText())),
     el('section', { class: 'panel profile-panel profile-team' }, ...teamSection())];
+}
+
+// "Plan: Plus (waiting for the admin)" while a request of the user's own wallet is open, else the plan on the account
+function planText() {
+  const c = currentUser.credits;
+  return c?.pending && !c.team ? `Plan: ${c.pending.plan} (waiting for the admin)` : `Plan: ${currentUser.plan ?? 'Free start'}`;
 }
 
 function teamSection() {

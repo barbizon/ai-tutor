@@ -15,7 +15,8 @@ export const TEAM_PERMS: readonly Perm[] = ['teamLearner', 'teamAuthor', 'teamAd
 export type Perms = { [P in Perm]?: true };
 
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
-export type User = { id: string; name: string; email: string; createdAt: string; perms: Perms; admin?: true; blocked?: true; courseLimit?: number; createLimit?: number };
+export type User = { id: string; name: string; email: string; createdAt: string; perms: Perms; admin?: true; blocked?: true; courseLimit?: number; createLimit?: number;
+  plan?: string };      // 'Free start' or the name of the plan chosen at sign-up or last approved
 
 export class UserError extends Error {
   status: number;
@@ -83,6 +84,10 @@ export function signIn(name: string, email: string): User {
 }
 
 const saveUsers = (users: User[]) => writeJson(usersFile(), users);
+
+export function setUserPlan(userId: string, plan: string): void {
+  saveUsers(listUsers().map((u) => u.id === userId ? { ...u, plan } : u));
+}
 
 // server start: an install without an admin (made before admins existed) gets its earliest user as admin
 export function ensureAdmin(): void {
