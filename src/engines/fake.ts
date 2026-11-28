@@ -78,7 +78,7 @@ function fakeWriteUnit(bid: string, unit: string, how: 'bad' | 'fixing' | 'plain
 async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId: string | null }> {
   const bid = o.enrollmentId;
   const b = getBuild(bid)!;
-  const mode = o.systemPrompt.match(/^Mode: (\w+)/m)?.[1];
+  const mode = (o.message.match(/^Mode: (\w+)/m) ?? o.systemPrompt.match(/^Mode: (\w+)/m))?.[1];   // interview keeps it in its system prompt
   const say = (t: string) => o.onEvent({ type: 'text', delta: t });
   o.onEvent({ type: 'session', id: 'fake-1' });
   if (mode === 'interview') {
@@ -111,7 +111,7 @@ async function runFakeBuilder(o: TurnOptions): Promise<{ ok: boolean; sessionId:
       }
       say('(fake builder) fixed.');
     } else {
-      const unit = o.systemPrompt.match(/^Unit: (\S+)/m)![1];
+      const unit = o.message.match(/^Unit: (\S+)/m)![1];
       fakeWriteUnit(bid, unit, b.description.includes('BADUNIT') ? 'bad' : 'plain');
       say(`(fake builder) wrote ${unit}.`);
     }

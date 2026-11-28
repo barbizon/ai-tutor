@@ -13,7 +13,7 @@ process.env.AI_TUTOR_COURSES = courses;
 process.env.AI_TUTOR_FAKE_ENGINE = '1';
 process.env.AI_TUTOR_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'tutor-'));
 const { createServer } = await import('../src/server.ts');
-const { buildSystemPrompt } = await import('../src/builder.ts');
+const { buildSystemPrompt, buildTaskMessage } = await import('../src/builder.ts');
 const { getBuild } = await import('../src/builds.ts');
 const { loadCourse } = await import('../src/courses.ts');
 const { signedIn } = await import('./helpers.ts');
@@ -210,7 +210,7 @@ test('revise: one unit, the lesson insights in its prompt, a diff to review, pub
   assert.equal(d.changes[0].before, before);
   assert.match(d.changes[0].after, /Worked example \(revised\)/);
 
-  const prompt = buildSystemPrompt(getBuild(b.id)!, 'unit', 'l1');
+  const prompt = buildTaskMessage(getBuild(b.id)!, 'unit', 'l1');
   assert.match(prompt, /Your task now: revise lesson l1 \(Queues\)/);
   assert.match(prompt, /Learner evidence for lesson l1/);
   assert.match(prompt, /Teach “rates” earlier/);
@@ -246,16 +246,24 @@ test('the unit prompts carry the format contract, the outline and the earlier le
   await post(`/api/builds/${id}/approve`);
   await waitFor(id, ['review']);
   const b = getBuild(id)!;
-  const course = buildSystemPrompt(b, 'unit', 'course');
-  assert.ok(course.startsWith('# Course builder'));
-  assert.match(course, /Unit: course/);
-  assert.match(course, /## Folder layout/);
-  assert.match(course, /"id": "l1"/);
-  const l2 = buildSystemPrompt(b, 'unit', 'l2');
+  const system = buildSystemPrompt(b, 'unit');
+  const { fakeInputs } = await import('../src/engines/fake.ts');
+  const sent = fakeInputs.filter((i) => i.systemPrompt.includes(`Course id: ${b.courseId}\n`) &&!i.systemPrompt.includes('Mode: interview'));
+  assert.ok(sent.length >= 3);
+  assert.ok(sent.every((i) => i.systemPrompt === system));  // what was really sent to the engine, unit by unit
+  assert.ok(system.startsWith('# Course builder'));
+  assert.match(system, /## Folder layout/);
+  assert.match(system, /"id": "l1"/);
+  assert.equal(buildSystemPrompt(b, 'fix'), system);       // one system prompt for every unit and fix call: one cache entry
+  assert.doesNotMatch(system, /^(Mode|Unit):/m);
+  assert.doesNotMatch(system, /Your task now|Earlier lessons/);
+  assert.match(buildTaskMessage(b, 'unit', 'course'), /^Mode: unit\nUnit: course\n[\s\S]*Your task now: unit "course"/);
+  const l2 = buildTaskMessage(b, 'unit', 'l2');
   assert.match(l2, /Earlier lessons[\s\S]*l1: Lesson one\. Goal: First thing\. Key terms: Idea/);
+  assert.equal(buildTaskMessage(b, 'unit', 'l2', false), 'Mode: unit\nUnit: l2\n\n');
   assert.match(buildSystemPrompt(b, 'interview'), /propose_outline/);
-  assert.match(buildSystemPrompt(b, 'fix'), /Mode: fix/);
-  for (const prompt of [buildSystemPrompt(b, 'interview'), course, l2, buildSystemPrompt(b, 'fix')]) assert.match(prompt, /^Category: Gardening$/m);
+  assert.match(buildTaskMessage(b, 'fix'), /^Mode: fix\n/);
+  for (const prompt of [buildSystemPrompt(b, 'interview'), system]) assert.match(prompt, /^Category: Gardening$/m);
   assert.equal(b.outline!.category, 'Gardening');
   assert.equal(loadCourse(b.courseId, path.join(process.env.AI_TUTOR_DATA!, 'builds', id, 'draft')).category, 'Gardening');
 });
@@ -378,14 +386,14 @@ test('a lesson prompt lists the outline of all earlier lessons, the terms of the
   fs.mkdirSync(path.join(process.env.AI_TUTOR_DATA!, 'builds', id, 'draft'), { recursive: true });
   const { runFake } = await import('../src/engines/fake.ts');
   const noop = () => {};
-  const call = (unit: string) => runFake({ enrollmentId: id, cwd: '', systemPrompt: buildSystemPrompt(getBuild(id)!, 'unit', unit), message: 'x', model: 'm', sessionId: null, signal: new AbortController().signal, onEvent: noop });
+  const call = (unit: string) => runFake({ enrollmentId: id, cwd: '', systemPrompt: buildSystemPrompt(getBuild(id)!, 'unit'), message: buildTaskMessage(getBuild(id)!, 'unit', unit) + 'x', model: 'm', sessionId: null, signal: new AbortController().signal, onEvent: noop });
   await call('course');
   await call('l1');                                                    // l1 written, l2 not
-  const l3 = buildSystemPrompt(getBuild(id)!, 'unit', 'l3');
+  const l3 = buildTaskMessage(getBuild(id)!, 'unit', 'l3');
   assert.match(l3, /l1: Lesson one\. Goal: First thing\. Key terms: Idea/);
   assert.match(l3, /l2: Lesson two\. Goal: Second thing\. Key terms: not written yet/);
   assert.match(l3, /may assume[\s\S]*goals/i);
-  assert.doesNotMatch(buildSystemPrompt(getBuild(id)!, 'unit', 'l1'), /Earlier lessons/);
+  assert.doesNotMatch(buildTaskMessage(getBuild(id)!, 'unit', 'l1'), /Earlier lessons/);
 });
 
 test('the prompts carry the sizing rule: smallest course that reaches the outcomes, recommended option first', async () => {

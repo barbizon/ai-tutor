@@ -77,18 +77,16 @@ When the domain needs current facts, research with WebSearch and save the findin
 When you know enough, call \`propose_outline\` (style, pass mark, modules, lessons with one-line goals, an exam per module with its rubricSplit
 summing to 100) and summarise it in at most 8 lines. If the owner asks for changes, discuss briefly and call \`propose_outline\` again.`;
 
-function unitPrompt(b: Build, unitId: string): string {
-  const notes = path.join(buildDir(b.id), 'research.md');
-  const research = fs.existsSync(notes) ? `## Research notes\n${fs.readFileSync(notes, 'utf8')}` : '';
-  const format = `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`;
+// What differs per unit goes in the message, not the system prompt: the system prompt is byte-identical for every
+// unit and fix call of a build, so the CLI writes its big static parts to the prompt cache once.
+function unitTask(b: Build, unitId: string): string {
   if (b.kind === 'revise') {
     const course = draftCourse(b)!;
     const item = course.items.find((i) => i.id === unitId)!;
     const rel = path.relative(course.dir, stepsFile(course, item));
     const read = (f: string) => fs.existsSync(path.join(course.dir, f)) ? fs.readFileSync(path.join(course.dir, f), 'utf8') : '(none)';
     const evidence = path.join(buildDir(b.id), 'insights.md');
-    return [format, qualityExample(),
-      `## Your task now: revise lesson ${item.id} (${item.title}) of course ${course.title}
+    return [`## Your task now: revise lesson ${item.id} (${item.title}) of course ${course.title}
 Learners' real runs showed the problems below. Rewrite the lesson file \`${item.file}\` and its steps file \`${rel}\` so they fix them.
 - Keep the lesson id and its item ids. Do not change any other file.
 - Keep the step ids that learners already answered (the ids named below and every other existing id), unless a fix really needs a new step: then add one with a new id, or remove one only when merging it.
@@ -102,34 +100,40 @@ Learners' real runs showed the problems below. Rewrite the lesson file \`${item.
     const course = draftCourse(b)!;
     const item = course.items.find((i) => i.id === unitId)!;
     const rel = path.relative(course.dir, stepsFile(course, item));
-    return [format, qualityExample(),
-      `## Your task now\nWrite only the steps file \`${rel}\` for lesson ${item.id} (${item.title}) of course ${course.title}. Do not change any other file.\nThe lesson file ${item.file} is:\n\n${fs.readFileSync(path.join(course.dir, item.file), 'utf8')}`,
+    return [`## Your task now\nWrite only the steps file \`${rel}\` for lesson ${item.id} (${item.title}) of course ${course.title}. Do not change any other file.\nThe lesson file ${item.file} is:\n\n${fs.readFileSync(path.join(course.dir, item.file), 'utf8')}`,
       'Then call `validate`.'].join('\n\n');
   }
-  const outline = `## Approved outline\n${JSON.stringify(b.outline, null, 2)}`;
   if (unitId === 'course') {
-    return [format, outline, research, `## Your task now: unit "course"
+    return `## Your task now: unit "course"
 Write course.yaml (from the outline exactly: ids, titles, category, style, pass mark, icon, color, every module, lesson and exam with its file path and rubricSplit),
 tutor.md, placement.md (only for style deep), the module.md of every module and the exam.md of every exam. Do not write lesson files.
-Then call \`validate\`; errors about lesson files not yet written are expected, fix all others.`].filter(Boolean).join('\n\n');
+Then call \`validate\`; errors about lesson files not yet written are expected, fix all others.`;
   }
   const module = b.outline.modules.find((m) => m.lessons.some((l) => l.id === unitId))!;
   const lesson = module.lessons.find((l) => l.id === unitId)!;
-  return [format, outline, research,
-    `## Your task now: lesson ${lesson.id}\nModule goal: ${module.goal}\nLesson: ${lesson.title}. Goal: ${lesson.goal}. Gated: ${lesson.gate}.\n` +
-      'Write the lesson file and its steps file (<lesson file without .md>.steps.yaml) at the paths course.yaml gives, then call `validate`.',
-    earlierLessons(b, lesson.id), qualityExample()].filter(Boolean).join('\n\n');
+  return [`## Your task now: lesson ${lesson.id}\nModule goal: ${module.goal}\nLesson: ${lesson.title}. Goal: ${lesson.goal}. Gated: ${lesson.gate}.\n` +
+    'Write the lesson file and its steps file (<lesson file without .md>.steps.yaml) at the paths course.yaml gives, then call `validate`.',
+    earlierLessons(b, lesson.id)].filter(Boolean).join('\n\n');
 }
 
-export function buildSystemPrompt(b: Build, mode: Mode, unitId?: string): string {
+const FIX_TASK = '## Your task now: fix\nThe message lists the validator errors and the owner\'s comments per file. Change only what the errors and the comments ask. Keep every step, lesson and module id. Then call `validate`.';
+
+// the system prompt of every unit and fix call of a build: static parts only
+export function buildSystemPrompt(b: Build, mode: Mode): string {
   const head = [text('platform/builder-rules.md'),
-    `## This build\nMode: ${mode}\n${unitId ? `Unit: ${unitId}\n` : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nDescription: ${b.description}`];
+    `## This build\n${mode === 'interview' ? 'Mode: interview\n' : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nDescription: ${b.description}`];
   if (mode === 'interview') return [...head, INTERVIEW].join('\n\n');
-  if (mode === 'fix') {
-    return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`,
-      '## Your task now: fix\nThe message lists the validator errors and the owner\'s comments per file. Change only what the errors and the comments ask. Keep every step, lesson and module id. Then call \`validate\`.'].join('\n\n');
-  }
-  return [...head, unitPrompt(b, unitId!)].join('\n\n');
+  const notes = path.join(buildDir(b.id), 'research.md');
+  return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`, qualityExample(),
+    b.outline ? `## Approved outline\n${JSON.stringify(b.outline, null, 2)}` : '',
+    fs.existsSync(notes) ? `## Research notes\n${fs.readFileSync(notes, 'utf8')}` : ''].filter(Boolean).join('\n\n');
+}
+
+// the start of the message of a unit or fix call: the mode, the unit and (when `task`) what to do
+export function buildTaskMessage(b: Build, mode: Exclude<Mode, 'interview'>, unitId?: string, task = true): string {
+  const head = `Mode: ${mode}\n${unitId ? `Unit: ${unitId}\n` : ''}`;
+  if (!task) return `${head}\n`;
+  return `${head}\n${mode === 'fix' ? FIX_TASK : unitTask(b, unitId!)}\n\n`;
 }
 
 type Call = { ok: boolean; sessionId: string | null; text: string; error: string | null };
@@ -147,7 +151,7 @@ async function callEngine(b: Build, mode: Mode, unitId: string | undefined, mess
   let error: string | null = null;
   const usage = { input: 0, cached: 0, output: 0 };
   const r = await getRunner('claude')({
-    enrollmentId: b.id, cwd: buildDir(b.id), systemPrompt: buildSystemPrompt(b, mode, unitId), message, model: b.model, sessionId, signal,
+    enrollmentId: b.id, cwd: buildDir(b.id), systemPrompt: buildSystemPrompt(b, mode), message, model: b.model, sessionId, signal,
     mcp: { name: 'builder', script: `${ROOT}/src/builder-mcp.ts`, tools: BUILDER_TOOL_NAMES,
       env: { BUILD_ID: b.id, AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() } },
     builtinTools: ['WebSearch', 'WebFetch'],
@@ -222,18 +226,22 @@ async function runUnit(bid: string, unitId: string): Promise<void> {
   try {
     setUnit(bid, unitId, { status: 'running', errors: undefined });
     let message = `Write unit ${unitId} now.`;
+    let first = true;
     let session: string | null = null;
     for (let round = 0; ; round++) {
       if (getBuild(bid)?.phase !== 'generating') return setUnit(bid, unitId, { status: 'todo' });   // stopped
       let r!: Call;
       await runGuarded(key, async (signal) => {
-        r = await callEngine(getBuild(bid)!, 'unit', unitId, message, session, signal, () => {});
+        const cur = getBuild(bid)!;
+        // the first call carries the task; a resumed session already has it, so it only gets the mode and the unit
+        r = await callEngine(cur, 'unit', unitId, buildTaskMessage(cur, 'unit', unitId, first) + message, session, signal, () => {});
       });
       const b = getBuild(bid);
       if (!b) return;                                   // deleted meanwhile
       if (b.phase !== 'generating') return setUnit(bid, unitId, { status: 'todo' });      // stopped
       if (!r.ok) return setUnit(bid, unitId, { status: 'failed', errors: [r.error ?? 'The builder engine failed.'] });
       session = r.sessionId;
+      first = false;
       const errors = unitErrors(b, unitId);
       if (!errors.length) return setUnit(bid, unitId, { status: 'done' });
       if (round === BUILD_FIX_ROUNDS) return setUnit(bid, unitId, { status: 'failed', errors });
@@ -297,7 +305,7 @@ export function fixAll(bid: string, onEvent: (e: EngineEvent) => void): Promise<
     const sent = b.comments ?? [];
     if (!errors.length && !sent.length) return;
     const before = readDraftTexts(bid);
-    await callEngine(b, 'fix', undefined, fixWithCommentsMessage(errors, sent), null, signal, onEvent);
+    await callEngine(b, 'fix', undefined, buildTaskMessage(b, 'fix') + fixWithCommentsMessage(errors, sent), null, signal, onEvent);
     if (signal.aborted) return;
     saveLastFix(bid, before);
     const cur = getBuild(bid)!;
