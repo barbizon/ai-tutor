@@ -116,7 +116,8 @@ function userRow(u) {
   const actions = [['Permissions…', () => permsModal(u)],
     ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))],
     ];
-  if (!u.admin) actions.push(['Gift credits', () => giftModal(`Gift credits: ${u.name}`, { userId: u.id })], ['Course limits', () => limitsModal(u)]);
+  actions.push(['Gift credits', () => giftModal(`Gift credits: ${u.name}`, { userId: u.id })]);
+  if (!u.admin) actions.push(['Course limits', () => limitsModal(u)]);
   if (!self && !u.admin) actions.push(u.blocked ? ['Unblock', () => adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: false }))] : ['Block', async () => {
     const ok = await confirmModal({ title: `Block ${u.name}?`, action: 'Block', danger: true,
       text: 'They cannot open the app until you unblock them. Their courses and progress stay.' });

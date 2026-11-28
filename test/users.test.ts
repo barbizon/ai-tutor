@@ -55,7 +55,9 @@ test('the first user claims the runs, builds and courses that existed before use
 
 test('sign up sets the cookie and returns the user; the same email signs in and keeps the stored name', async () => {
   const a = await login('Alice Again', '  ALICE@Example.com ');
-  assert.deepEqual(a.body, { id: A, name: 'Alice', email: 'alice@example.com', perms: { learner: true }, canAuthor: true, admin: true, credits: null });
+  const { credits, ...rest } = a.body;
+  assert.deepEqual(rest, { id: A, name: 'Alice', email: 'alice@example.com', perms: { learner: true }, canAuthor: true, admin: true });
+  assert.equal(credits.team, null);                    // an admin pays from their own wallet
   assert.match(a.cookie, /^ai_tutor_user=\w+; Path=\/; SameSite=Lax; Max-Age=31536000; HttpOnly$/);
   const b = await login('Bob', 'bob@example.com');
   B = b.id;

@@ -10,7 +10,7 @@ import { getUser, readJson, writeJson } from './users.ts';
 import type { User } from './users.ts';
 
 // Prepaid credits. 1 credit = 1 cent of the user's price. Every AI turn is charged to one paying wallet: the team's for a team
-// learner or team author, else the user's own; platform admins are not charged. A wallet has a balance and what was added last
+// learner or team author, else the user's own; platform admins pay from their own wallet too. A wallet has a balance and what was added last
 // (for the alert percentage); every change is a line in wallet-history.jsonl.
 export type Wallet = { balance: number; lastAdded: number; topUpAt: string | null };
 export type Kind = 'free' | 'plan' | 'gift' | 'use';
@@ -62,20 +62,20 @@ function walletOf(key: string, freeStartUsd: number): Wallet {
   return credits > 0 ? change(key, credits, 'free') : EMPTY;
 }
 
-const userWallet = (u: User): Wallet | null => u.admin ? null : walletOf(userKey(u.id), getSettings().freeStartUser);
+const userWallet = (u: User): Wallet => walletOf(userKey(u.id), getSettings().freeStartUser);
 const teamWallet = (teamId: string): Wallet => walletOf(teamKey(teamId), getSettings().freeStartTeam);
 
-// who pays for this user's AI: null for admins
+// who pays for this user's AI: a platform admin always their own wallet (they top it up themselves)
 type Payer = { key: string; wallet: Wallet; team: { id: string; name: string } | null };
 function payerOf(u: User): Payer | null {
   const own = userWallet(u);
-  if (!own) return null;
+  if (u.admin) return { key: userKey(u.id), wallet: own, team: null };
   const perms = effectivePerms(u);
   const b = perms.teamLearner || perms.teamAuthor ? businessOf(u.id) : null;
   return b ? { key: teamKey(b.id), wallet: teamWallet(b.id), team: { id: b.id, name: b.name } } : { key: userKey(u.id), wallet: own, team: null };
 }
 
-// what the page shows: the paying wallet, and whether this user may ask for more credits; null for admins
+// what the page shows: the paying wallet, and whether this user may ask for more credits
 export function creditsJson(u: User) {
   const p = payerOf(u);
   if (!p) return null;
@@ -92,7 +92,7 @@ export function needCredits(userId: string | undefined): void {
   if (u && outOfCredits(u)) throw Object.assign(new Error('no-credits'), { status: 402 });
 }
 
-// charges one finished AI turn to the paying wallet; returns the credits used (0 for admins)
+// charges one finished AI turn to the paying wallet; returns the credits used
 export function chargeTurn(u: User, model: string, t: Tokens): number {
   const p = payerOf(u);
   if (!p) return 0;
@@ -159,7 +159,6 @@ export function gift(target: { userId?: string; teamId?: string }, credits: unkn
   }
   const u = getUser(target.userId);
   if (!u) throw new CreditError(404, 'user not found');
-  if (u.admin) throw new CreditError(400, 'Admins do not need credits.');
   userWallet(u);
   change(userKey(u.id), round2(credits), 'gift', { userId: u.id });
 }
