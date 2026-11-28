@@ -341,8 +341,8 @@ async function showArchived(courses, reload) {
     list.length ? grid : empty('archive', 'Nothing archived', 'Archive a course from its page to hide it from All courses.')];
 }
 
-// Add credits: the plans as cards; choosing one sends a request the admin approves (no payment yet).
-// Team members who are not Team admins only see who to ask.
+// Add credits: the plans as cards plus "Ask for a different amount"; choosing sends a request the admin approves (no payment yet).
+// Team members who are not Team admins can only ask for an amount: the request goes to their Team admin and the platform admin.
 async function showCredits() {
   if (!currentUser.credits) { location.hash = '#/my'; return []; }
   await refreshCredits();
@@ -350,10 +350,6 @@ async function showCredits() {
   const plans = await api('/plans');
   const what = c.team ? `${c.team} team credits` : 'your credits';
   const head = header('Add credits', `Credits pay for every AI reply. You have ${fmtCredits(c.balance)} in ${what} now.`);
-  if (!c.canRequest) {
-    return [head, el('section', { class: 'panel credit-state' }, el('strong', {}, 'Ask your Team admin to add credits'),
-      el('p', { class: 'muted' }, `${c.team} pays for the AI. Your Team admin can add credits for the whole team.`))];
-  }
   if (currentUser.admin) {      // an admin adds credits to their own wallet directly (the gift route), no request
     const input = el('input', { type: 'number', min: '1', step: '1', value: '1000', 'aria-label': 'Credits to add' });
     const err = el('p', { class: 'muted' });
@@ -363,21 +359,52 @@ async function showCredits() {
     } }, el('strong', {}, 'Add credits to yourself'), el('p', { class: 'muted' }, 'As an admin you add credits directly; no request is needed.'),
       input, el('button', { class: 'primary', type: 'submit' }, 'Add credits'), err)];
   }
+  const member = !c.canRequest;
+  const sentence = el('p', { class: 'estimate-line' });
+  const say = (credits, est, perLesson) => { sentence.textContent = estimateSentence(credits, est, perLesson); };
+  const perCredit = c.perCredit;
+  const estOf = (credits) => ({ tutorReplies: perCredit.tutorReplies === null ? null : credits * perCredit.tutorReplies, gradedAnswers: perCredit.gradedAnswers === null ? null : credits * perCredit.gradedAnswers });
+
+  // "Ask for a different amount": credits and a note; the price is credits / 100 dollars
+  const amount = el('input', { type: 'number', min: '1', max: '1000000', step: '1', placeholder: 'Credits', 'aria-label': 'Credits' });
+  const note = el('input', { type: 'text', maxLength: 200, placeholder: 'Note (optional)', 'aria-label': 'Note' });
+  const price = el('span', { class: 'muted custom-price' });
+  const formErr = el('div', { class: 'error' });
+  amount.addEventListener('input', () => {
+    const n = Number(amount.value);
+    price.textContent = n > 0 ? `= ${usd(Math.round(n) / 100)}` : '';
+    say(n, estOf(n), perCredit.repliesPerLesson);
+  });
+  const send = async (e) => {
+    e.preventDefault(); formErr.textContent = '';
+    try { currentUser.credits = await api('/credits/request', 'POST', { credits: Number(amount.value), note: note.value }); paintCredits(); draw(); }
+    catch (x) { formErr.textContent = x.message; }
+  };
+  const custom = el('form', { class: 'panel credit-custom', onsubmit: send },
+    el('h2', {}, member ? 'Ask for more credits' : 'Ask for a different amount'),
+    el('p', { class: 'muted' }, member ? `${c.team} pays for the AI. Your Team admin and the platform admin will see your request; the team gets the credits when the platform admin confirms.` : 'Not one of the plans? Ask for the number of credits you need (100 credits = $1).'),
+    el('div', { class: 'custom-row' }, el('label', {}, 'Credits', amount), price, el('label', { class: 'custom-note' }, 'Note', note)),
+    formErr, el('div', {}, el('button', { class: 'primary', type: 'submit' }, member ? 'Ask for more credits' : 'Ask for this amount')));
+
   const body = el('div', {});
   const draw = () => {
     const cur = currentUser.credits;
     if (cur.pending) {
-      body.replaceChildren(el('section', { class: 'panel credit-state' }, el('strong', {}, 'Request sent'),
-        el('p', { class: 'muted' }, `${cur.pending.plan} plan. Credits are added when the admin confirms.`)));
+      body.replaceChildren(el('section', { class: 'panel credit-state' }, ...(member
+        ? [el('strong', {}, 'Request sent'), el('p', { class: 'muted' }, `Your team already asked for more credits on ${new Date(cur.pending.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}.`)]
+        : [el('strong', {}, 'Request sent'), el('p', { class: 'muted' }, `${cur.pending.plan}${cur.pending.plan.startsWith('Custom') ? '' : ' plan'}. Credits are added when the admin confirms.`)])));
       return;
     }
-    body.replaceChildren(el('div', { class: 'plan-grid' }, ...plans.map((p) => el('article', { class: 'plan-card' },
+    const hint = (p) => say(p.credits, p.estimates, p.repliesPerLesson);
+    body.replaceChildren(...(member ? [] : [el('div', { class: 'plan-grid' }, ...plans.map((p) => el('article', { class: 'plan-card', tabindex: 0, onmouseenter: () => hint(p), onfocusin: () => hint(p) },
       el('h2', {}, p.name), el('div', { class: 'plan-credits' }, `${p.credits.toLocaleString('en')} credits`), el('div', { class: 'plan-price muted' }, planPriceText(p)),
+      p.estimates.tutorReplies !== null && el('div', { class: 'plan-estimate muted' }, `≈ ${p.estimates.tutorReplies.toLocaleString('en')} tutor replies` + (p.estimates.gradedAnswers !== null ? ` or ≈ ${p.estimates.gradedAnswers.toLocaleString('en')} graded answers` : '')),
       el('button', { class: 'primary', onclick: async () => {
+        hint(p);
         try { currentUser.credits = await api('/credits/request', 'POST', { planId: p.id }); paintCredits(); draw(); }
         catch (x) { notice('That did not work', x.message); }
       } }, `Choose ${p.name}`)))),
-      plans.length ? '' : el('p', { class: 'muted' }, 'No plans are set up yet. Ask the admin.'));
+      plans.length ? '' : el('p', { class: 'muted' }, 'No plans are set up yet. Ask the admin.')]), sentence, custom);
   };
   draw();
   return [head, body];

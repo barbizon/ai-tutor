@@ -408,3 +408,78 @@ test('approving a request sets the user plan; declining a sign-up plan falls bac
   await call(A, 'POST', `/api/admin/credit-requests/${d.id}/decline`);
   assert.equal(getUser(id)!.plan, 'Free start');
 });
+
+test('a custom request: the admin approves the exact credits, the history keeps the note; bad amounts are 400', async () => {
+  const U = signIn('Cleo', 'cleo@x.test').id;
+  await call(U, 'GET', '/api/session');
+  const start = bal(U);
+  for (const bad of [0, -5, 0.5, 'x', null, 1_000_001]) assert.equal((await call(U, 'POST', '/api/credits/request', { credits: bad })).status, 400);
+  assert.equal((await call(U, 'POST', '/api/credits/request', { credits: 10, note: 'x'.repeat(201) })).status, 400);
+  assert.equal((await get(U, '/api/credits')).pending, null);                      // nothing was stored
+  const sent = await call(U, 'POST', '/api/credits/request', { credits: 750, note: ' Exam week ' });
+  assert.equal(sent.status, 200);
+  assert.equal((await sent.json() as any).pending.plan, 'Custom: 750 credits');
+  assert.equal((await call(U, 'POST', '/api/credits/request', { credits: 100 })).status, 409);       // one pending per wallet
+  assert.equal((await call(U, 'POST', '/api/credits/request', { planId: 'plus' })).status, 409);
+  const r = (await get(A, '/api/admin/credit-requests')).find((x: any) => x.wallet.name === 'Cleo');
+  assert.deepEqual([r.kind, r.plan, r.credits, r.price, r.note, r.askedByMember], ['custom', null, 750, 7.5, 'Exam week', false]);
+  assert.equal((await call(A, 'POST', `/api/admin/credit-requests/${r.id}/approve`)).status, 200);
+  assert.equal(bal(U), round(start + 750));
+  assert.deepEqual(readHistory().filter((h) => h.key === `user:${U}` && h.kind === 'plan').map((h) => [h.delta, h.note]), [[750, 'Custom: 750 credits']]);
+  assert.equal(getUser(U)!.plan, undefined);                                  // a custom amount is not a plan
+  assert.equal((await get(U, '/api/credits')).lastAdded, 750);
+});
+
+test('a team member asks for the team: the Team admin and the platform admin see it, the Team admin can only decline, one pending per team', async () => {
+  const start = bal(M);
+  assert.equal((await call(M, 'POST', '/api/credits/request', { planId: 'starter' })).status, 403);   // members never pick plans
+  assert.equal((await call(M, 'POST', '/api/credits/request', { credits: 0 })).status, 400);
+  assert.equal((await call(M, 'POST', '/api/credits/request', { credits: 300, note: 'for the exam' })).status, 200);
+  assert.equal((await get(LEAD, '/api/credits')).pending.plan, 'Custom: 300 credits');
+  const mine = await get(LEAD, '/api/business/credit-requests');
+  assert.deepEqual(mine.map((x: any) => [x.by, x.credits, x.price, x.note]), [['Max', 300, 3, 'for the exam']]);
+  const admin = (await get(A, '/api/admin/credit-requests')).find((x: any) => x.askedByMember);
+  assert.deepEqual([admin.wallet.kind, admin.wallet.name, admin.by], ['team', 'Acme', 'Max']);
+  assert.equal((await call(M, 'POST', '/api/credits/request', { credits: 50 })).status, 409);          // the team already has one waiting
+  assert.equal((await call(LEAD, 'POST', '/api/credits/request', { planId: 'starter' })).status, 409);
+  assert.equal((await call(M, 'GET', '/api/business/credit-requests')).status, 403);
+  assert.equal((await call(M, 'POST', `/api/business/credit-requests/${mine[0].id}/decline`)).status, 403);
+  assert.equal((await call(LEAD, 'POST', `/api/admin/credit-requests/${mine[0].id}/approve`)).status, 403);   // only the platform admin approves
+  assert.equal((await call(LEAD, 'POST', `/api/business/credit-requests/${mine[0].id}/decline`)).status, 200);
+  assert.equal((await call(LEAD, 'POST', `/api/business/credit-requests/${mine[0].id}/decline`)).status, 409);
+  assert.deepEqual(await get(LEAD, '/api/business/credit-requests'), []);
+  assert.equal(bal(M), start);
+  // a new ask is possible again, and this time the platform admin approves: the team gets the exact credits
+  await call(M, 'POST', '/api/credits/request', { credits: 120 });
+  const r = (await get(A, '/api/admin/credit-requests')).find((x: any) => x.status === 'pending' && x.askedByMember);
+  assert.equal((await call(A, 'POST', `/api/admin/credit-requests/${r.id}/approve`)).status, 200);
+  assert.equal(bal(M), round(start + 120));
+  assert.deepEqual(await get(LEAD, '/api/business/credit-requests'), []);
+  // a Team admin's own request is not a member ask
+  await call(LEAD, 'POST', '/api/credits/request', { credits: 10 });
+  assert.deepEqual(await get(LEAD, '/api/business/credit-requests'), []);
+});
+
+test('plans JSON carries the estimates, the same math as the averages and the paying models', async () => {
+  const { AVERAGES } = await import('../src/settings.ts');
+  const s = getSettings();
+  const reply = creditsFor(s.tutorModel, AVERAGES.tutorReply), graded = creditsFor(s.gradingModel, AVERAGES.gradedAnswer);
+  const plans = await get(B, '/api/plans');
+  assert.ok(plans.length > 0);
+  for (const p of plans) {
+    assert.deepEqual(p.estimates, { tutorReplies: Math.floor(p.credits / reply), gradedAnswers: Math.floor(p.credits / graded) });
+    assert.equal(p.repliesPerLesson, AVERAGES.tutorRepliesPerLesson);
+  }
+  const pub = await (await fetch(base + '/api/public-plans')).json() as any;
+  assert.equal(pub.plans[0].estimates.tutorReplies, plans[0].estimates.tutorReplies);
+  assert.equal(pub.freeEstimates.tutorReplies, Math.floor(pub.freeCredits / reply));
+  const per = (await get(B, '/api/credits')).perCredit;
+  assert.ok(Math.abs(per.tutorReplies - 1 / reply) < 1e-9);
+  assert.equal((await get(A, '/api/admin/settings')).averages.tutorRepliesPerLesson, AVERAGES.tutorRepliesPerLesson);
+  // a free turn (zero rates) has no estimate instead of a division by zero
+  const zero = { input: 0, written: 0, cached: 0, output: 0 };
+  const saved = getSettings();
+  setSettings({ rates: { haiku: zero, sonnet: zero, opus: zero } });
+  assert.equal((await get(B, '/api/plans'))[0].estimates.tutorReplies, null);
+  saveSettings(saved);
+});

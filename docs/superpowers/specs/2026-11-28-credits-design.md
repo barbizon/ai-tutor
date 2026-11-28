@@ -44,7 +44,33 @@ every AI turn and AI stops at 0. Very simple for every role. No payment provider
   added when the admin confirms." A pending request shows until handled.
 - Admin sees pending requests (Admin page: a "Credit requests" list with Approve / Decline) → Approve adds the plan's
   credits (kind 'plan'), Decline closes it. Admin can also gift any amount to any user or team (kind 'gift').
-- Team members (non Team admins) never see plans; at 0 they see "Ask your Team admin to add credits".
+- Team members (non Team admins) never see plans; they can ask for an amount (see Asking for more credits).
+
+## What users get for their money
+- Averages (one place, `AVERAGES` in src/settings.ts, also sent to Admin → Settings as `averages`): a tutor reply and a graded
+  answer (5,000 written + 5,000 cached + 1,000 output tokens), a course build (350,000 written + 100,000 output) and 20 tutor
+  replies per lesson (an assumption: the usage log does not count lessons).
+- Admin → Settings, a card after Plans: one row per plan plus "Per $1 (100 credits)": price the user pays, credits, ≈ tutor
+  replies, ≈ graded answers, ≈ course builds (only if ≥ 1), your AI cost (credits ÷ 100 ÷ (1 + markup)), your profit. Live from the
+  rates, markup, models and plan inputs, same math as the Pricing examples. Note: "Estimates from this install's average usage."
+- Plans JSON (`/api/plans`, `/api/public-plans`) carries `estimates: { tutorReplies, gradedAnswers }` (rounded down, null when a
+  turn costs nothing) and `repliesPerLesson`; `/api/credits` carries `perCredit` for the custom amount typed on the page.
+- Add credits shows "≈ N tutor replies or ≈ M graded answers" on each plan card. Hovering, focusing or choosing a card, typing a
+  custom amount, or picking a plan on the sign-in strip shows one plain sentence ("With 2,000 credits you can have about 4,000
+  tutor replies — roughly 200 lessons with the tutor — or get about 200 open answers graded."), rounded generously
+  (`estimateSentence` in public/util.js).
+
+## Asking for more credits
+- Add credits has "Ask for a different amount": credits (1 to 1,000,000) and an optional note (200 characters) → a request
+  `{kind: 'custom', credits, note}`; the price is credits ÷ 100 dollars. Approve adds exactly those credits (history kind `plan`,
+  note "Custom: 750 credits"); a custom amount does not change the user's plan. The admin sees "Custom: 750 credits ($7.50)" and the note.
+- A team member (team learner or author, not Team admin) asks the same way for the team wallet; the request is marked
+  `askedBy: member`. The Team admin sees waiting ones on My Team under "Credit requests from members" and can only Decline; the
+  platform admin sees it in Credit requests ("asked by Max for team Acme") and approves or declines. The member gets no plan cards.
+- One pending request per wallet (plan or custom, member or not). With one waiting, a member sees "Your team already asked for
+  more credits on <date>", others "Request sent".
+- The credits strip (and the low-credit banner) reads "Ask for more credits" for everyone but admins when the balance is at or
+  below the alert % or 0, and opens Add credits.
 
 ## Always visible
 - Sidebar bottom on every page for every logged-in non-admin: "Credits: 420" (team members: "Team credits: 420"),

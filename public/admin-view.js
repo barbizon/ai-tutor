@@ -188,10 +188,7 @@ function scanPanel(scan) {
 // Settings as cards, each with its own Save (the server takes partial bodies): Models, Pricing, Plans, Course limits and
 // the collapsed Advanced: AI prices. The pickers offer the models the last scan found working. The examples under Pricing read the
 // live inputs of the other cards, saved or not.
-// measured averages of this install; the new tokens of a turn are written to the CLI's cache, so they cost the cache-write price
-const TUTOR_REPLY = { written: 5000, cached: 5000, output: 1000 };
-const GRADED_ANSWER = TUTOR_REPLY;
-const COURSE_BUILD = { written: 350000, cached: 0, output: 100000 };
+// the usage averages come from the server (s.averages), the same ones the plan estimates use
 const RATE_KEYS = ['input', 'written', 'cached', 'output'];
 const RATE_LABELS = { input: 'Input', written: 'Input kept in cache', cached: 'Input read from cache', output: 'Output' };
 
@@ -257,11 +254,11 @@ function settingsCards(s, scan) {
     free(freeUser, freeUserHint); free(freeTeam, freeTeamHint);
     const line = (what, detail, model, t) => el('div', { class: 'example' }, el('div', {}, el('strong', {}, what), el('span', { class: 'muted' }, ` ${detail}, ${model}`)),
       el('div', {}, `costs you ${dollars(ourCost(model, t))} · user pays ${creditsNum(creditsOf(model, t))} credits`));
-    const reply = creditsOf(tutor.value, TUTOR_REPLY), covers = reply > 0 ? Math.floor(Number(freeUser.value) * 100 / reply) : null;
+    const reply = creditsOf(tutor.value, s.averages.tutorReply), covers = reply > 0 ? Math.floor(Number(freeUser.value) * 100 / reply) : null;
     examples.replaceChildren(
-      line('Tutor reply', '5k new · 5k from cache · 1k out', tutor.value, TUTOR_REPLY),
-      line('Graded answer', 'same tokens', grading.value, GRADED_ANSWER),
-      line('Course build', '350k new · 100k out', builder.value, COURSE_BUILD),
+      line('Tutor reply', '5k new · 5k from cache · 1k out', tutor.value, s.averages.tutorReply),
+      line('Graded answer', 'same tokens', grading.value, s.averages.gradedAnswer),
+      line('Course build', '350k new · 100k out', builder.value, s.averages.courseBuild),
       covers !== null && el('p', { class: 'muted' }, `Free start covers ≈ ${covers.toLocaleString('en')} tutor replies.`));
   }
   for (const i of [markup, freeUser, freeTeam, tutor, grading, builder, ...MODEL_NAMES.flatMap((m) => Object.values(rate[m]))]) i.addEventListener('input', showExamples);
@@ -281,8 +278,9 @@ function settingsCards(s, scan) {
       discount: numField(p.discountPercent, { max: 99, step: 1, 'aria-label': 'Discount %' }), price: el('strong', { class: 'plan-computed' }) };
     const show = () => { row.price.textContent = planPriceText({ credits: Number(row.credits.value), discountPercent: Number(row.discount.value) }); };
     row.credits.addEventListener('input', show); row.discount.addEventListener('input', show); show();
+    for (const i of [row.name, row.credits, row.discount]) i.addEventListener('input', () => showSummary());
     row.node = el('div', { class: 'plan-row' }, row.name, row.credits, unitInput(row.discount, '% off', 'post'), row.price,
-      el('button', { type: 'button', onclick: () => { planRows.splice(planRows.indexOf(row), 1); row.node.remove(); } }, 'Remove'));
+      el('button', { type: 'button', onclick: () => { planRows.splice(planRows.indexOf(row), 1); row.node.remove(); showSummary(); } }, 'Remove'));
     planRows.push(row);
     planList.append(row.node);
   };
@@ -290,6 +288,24 @@ function settingsCards(s, scan) {
   const plansCard = settingsCard('Plans', 'What users and Team admins can ask for on Add credits. The price is the credits in dollars (1 credit = 1 cent) minus the discount.', [
     planList, el('div', {}, el('button', { type: 'button', onclick: () => addPlan({ id: '', name: '', credits: 1000, discountPercent: 0 }) }, '+ Add plan'))],
   () => ({ plans: planRows.map((r) => ({ id: r.id, name: r.name.value, credits: Number(r.credits.value), discountPercent: Number(r.discount.value) })) }));
+
+  // what users get for their money: one row per plan and per $1, from the live inputs of the other cards (same math as the examples)
+  const summary = el('div', {});
+  function showSummary() {
+    const reply = creditsOf(tutor.value, s.averages.tutorReply), graded = creditsOf(grading.value, s.averages.gradedAnswer), build = creditsOf(builder.value, s.averages.courseBuild);
+    const per = (credits, unit) => (unit > 0 ? Math.floor(credits / unit).toLocaleString('en') : '—');
+    const row = (label, credits, price) => {
+      const cost = credits / 100 / factor(), builds = build > 0 ? Math.floor(credits / build) : 0;
+      return el('tr', {}, adminCell('', el('strong', {}, label)), adminCell('Price the user pays', dollars(price)), adminCell('Credits', creditsNum(credits)), adminCell('≈ tutor replies', per(credits, reply)),
+        adminCell('≈ graded answers', per(credits, graded)), adminCell('≈ course builds', builds >= 1 ? builds.toLocaleString('en') : '—'), adminCell('Your AI cost', dollars(cost)), adminCell('Your profit', dollars(price - cost)));
+    };
+    summary.replaceChildren(adminTable(['', 'Price the user pays', 'Credits', '≈ tutor replies', '≈ graded answers', '≈ course builds', 'Your AI cost', 'Your profit'],
+      [...planRows.map((p) => { const credits = Number(p.credits.value) || 0; return row(p.name.value || 'New plan', credits, Math.round(credits * (1 - (Number(p.discount.value) || 0) / 100)) / 100); }),
+        row('Per $1 (100 credits)', 100, 1)]));
+  }
+  const summaryCard = el('section', { class: 'panel settings-card bld-form' }, el('h2', {}, 'What users get for their money'),
+    el('p', { class: 'muted' }, 'Estimates from this install’s average usage.'), summary);
+  for (const i of [markup, tutor, grading, builder, ...MODEL_NAMES.flatMap((m) => Object.values(rate[m]))]) i.addEventListener('input', showSummary);
 
   // course limits
   const limit = (value) => el('input', { type: 'number', min: 0, step: 1, value: value ?? '', placeholder: 'No limit' });
@@ -300,7 +316,8 @@ function settingsCards(s, scan) {
   () => ({ learnerCourseLimit: num(learnerLimit), authorCreateLimit: num(createLimit) }));
 
   showExamples();
-  return [modelsCard, pricingCard, plansCard, limitsCard, details];
+  showSummary();
+  return [modelsCard, pricingCard, plansCard, summaryCard, limitsCard, details];
 }
 
 // pending requests with Approve / Decline, then the latest handled ones
@@ -308,12 +325,13 @@ function requestsPanel(list) {
   const act = (r, what) => adminDo(() => api(`/admin/credit-requests/${r.id}/${what}`, 'POST'));
   const row = (r) => el('tr', {},
     adminCell('', el('span', { class: 'member-link' }, el('span', { class: 'member-name' }, el('strong', {}, r.wallet.name), chip(r.wallet.kind === 'team' ? 'Team' : 'User', 'role')),
-      r.wallet.kind === 'team' && el('span', { class: 'muted member-email' }, `asked by ${r.by}`))),
-    adminCell('Plan', `${r.plan.name} · ${r.plan.credits.toLocaleString('en')} credits · ${planPriceText(r.plan)}`), adminCell('Asked', when(r.at)),
+      r.wallet.kind === 'team' && el('span', { class: 'muted member-email wrap' }, r.askedByMember ? `asked by ${r.by} for team ${r.wallet.name}` : `asked by ${r.by}`))),
+    adminCell('Plan', r.plan ? `${r.plan.name} · ${r.plan.credits.toLocaleString('en')} credits · ${planPriceText(r.plan)}` : el('div', {}, `Custom: ${r.credits.toLocaleString('en')} credits (${usd(r.price)})`, r.note && el('div', { class: 'muted req-note' }, `“${r.note}”`))),
+    adminCell('Asked', when(r.at)),
     adminCell('Status', r.status === 'pending' ? 'Waiting' : r.status === 'approved' ? 'Approved' : 'Declined'),
     adminCell('', r.status === 'pending' ? el('div', { class: 'req-actions' }, el('button', { class: 'primary', onclick: () => act(r, 'approve') }, 'Approve'), el('button', { onclick: () => act(r, 'decline') }, 'Decline')) : ''));
   return list.length ? adminTable(['Who', 'Plan', 'Asked', 'Status', ''], list.map(row))
-    : el('p', { class: 'muted admin-empty' }, 'No credit requests yet. They appear here when a user or Team admin picks a plan.');
+    : el('p', { class: 'muted admin-empty' }, 'No credit requests yet. They appear here when a user, Team admin or team member asks for credits.');
 }
 
 async function showAdmin() {

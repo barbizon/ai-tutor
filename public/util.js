@@ -95,6 +95,28 @@ async function api(path, method = 'GET', body) {
 /* ---------- credits: the bar at the top of every page, the number in the thin rail, the low-credit notice ---------- */
 // whole credits, "<1" for a little left; the exact 2-decimal number is in the tooltip
 const fmtCredits = (n) => (n <= 0 ? '0' : n < 1 ? '<1' : Math.floor(n).toLocaleString('en'));
+// rough numbers for people: under 10 as they are, else the nearest 5, 50, 500 ... (4,080 -> 4,000; 37 -> 35)
+function niceRound(n) {
+  if (n < 10) return Math.round(n);
+  const step = 10 ** Math.floor(Math.log10(n)) / 2;
+  return Math.round(n / step) * step;
+}
+
+// one plain sentence on what credits buy: tutor replies, lessons with the tutor, graded open answers.
+// est = { tutorReplies, gradedAnswers } (null = unknown); a part that rounds to nothing is left out
+function estimateSentence(credits, est, repliesPerLesson) {
+  if (!(credits > 0) || !est || est.tutorReplies === null) return '';
+  const num = (n) => n.toLocaleString('en');
+  const c = `${num(credits)} ${credits === 1 ? 'credit' : 'credits'}`;
+  const replies = niceRound(est.tutorReplies);
+  if (replies < 1) return `${c} is less than one tutor reply.`;
+  const lessons = niceRound(est.tutorReplies / repliesPerLesson), graded = est.gradedAnswers === null ? 0 : niceRound(est.gradedAnswers);
+  const lessonPart = lessons >= 1 ? ` — roughly ${num(lessons)} ${lessons === 1 ? 'lesson' : 'lessons'} with the tutor` : '';
+  const gradedPart = graded >= 1 ? ` or get about ${num(graded)} open ${graded === 1 ? 'answer' : 'answers'} graded` : '';
+  const dash = lessonPart && gradedPart ? ' —' : '';
+  return `With ${c} you can have about ${num(replies)} tutor ${replies === 1 ? 'reply' : 'replies'}${lessonPart}${dash}${gradedPart}.`;
+}
+
 const CREDIT_ALERT_KEY = 'ai-tutor.credit-alert';
 
 // { balance, pct (0-1 of what was added last), cls, team, canRequest }; admins have their own wallet too
@@ -130,10 +152,11 @@ function paintCredits() {
     const bar = el('div', { class: 'bar cred-bar' }, el('div', { class: 'bar-fill', style: `width:${pct}%` }));
     if (m.dataset.kind === 'top') {
       m.replaceChildren(el('span', { class: 'cred-text' }, `${label} left: `, el('strong', {}, fmtCredits(lv.balance)), lv.balance <= lv.lastAdded && ` of ${fmtCredits(lv.lastAdded)}`),
-        bar, lv.canRequest ? el('a', { class: 'cred-add', href: '#/credits' }, 'Add credits') : el('span', { class: 'cred-add muted' }, 'Ask your Team admin'));
+        bar, lv.cls ? el('a', { class: 'cred-add', href: '#/credits' }, currentUser.admin ? 'Add credits' : 'Ask for more credits')
+          : lv.canRequest ? el('a', { class: 'cred-add', href: '#/credits' }, 'Add credits') : el('span', { class: 'cred-add muted' }, 'Ask your Team admin'));
       continue;
     }
-    if (lv.canRequest) m.href = '#/credits'; else m.removeAttribute('href');
+    m.href = '#/credits';
     m.replaceChildren(el('div', { class: 'cred-pct' }, `${pct}%`));
   }
   creditNotice(lv);
@@ -152,7 +175,7 @@ function creditNotice(lv) {
   const close = () => { try { localStorage.setItem(CREDIT_ALERT_KEY, `${seen ? seen + ',' : ''}${mark}`.split(',').slice(-6).join(',')); } catch { /* no storage */ } document.getElementById('cred-banner')?.remove(); };
   col.prepend(el('div', { id: 'cred-banner', class: `cred-banner ${level}` },
     el('span', {}, level === 'out' ? noCreditsText() : `Only ${Math.round(lv.pct * 100)}% of your credits are left (${fmtCredits(lv.balance)}).${lv.canRequest ? '' : ' Ask your Team admin to add credits.'}`),
-    lv.canRequest && el('a', { class: 'cred-banner-link', href: '#/credits', onclick: close }, 'Add credits'),
+    el('a', { class: 'cred-banner-link', href: '#/credits', onclick: close }, currentUser.admin ? 'Add credits' : 'Ask for more credits'),
     el('button', { onclick: close, ariaLabel: 'Dismiss' }, '✕')));
 }
 

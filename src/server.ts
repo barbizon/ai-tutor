@@ -28,7 +28,7 @@ import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, 
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms } from './business.ts';
 import { canApprove, canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, resubmitCourse, submitCourse, visibility } from './access.ts';
 import { approvals, clearApproval, markRejected, pendingJson } from './approvals.ts';
-import { LIST_RATES, MODELS, RATE_KINDS, getSettings, planPrice, saveSettings } from './settings.ts';
+import { AVERAGES, LIST_RATES, MODELS, RATE_KINDS, getSettings, planPrice, saveSettings } from './settings.ts';
 import type { Plan, Rates, Settings as AdminSettings } from './settings.ts';
 import { certificateJson } from './certificate.ts';
 import { courseIdOf, exportCourse, installCourse } from './course-file.ts';
@@ -36,7 +36,7 @@ import { exportProgress, importProgress, progressFileName } from './progress-fil
 import { answerReview, reviewCount, reviewItems } from './review.ts';
 import { availableModels, readScan, scan } from './scan.ts';
 import type { Scan } from './scan.ts';
-import { creditsJson, gift, startPlan, handleRequest, needCredits, requestPlan, requestsJson } from './credits.ts';
+import { creditsJson, declineMemberRequest, estimatesFor, gift, memberRequestsJson, requestCustom, startPlan, handleRequest, needCredits, requestPlan, requestsJson } from './credits.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
 import { checkCourseLimit, checkCreateLimit } from './limits.ts';
 import { companiesJson, companyJson, usersJson } from './admin.ts';
@@ -466,6 +466,10 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
   if (!b || !isTeamAdmin(user)) throw new HttpError(403, 'not-admin');
   if (sub === 'team' && method === 'GET') return send(res, 200, teamJson(b));
   if (sub === 'course-approvals' && method === 'GET') return send(res, 200, pendingJson(b.id));
+  if (sub === 'credit-requests') {
+    if (parts.length === 3 && method === 'GET') return send(res, 200, memberRequestsJson(b.id));
+    if (parts.length === 5 && method === 'POST' && action === 'decline') { declineMemberRequest(b.id, uid); return send(res, 200, memberRequestsJson(b.id)); }
+  }
   if (sub === 'invite' && uid === 'reset' && method === 'POST') { resetCode(b); return send(res, 200, businessJson(user.id)); }
   if (sub === 'assigned' && method === 'PUT') {
     const { courseIds } = await readJson(req);
@@ -538,7 +542,7 @@ function applySettings(cur: AdminSettings, b: any): AdminSettings {
 }
 
 // a plan as the pages show it: its price in USD comes from the credits and the discount
-const planJson = (p: Plan) => ({ ...p, price: planPrice(p) });
+const planJson = (p: Plan) => ({ ...p, price: planPrice(p), estimates: estimatesFor(p.credits), repliesPerLesson: AVERAGES.tutorRepliesPerLesson });
 
 const scanJson = (s: Scan | null) => ({ ...s, available: availableModels(s) });
 
@@ -577,7 +581,7 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
     if (!action && method === 'DELETE') { deleteUser(id, user.id); return send(res, 200, { ok: true }); }
   }
   if (sub === 'settings' && parts.length === 3) {
-    if (method === 'GET') return send(res, 200, { ...getSettings(), listRates: LIST_RATES });
+    if (method === 'GET') return send(res, 200, { ...getSettings(), listRates: LIST_RATES, averages: AVERAGES });
     if (method === 'PUT') {
       saveSettings(applySettings(getSettings(), await readJson(req)));
       return send(res, 200, getSettings());
@@ -649,7 +653,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   // the main page before sign-in: the plans and the free credits a new user starts with
   if (kind === 'public-plans' && req.method === 'GET') {
     const st = getSettings();
-    return send(res, 200, { freeCredits: Math.round(st.freeStartUser * 100), plans: st.plans.map(planJson) });
+    const freeCredits = Math.round(st.freeStartUser * 100);
+    return send(res, 200, { freeCredits, freeEstimates: estimatesFor(freeCredits), repliesPerLesson: AVERAGES.tutorRepliesPerLesson, plans: st.plans.map(planJson) });
   }
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });
@@ -701,7 +706,8 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   }
   if (kind === 'credits' && parts.length === 2 && req.method === 'GET') return send(res, 200, creditsJson(user));
   if (kind === 'credits' && id === 'request' && parts.length === 3 && req.method === 'POST') {
-    requestPlan(user, (await readJson(req)).planId);
+    const body = await readJson(req);
+    if (body.planId !== undefined) requestPlan(user, body.planId); else requestCustom(user, body.credits, body.note);
     return send(res, 200, creditsJson(user));
   }
   if (kind === 'plans' && parts.length === 2 && req.method === 'GET') return send(res, 200, getSettings().plans.map(planJson));

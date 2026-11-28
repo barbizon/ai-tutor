@@ -23,6 +23,12 @@ const DEFAULTS: Settings = { tutorModel: 'haiku', gradingModel: 'sonnet', builde
   rates: LIST_RATES, markupPercent: 200, freeStartUser: 0.3, freeStartTeam: 0, alertPercent: 30,
   plans: [{ id: 'starter', name: 'Starter', credits: 500, discountPercent: 0 }, { id: 'plus', name: 'Plus', credits: 2000, discountPercent: 10 }, { id: 'pro', name: 'Pro', credits: 5000, discountPercent: 20 }] };
 
+// measured averages of this install, in one place: the Pricing examples, the plan estimates and the "what you get" sentences read them.
+// The new tokens of a turn are written to the CLI's cache, so they cost the cache-write price. A lesson is not counted anywhere in the usage log, so
+// tutor replies per lesson is an assumption.
+const TURN = { input: 0, written: 5000, cached: 5000, output: 1000 };
+export const AVERAGES = { tutorReply: TURN, gradedAnswer: TURN, courseBuild: { input: 0, written: 350000, cached: 0, output: 100000 }, tutorRepliesPerLesson: 20 };
+
 const file = () => path.join(dataDir(), 'settings.json');
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
