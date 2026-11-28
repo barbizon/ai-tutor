@@ -56,6 +56,9 @@ const STATIC: Record<string, [string, string]> = {
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
 
+// the logo, icons and mascot under public/brand/
+const BRAND_TYPES: Record<string, string> = { '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+
 class HttpError extends Error {
   status: number;
   constructor(status: number, message: string) { super(message); this.status = status; }
@@ -673,6 +676,11 @@ export function createServer(): http.Server {
     const url = new URL(req.url ?? '/', 'http://localhost');
     try {
       if (url.pathname.startsWith('/api/')) return await handleApi(req, res, url);
+      const brandFile = req.method === 'GET' && /^\/brand\/[\w-]+(?:\/[\w-]+)*\.(?:svg|png|ico)$/.test(url.pathname) ? path.join(ROOT, 'public', url.pathname) : null;
+      if (brandFile && fs.existsSync(brandFile)) {
+        res.writeHead(200, { 'content-type': BRAND_TYPES[path.extname(brandFile)], 'cache-control': 'public, max-age=3600' });
+        return void res.end(fs.readFileSync(brandFile));
+      }
       const entry = req.method === 'GET' ? STATIC[url.pathname] : undefined;
       if (!entry) throw new HttpError(404, 'not found');
       res.writeHead(200, { 'content-type': entry[1] });
@@ -690,5 +698,5 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   backfillAllMessages();
   recoverBuilds();
   void scan(false);        // the CLI's auth status is free; model probes wait for the admin's Re-scan
-  createServer().listen(port, '127.0.0.1', () => console.log(`AI Tutor on http://127.0.0.1:${port}`));
+  createServer().listen(port, '127.0.0.1', () => console.log(`Maestrivo on http://127.0.0.1:${port}`));
 }

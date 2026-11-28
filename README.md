@@ -1,4 +1,4 @@
-# AI Tutor
+# Maestrivo
 
 A local browser app that runs ready-made courses with an AI tutor. You pick a course and a pass mark, then talk to the
 tutor in a terminal-style console. The tutor (your local `claude` CLI) teaches; the app validates and stores

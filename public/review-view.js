@@ -6,16 +6,16 @@ async function showReview(courses, runId) {
   const key = (q) => `${q.itemId}/${q.stepId}`;
   const back = el('button', { onclick: () => { location.hash = '#/my'; } }, 'Back to my courses');
 
-  const finish = (icon, title, text, ...buttons) => card.replaceChildren(
-    el('div', { class: 'review-done' }, el('div', { class: 'empty-icon' }, icon), el('h2', {}, title), el('p', { class: 'muted' }, text),
+  const finish = (emoji, title, text, ...buttons) => card.replaceChildren(
+    el('div', { class: 'review-done' }, el('div', { class: 'empty-icon' }, emoji === 'mastery' ? aura('celebrating', 72) : icon(emoji, 44)), el('h2', {}, title), el('p', { class: 'muted' }, text),
       el('div', { class: 'step-actions' }, ...buttons)));
 
   async function next(items) {
     items ??= (await api(`/enrollments/${runId}/review`)).items;
-    if (!items.length) return finish('🎉', 'Nothing left to review', 'Every question you got wrong is now learned.', back);
+    if (!items.length) return finish('mastery', 'Nothing left to review', 'Every question you got wrong is now learned.', back);
     const q = items.find((x) => !seen.has(key(x)));
     if (!q) {
-      return finish('🔁', 'That was the round', `${items.length} question${items.length === 1 ? ' is' : 's are'} still on your list.`,
+      return finish('review', 'That was the round', `${items.length} question${items.length === 1 ? ' is' : 's are'} still on your list.`,
         el('button', { class: 'primary', onclick: () => { seen.clear(); next(); } }, 'Go again'), back);
     }
     seen.add(key(q));
@@ -61,10 +61,10 @@ async function showReview(courses, runId) {
   }
 
   if (first.items.length) next(first.items);
-  else finish('🎉', 'Nothing to review', 'You have no wrong answers waiting.', back);
+  else finish('mastery', 'Nothing to review', 'You have no wrong answers waiting.', back);
   const { course } = first;
   const head = el('p', { class: 'muted' }, `${course.icon} ${course.title}`);
   return [el('a', { class: 'back-link', href: '#/my' }, '← My courses'), header('Review mistakes', 'The questions you got wrong come back until you get them right. This does not change your grades.'), head, card];
 }
 
-const reviewBtn = (eid, n) => el('button', { class: 'review-btn', onclick: () => { location.hash = `#/review/${eid}`; } }, `Review mistakes (${n})`);
+const reviewBtn = (eid, n) => el('button', { class: 'review-btn', onclick: () => { location.hash = `#/review/${eid}`; } }, icon('review', 15), ` Review mistakes (${n})`);

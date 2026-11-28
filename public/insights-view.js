@@ -113,7 +113,7 @@ function commentsSection(list) {
 async function showInsights(allCourses, courseId) {
   const courses = allCourses.filter((c) => c.canEdit);      // only the creator (and admins) see a course's insights
   const course = courses.find((c) => c.id === courseId) ?? courses[0];
-  if (!course) return [header('Course insights', 'What to change in a course.'), empty('📭', 'No courses of yours yet', 'Insights are for the courses you created. Build one in the Course builder.')];
+  if (!course) return [header('Course insights', 'What to change in a course.'), empty('book', 'No courses of yours yet', 'Insights are for the courses you created. Build one in the Course builder.')];
   const data = await api(`/courses/${course.id}/insights`);
   const picker = courses.length > 1 && el('select', { class: 'ins-picker', ariaLabel: 'Course', onchange: (ev) => { location.hash = `#/insights/${ev.target.value}`; } },
     ...courses.map((c) => el('option', { value: c.id, selected: c.id === course.id }, c.title)));
@@ -121,11 +121,11 @@ async function showInsights(allCourses, courseId) {
     el('button', { onclick: () => downloadJson(data, `${course.id}-insights.json`) }, 'Download JSON'));
   const sub = `${course.icon} ${course.title} · ${data.summary.runs} run${data.summary.runs === 1 ? '' : 's'}`;
   if (!data.summary.runs) {
-    return [header('Course insights', sub), tools, empty('📭', 'No runs yet', 'Once learners work through this course, the steps that tripped them up show up here, with what to change.')];
+    return [header('Course insights', sub), tools, empty('book', 'No runs yet', 'Once learners work through this course, the steps that tripped them up show up here, with what to change.')];
   }
   const top = Math.max(1, ...data.lessons.flatMap((l) => l.steps.map((s) => s.score)));
   const lessons = data.lessons.length ? data.lessons.map((l) => lessonCard(data, l, top))
-    : [empty('✨', 'Nothing stands out', 'No step caused trouble in the runs so far.')];
+    : [empty('target', 'Nothing stands out', 'No step caused trouble in the runs so far.')];
   const total = Object.values(data.corrections.totals).reduce((a, b) => a + b, 0);
   const all = el('details', { class: 'ins-all' },
     el('summary', {}, `All corrections (${total})`),

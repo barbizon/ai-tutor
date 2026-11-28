@@ -14,6 +14,50 @@ let currentUser = null;
 // the user's company { id, name, role, inviteCode?, assigned } or null; the router reloads it on every navigation
 let currentBusiness = null;
 
+// the Maestrivo logo: the ribbon-M mark and the name (the name hides in the thin rail, the mark stays)
+const BRAND = { name: 'Maestrivo', tagline: 'Don\u2019t just learn. ', tagWord: 'Master.', subline: 'Your personal AI mentor for true mastery.' };
+function wordmark(animated = false) {
+  return el('div', { class: 'wordmark' },
+    el('img', { class: 'brand-mark', src: animated ? '/brand/animated-mark.svg' : '/brand/mark-light.svg', alt: '', width: 150, height: 120 }),
+    el('span', { class: 'wordmark-text' }, BRAND.name));
+}
+
+// The brand's line icons (24x24, stroke follows the text colour, so they work on the active nav item and in dark mode).
+// home, book, course, practice, assessment, mastery, progress, review, target, profile come from the brand pack;
+// trash, archive and shield are drawn in the same style for places the pack has no icon.
+const BRAND_ICONS = {
+  home: 'M3 10L12 3l9 7v11h-6v-7H9v7H3z',
+  book: 'M12 5Q7 2 2 4v15q5-2 10 1q5-3 10-1V4q-5-2-10 1v15',
+  course: 'M2 8l10-5 10 5-10 5z M6 10v7q6 5 12 0v-7',
+  practice: 'M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18',
+  assessment: 'M5 3h14v18H5z M8 8l2 2 4-4 M8 15h8',
+  mastery: 'M7 3h10v7a5 5 0 0 1-10 0z M7 5H3v3q0 4 5 4 M17 5h4v3q0 4-5 4 M12 15v5 M7 21h10',
+  progress: 'M3 21h18 M6 18v-6 M12 18V8 M18 18V3',
+  review: 'M20 8a8 8 0 1 0 0 8 M20 3v5h-5',
+  target: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20 M12 7a5 5 0 1 0 0 10a5 5 0 1 0 0-10 M12 12h.01',
+  profile: 'M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8 M4 21v-2a8 8 0 0 1 16 0v2',
+  trash: 'M4 7h16 M9 7V4h6v3 M6 7l1 14h10l1-14 M10 11v6 M14 11v6',
+  archive: 'M3 4h18v4H3z M5 8v12h14V8 M10 12h4',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4',
+};
+const svgIcon = (name, size = 20) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${BRAND_ICONS[name]}"/></svg>`;
+// an inline icon node; `name` not in the set (an emoji) is shown as text, so callers can mix both
+function icon(name, size = 20) {
+  const s = el('span', { class: 'ico' });
+  if (BRAND_ICONS[name]) s.innerHTML = svgIcon(name, size); else s.textContent = name;
+  return s;
+}
+
+// Aura, the mascot: a small round avatar for a mood (teaching, thinking, evaluating, celebrating, challenging)
+const AURA_ALT = { teaching: 'Aura, your tutor', thinking: 'Aura is thinking', evaluating: 'Aura is checking your answer',
+  celebrating: 'Aura is celebrating', challenging: 'Aura has a challenge for you' };
+function aura(mood = 'teaching', size = 32) {
+  return el('img', { class: `aura aura-${mood}`, src: `/brand/aura/${mood}.png`, alt: AURA_ALT[mood], width: size, height: size });
+}
+// "Thinking…" with Aura, shown while a reply is on its way
+const auraStatus = (mood, label) => el('div', { class: 'aura-status' }, aura(mood, 30), el('span', { class: 'muted' }, label));
+function setAura(img, mood) { img.src = `/brand/aura/${mood}.png`; img.alt = AURA_ALT[mood]; img.className = `aura aura-${mood}`; }
+
 const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';
 
 const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s tokens. Ask the admin for more.';

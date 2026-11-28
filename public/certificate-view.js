@@ -12,7 +12,7 @@ async function showCertificate(courses, runId) {
   const sheet = el('section', { class: 'certificate' },
     el('div', { class: 'cert-frame' },
       el('div', { class: 'cert-seal', ariaHidden: 'true' }, '★'),
-      el('p', { class: 'cert-kicker' }, 'AI Tutor'),
+      el('p', { class: 'cert-kicker' }, 'Maestrivo'),
       el('h1', { class: 'cert-title' }, 'Certificate of Completion'),
       el('p', { class: 'cert-line' }, 'This certifies that'),
       el('p', { class: 'cert-name' }, c.learner),
@@ -25,8 +25,10 @@ async function showCertificate(courses, runId) {
     pointList('Stronger points', c.strengths, 'Not enough graded work yet to show strong points.', 'strong'),
     pointList('Points to work on', c.weaknesses, 'Nothing stands out. Well done.', 'weak'));
   return [el('a', { class: 'back-link no-print', href: '#/my' }, '← My courses'),
-    el('div', { class: 'cert-tools no-print' }, el('button', { class: 'primary', onclick: () => window.print() }, 'Print')),
+    el('div', { class: 'cert-tools no-print' },
+      el('div', { class: 'cert-congrats' }, aura('celebrating', 56), el('div', {}, el('strong', {}, `Congratulations, ${c.learner}!`), el('p', { class: 'muted' }, 'You completed this course.'))),
+      el('button', { class: 'primary', onclick: () => window.print() }, 'Print')),
     sheet, lists];
 }
 
-const certificateBtn = (eid) => el('button', { class: 'certificate-btn', onclick: () => { location.hash = `#/certificate/${eid}`; } }, 'Certificate');
+const certificateBtn = (eid) => el('button', { class: 'certificate-btn', onclick: () => { location.hash = `#/certificate/${eid}`; } }, icon('mastery', 15), ' Certificate');
