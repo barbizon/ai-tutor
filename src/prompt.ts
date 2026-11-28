@@ -148,7 +148,7 @@ function stepBlock(step: Step, variant: string | null, open = true): string {
 export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, step: Step, variant: string | null): string {
   const item = course.items.find((i) => i.id === thread.itemId)!;
   const attempts = readAttempts(p.id);
-  const rubricIds = attempts.filter((a) => a.type === 'rubric' && a.gateId === item.id && a.stepId === step.id).map((a) => a.assessmentId);
+  const rubricIds = attempts.flatMap((a) => a.type === 'rubric' && a.gateId === item.id && a.stepId === step.id ? [a.assessmentId] : []);
   const answered = attempts.some((a) => (a.type === 'step' && a.itemId === item.id && a.stepId === step.id)
     || (a.type === 'grade' && rubricIds.includes(a.assessmentId)));
   const showKey = answered || (thread.mode !== 'ask' && thread.mode !== 'explain');
