@@ -2,8 +2,8 @@
 // keep the tutor's single line breaks (e.g. A/B/C/D options on separate lines)
 marked.use({ breaks: true });
 const TOOL_LABELS = {
-  publish_rubric: 'rubric published', record_grade: 'grade recorded', correct_grade: 'grade corrected',
-  advance: 'position checked', save_checkpoint: 'checkpoint saved', note_learner: 'note saved', read_course: 'course file read',
+  publish_rubric: 'grading criteria shown', record_grade: 'grade recorded', correct_grade: 'grade corrected',
+  advance: 'progress checked', save_checkpoint: 'progress saved', note_learner: 'note saved', read_course: 'course material read',
 };
 
 // passed | current | open for every item. Ungated lessons count as passed once the learner moved past them.
@@ -103,8 +103,8 @@ function recordView(data, back) {
   const section = (title, ...kids) => el('section', { class: 'rec-section' }, el('h3', {}, title), ...kids);
   const parts = [el('div', { class: 'rec-head' },
     el('h2', {}, data.item.title.replace(': ', ' · ')),
-    data.item.kind === 'exam' && chip('exam'),
-    el('button', { onclick: back }, 'Back to current lesson'))];
+    data.item.kind === 'exam' && chip('Exam'),
+    el('button', { onclick: back }, 'Back to the current lesson'))];
   if (data.recap) parts.push(el('div', { class: 'rec-recap' }, el('strong', {}, 'Recap'), el('p', {}, data.recap)));
   if (data.keyTerms.length) parts.push(section('Key terms', el('div', { class: 'chips' }, ...data.keyTerms.map((t) => chip(t)))));
   if (data.grades.length) {
@@ -112,7 +112,7 @@ function recordView(data, back) {
       el('div', { class: 'rec-grade-head' },
         el('strong', {}, `Attempt ${g.attempt}`), el('span', { class: 'kind-tag' }, g.kind),
         el('span', { class: g.passed ? 'ok' : 'bad' }, `${g.total}/100 · ${g.passed ? 'passed' : 'not passed'}`),
-        g.critical && el('span', { class: 'bad' }, 'critical misconception')),
+        g.critical && el('span', { class: 'bad' }, 'critical misunderstanding')),
       el('table', { class: 'rec-table' }, ...g.items.map((i) => el('tr', {},
         el('td', {}, i.name),
         el('td', { class: 'num' }, `${i.earned}/${i.max}`),
@@ -139,7 +139,7 @@ async function showConsole(id, startItem = null) {
   const scroll = el('div', { class: 'scroll' });
   const input = el('textarea', { rows: 1, placeholder: ps ? 'Ask about this step…' : 'Type your answer. Enter sends, Shift+Enter adds a line.' });
   const draftKey = `ai-tutor.draft.${id}`;
-  const expandBtn = el('button', { class: 'expand-btn', title: 'Open editor', ariaLabel: 'Open editor', onclick: () => openEditor() }, '⤢');
+  const expandBtn = el('button', { class: 'expand-btn', title: 'Open a larger editor', ariaLabel: 'Open a larger editor', onclick: () => openEditor() }, '⤢');
   let syncEditor = () => {};
   document.querySelector('.editor-overlay')?.remove();
   const side = el('div', { class: 'side' });
@@ -216,16 +216,16 @@ async function showConsole(id, startItem = null) {
     const title = (itemId) => course_item(itemId)?.title.replace(': ', ' · ') ?? '';
     const list = el('ul', { class: 'later' }, ...(ps.later.length
       ? ps.later.map((q) => el('li', {}, el('div', {}, q.text), el('div', { class: 'muted later-from' }, title(q.itemId))))
-      : [el('li', { class: 'muted' }, 'Nothing parked yet')]));
-    const railIcon = el('div', { class: 'rail-later', title: ps.later.length ? `Later: ${ps.later.map((q) => q.text).join(' | ')}` : 'Later: nothing parked' },
+      : [el('li', { class: 'muted' }, 'Nothing saved yet')]));
+    const railIcon = el('div', { class: 'rail-later', title: ps.later.length ? `Saved for later: ${ps.later.map((q) => q.text).join(' | ')}` : 'Saved for later: nothing yet' },
       icon('review', 18), ps.later.length ? el('span', { class: 'badge' }, String(ps.later.length)) : null);
-    return [el('h3', { class: 'later-h' }, 'Later'), list, railIcon];
+    return [el('h3', { class: 'later-h' }, 'Saved for later'), list, railIcon];
   }
   const course_item = (itemId) => detail.course.items.find((i) => i.id === itemId);
 
   // header for steps mode: where the learner is in the lesson, and the gate
   function playerStepper() {
-    const gate = ps.gate === 'passed' ? 'Gate passed' : ps.gate === 'open' ? `Gate open · need ${detail.enrollment.passMark}` : '';
+    const gate = ps.gate === 'passed' ? 'Assessment passed' : ps.gate === 'open' ? `Must pass · need ${detail.enrollment.passMark}` : '';
     return el('div', { class: 'stepper' },
       el('strong', { class: 'step-count' }, `Step ${ps.index + 1} of ${ps.steps.length}`),
       gate && el('span', { class: `stage-note gate ${ps.gate}` }, gate));
@@ -252,21 +252,21 @@ async function showConsole(id, startItem = null) {
   // header chips: settings, token use, last scores
   function topTools() {
     const { course, enrollment: en, scores } = detail;
-    const settings = el('button', { class: 'tool-chip', title: 'Change the pass mark',
-      onclick: () => showSetup({ ...course, enrollment: en }) }, `Pass ${en.passMark} ✎`);
+    const settings = el('button', { class: 'tool-chip', title: 'Change the pass mark for this course',
+      onclick: () => showSetup({ ...course, enrollment: en }) }, `Pass mark ${en.passMark} ✎`);
     // the whole course so far, every session (new input + output, as the monthly allowance counts them)
     const t = en.tokens;
     const tokens = el('span', { class: 'tool-chip static',
-      title: `This course so far: ${compact(t.input)} new input + ${compact(t.output)} output. Also ${compact(t.cached ?? 0)} cached input (cheap, not counted).${lastTurn ? ` Last reply: +${compact(lastTurn)}.` : ''}` },
-      `${compact(t.input + t.output)} tokens in this course${lastTurn ? ` · last +${compact(lastTurn)}` : ''}`);
-    const sc = el('button', { class: 'tool-chip', title: 'Last scores', 'aria-haspopup': 'true',
+      title: `AI used in this course so far: ${compact(t.input)} new input + ${compact(t.output)} output tokens. Also ${compact(t.cached ?? 0)} cached input (cheap, not counted in your allowance).${lastTurn ? ` Last reply: +${compact(lastTurn)}.` : ''}` },
+      `${compact(t.input + t.output)} AI tokens used here${lastTurn ? ` · last +${compact(lastTurn)}` : ''}`);
+    const sc = el('button', { class: 'tool-chip', title: 'Your latest scores', 'aria-haspopup': 'true',
       onclick: (ev) => { ev.stopPropagation(); if (document.getElementById('scores-pop')) closeScores(); else openScores(sc); } },
       `Scores ${scores.length}`);
     const rate = el('span', { class: 'rate', title: 'Rate this course' }, starPicker(course.rating.mine, async (n) => {
       course.rating = await api(`/courses/${course.id}/rating`, 'POST', { stars: n });
       renderTop();
     }));
-    const note = el('button', { class: 'tool-chip', title: 'Leave a comment on this part for the course author', onclick: openComment }, '💬 Comment');
+    const note = el('button', { class: 'tool-chip', title: 'Leave a comment about this lesson for the course author', onclick: openComment }, '💬 Comment');
     const review = detail.reviewCount > 0 && el('button', { class: 'tool-chip', title: 'Go over the questions you got wrong', onclick: () => { location.hash = `#/review/${id}`; } }, icon('review', 14), ` Review mistakes (${detail.reviewCount})`);
     const cert = detail.enrollment.position === 'completed' && el('button', { class: 'tool-chip', title: 'Your certificate and strong points', onclick: () => { location.hash = `#/certificate/${id}`; } }, icon('mastery', 14), ' Certificate');
     const study = el('button', { class: 'tool-chip', title: 'Every time you studied this course', 'aria-haspopup': 'true',
@@ -305,7 +305,7 @@ async function showConsole(id, startItem = null) {
         el('strong', {}, `${s.total}/100`)));
     }
     if (!detail.scores.length) list.append(el('li', { class: 'muted' }, 'No scores yet'));
-    showPop(anchor, el('div', { class: 'pop', id: 'scores-pop' }, el('h3', {}, 'Last scores'), list));
+    showPop(anchor, el('div', { class: 'pop', id: 'scores-pop' }, el('h3', {}, 'Latest scores'), list));
   }
 
   // "My study time": totals and every study period of this course, fetched when opened
@@ -537,7 +537,7 @@ async function showConsole(id, startItem = null) {
       reload: () => showConsole(id),
     }, ps);
     chat.append(scroll, el('div', { class: 'inputbar' }, input,
-      el('button', { class: 'expand-btn', title: 'Open editor', ariaLabel: 'Open editor', onclick: () => openEditor({ onSend: pane.ask }) }, '⤢')));
+      el('button', { class: 'expand-btn', title: 'Open a larger editor', ariaLabel: 'Open a larger editor', onclick: () => openEditor({ onSend: pane.ask }) }, '⤢')));
   } else {
     for (const m of detail.messages) scroll.append(messageEl(m));
     chat.append(scroll, el('div', { class: 'inputbar' }, input, expandBtn));

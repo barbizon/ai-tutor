@@ -4,7 +4,7 @@ const inCatalog = (c) => !c.archived && c.visible;
 const archivedMine = (courses) => courses.filter((c) => c.archived && c.canEdit);
 const liveRuns = (c) => c.runs.filter((r) => !r.binnedAt);
 const binRuns = (c) => c.runs.filter((r) => r.binnedAt);   // runs come oldest first
-const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
+const runLabel = (r) => `Take ${r.runNumber} · started ${new Date(r.startedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`;
 
 // the navigation shared by every catalog-style screen (and the builder's full-height page)
 function navSidebar(active, courses) {
@@ -55,7 +55,7 @@ function userBlock() {
   const out = el('button', { class: 'logoff', title: 'Log off', ariaLabel: 'Log off', onclick: logOff },
     el('span', { class: 'logoff-icon' }), el('span', { class: 'logoff-label' }, 'Log off'));
   out.firstChild.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>';
-  const who = el('button', { class: 'user-btn', title: `${currentUser.name} · ${currentUser.email}`, ariaLabel: 'Account and company menu', onclick: () => openUserMenu(who) },
+  const who = el('button', { class: 'user-btn', title: `${currentUser.name} · ${currentUser.email}`, ariaLabel: 'Account and team menu', onclick: () => openUserMenu(who) },
     el('div', { class: 'user-avatar' }, currentUser.name.trim().charAt(0).toUpperCase()),
     el('div', { class: 'user-text' }, el('strong', {}, currentUser.name), el('span', { class: 'muted' }, currentUser.email)));
   return el('div', { class: 'sb-user' }, who,
@@ -65,7 +65,7 @@ function userBlock() {
 
 // courses being written in the background: a live count on the Course builder link, hidden when none
 function runningBadge() {
-  const badge = el('span', { class: 'badge running', hidden: true, title: 'Courses being written now' });
+  const badge = el('span', { class: 'badge running', hidden: true, title: 'Courses the AI is writing now' });
   const refresh = async () => {
     if (!badge.isConnected && badge.dataset.seen) return;          // the sidebar was replaced: stop polling
     badge.dataset.seen = '1';
@@ -141,7 +141,7 @@ function statTile(label, value, sub) {
 }
 
 function ring(pct, color) {
-  const r = el('div', { class: 'ring', title: `${pct}% passed` }, el('span', {}, pct + '%'));
+  const r = el('div', { class: 'ring', title: `${pct}% of the course passed` }, el('span', {}, pct + '%'));
   r.style.setProperty('--pct', pct + '%');
   r.style.setProperty('--course', color);
   return r;
@@ -162,10 +162,10 @@ function rubricChips(latest) {
     el('span', { class: 'rchip' + (i.earned / i.max < 0.75 ? ' low' : '') }, `${i.name} ${i.earned}/${i.max}`)));
 }
 
-const STATUS_LABEL = { passed: 'Passed', retest: 'Retest', 'in-progress': 'In progress', 'not-started': 'Not started' };
+const STATUS_LABEL = { passed: 'Passed', retest: 'Try again', 'in-progress': 'In progress', 'not-started': 'Not started' };
 
 function gradesTable(c) {
-  const head = el('div', { class: 'grow ghead' }, ...['Item', 'Attempts', 'Latest score', 'Breakdown', 'Best', 'Status'].map((t) => el('span', {}, t)));
+  const head = el('div', { class: 'grow ghead' }, ...['Lesson', 'Attempts', 'Latest score', 'Score breakdown', 'Best', 'Status'].map((t) => el('span', {}, t)));
   const rows = c.grades.map((g) => {
     const row = el('div', { class: 'grow' },
       el('span', { class: 'g-title' }, g.title.replace(': ', ' — ')),
@@ -192,12 +192,12 @@ function dashCard(c, full, reload) {
   const head = el('header', { class: 'dash-head' },
     el('a', { class: 'dash-icon plain-link', href: `#/course/${c.id}`, title: 'Syllabus' }, c.icon),
     el('div', { class: 'dash-title' }, el('h2', {}, el('a', { class: 'plain-link', href: `#/course/${c.id}` }, c.title), c.runCount > 1 && el('span', { class: 'run-label' }, runLabel(c))),
-      el('div', { class: 'chips' }, chip(`Pass mark ${c.passMark}`), chip(`${c.passed} of ${c.gated} gates`), chip(`Active ${timeAgo(c.lastActivityAt)}`))),
+      el('div', { class: 'chips' }, chip(`Pass mark ${c.passMark}`), chip(`${c.passed} of ${c.gated} assessments`), chip(`Active ${timeAgo(c.lastActivityAt)}`))),
     ring(c.percent, c.color),
     el('div', { class: 'dash-actions' }, continueBtn(c.id), c.reviewCount > 0 && reviewBtn(c.id, c.reviewCount), c.completed && certificateBtn(c.id), menu([
-      ['Settings', () => showSetup({ ...course, enrollment: { id: c.id, passMark: c.passMark, engine: c.engine } })],
-      ['Download my data', () => downloadProgress(c.id)],
-      ['Move to recycle bin', async () => { await api(`/enrollments/${c.id}/bin`, 'POST'); reload(); }],
+      ['Change pass mark', () => showSetup({ ...course, enrollment: { id: c.id, passMark: c.passMark, engine: c.engine } })],
+      ['Download my progress', () => downloadProgress(c.id)],
+      ['Move to Recycle bin', async () => { await api(`/enrollments/${c.id}/bin`, 'POST'); reload(); }],
     ])));
   const node = el('article', { class: 'dash-card' }, head, where,
     el('section', {}, el('h3', {}, 'Grades'), gradesTable(c)));
@@ -214,7 +214,7 @@ function assignedSection(courses) {
     if (!c || (run && !run.positionTitle)) return [];      // gone, or completed
     const body = run ? [...progressBlock(run)] : [el('p', { class: 'desc' }, c.description), el('div', { class: 'chips' }, chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`))];
     return [card(c, { badge: el('span', { class: 'ribbon assigned' }, run ? 'In progress' : 'Not started'), body, link: true,
-      actions: [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')] })];
+      actions: [run ? continueBtn(run.id) : el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start course')] })];
   });
   return cards.length ? el('section', { class: 'assigned-section' },
     el('h2', { class: 'section-title' }, `Assigned by ${currentBusiness.name}`), el('div', { class: 'grid' }, ...cards)) : '';
@@ -225,15 +225,15 @@ async function showMy(courses, reload) {
   const s = dash.summary;
   const strip = el('div', { class: 'stats' },
     statTile('Courses in progress', String(s.coursesInProgress)),
-    statTile('Gates passed', `${s.gatesPassed} / ${s.gatesTotal}`),
+    statTile('Assessments passed', `${s.gatesPassed} / ${s.gatesTotal}`),
     statTile('Average score', s.averageScore === null ? '—' : String(s.averageScore), 'latest assessments'),
     statTile('Last active', s.lastActivityAt ? timeAgo(s.lastActivityAt) : '—'));
   const list = el('div', { class: 'dash-list' }, ...dash.courses.map((c) => dashCard(c, courses, reload)));
   const assigned = assignedSection(courses);
   const upload = el('button', { class: 'upload-progress', onclick: () => uploadProgress(null) }, 'Upload progress');
   return [header('My courses', 'Pick up where you left off.'), el('div', { class: 'page-tools' }, upload), assigned,
-    dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('course', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
-      el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse all courses'))];
+    dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('course', 'Nothing on your list yet', 'Browse All courses and start your first one.',
+      el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse All courses'))];
 }
 
 const CATEGORY_KEY = 'ai-tutor.category-filter';
@@ -245,12 +245,12 @@ const ownerLine = (c) => c.owner ? el('p', { class: 'by' }, `by ${c.mine ? 'you'
 function stepsButton(c, stepJobs) {
   const job = c.canEdit ? stepJobs.find((b) => b.courseId === c.id) : null;
   if (job) {
-    const label = job.phase === 'review' ? 'Steps ready to review →'
-      : job.phase === 'stopped' ? `Steps paused (${job.progress.done}/${job.progress.total}) →`
-      : `Steps being written… ${job.progress.done}/${job.progress.total} →`;
+    const label = job.phase === 'review' ? 'Written steps ready to review →'
+      : job.phase === 'stopped' ? `Writing steps paused (${job.progress.done}/${job.progress.total}) →`
+      : `Writing steps… ${job.progress.done}/${job.progress.total} →`;
     return el('button', { class: 'fill-steps', onclick: () => { location.hash = `#/builder/${job.id}`; } }, label);
   }
-  return c.canEdit && c.missingSteps > 0 ? el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Add missing steps (${c.missingSteps})`) : null;
+  return c.canEdit && c.missingSteps > 0 ? el('button', { class: 'fill-steps', onclick: () => fillStepsDialog(c) }, `Write steps for ${c.missingSteps} lesson${c.missingSteps === 1 ? '' : 's'}`) : null;
 }
 
 async function showAll(courses, reload) {
@@ -280,10 +280,10 @@ async function showAll(courses, reload) {
   }
   for (const c of courses.filter(inCatalog)) {
     const live = liveRuns(c), binned = binRuns(c);
-    let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
+    let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start course')];
     if (live.length) {
-      badge = el('span', { class: 'ribbon' }, '✓ On my list');
-      actions = [continueBtn(live.at(-1).id), iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c))];
+      badge = el('span', { class: 'ribbon' }, '✓ In My courses');
+      actions = [continueBtn(live.at(-1).id), iconBtn(ICONS.restart, 'Start over (your current progress is kept)', () => showSetup(c))];
     } else if (binned.length) {
       badge = el('span', { class: 'ribbon bin' }, 'In recycle bin');
       actions = [restoreBtn(binned.at(-1).id, reload)];
@@ -295,7 +295,7 @@ async function showAll(courses, reload) {
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
-        el('div', { class: 'chips' }, c.team && chip('Team', 'role'), c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
+        el('div', { class: 'chips' }, c.team && chip('Team course', 'role'), c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
       actions, link: true,
     }));
     grid.lastChild.dataset.category = c.category;
@@ -303,7 +303,7 @@ async function showAll(courses, reload) {
   draw();
   return [header('All courses', 'Everything you can learn here.'),
     categories.length >= 2 ? filters : '',
-    courses.some(inCatalog) ? grid :  empty('book', 'No courses yet', 'Add one under courses/ and it will show up here.')];
+    courses.some(inCatalog) ? grid :  empty('book', 'No courses yet', 'Courses created in the Course builder will show up here.')];
 }
 
 async function showBin(courses, reload) {
@@ -312,7 +312,7 @@ async function showBin(courses, reload) {
   for (const { c, r } of binned) {
     grid.append(card(c, {
       label: runLabel(r),
-      body: [...progressBlock(r), el('div', { class: 'chips' }, chip(`Binned ${timeAgo(r.binnedAt)}`))],
+      body: [...progressBlock(r), el('div', { class: 'chips' }, chip(`Moved to the bin ${timeAgo(r.binnedAt)}`))],
       actions: [restoreBtn(r.id, reload), el('button', { class: 'danger-text', onclick: async () => {
         const ok = await confirmModal({ title: 'Delete forever?', action: 'Delete forever', danger: true,
           text: `"${c.title}" (${runLabel(r)}) and all of its progress, scores and messages will be permanently removed. This cannot be undone.` });
@@ -320,7 +320,7 @@ async function showBin(courses, reload) {
       } }, 'Delete forever')],
     }));
   }
-  return [header('Recycle bin', 'Binned courses keep all their progress until you delete them.'),
+  return [header('Recycle bin', 'Courses in the bin keep their progress until you delete them.'),
     binned.length ? grid : empty('trash', 'The bin is empty', 'Courses you move here keep their progress and can be restored any time.')];
 }
 
@@ -396,5 +396,5 @@ async function showStart(courses, courseId, runId) {
     el('div', { class: 'start-scale muted' }, el('span', {}, '50%'), el('span', {}, '100%')),
     word, err, go);
   card.style.setProperty('--course', course.color);
-  return [el('a', { class: 'back-link', href: run ? `#/run/${run.id}` : `#/course/${course.id}` }, run ? '← Back to the course' : '← Syllabus'), card];
+  return [el('a', { class: 'back-link', href: run ? `#/run/${run.id}` : `#/course/${course.id}` }, run ? '← Back to my course' : '← Syllabus'), card];
 }

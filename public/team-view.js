@@ -30,23 +30,23 @@ function openUserMenu(anchor) {
   const pop = el('div', { class: 'user-pop', id: 'user-pop' });
   if (currentBusiness) {
     pop.append(el('p', { class: 'pop-title' }, currentBusiness.name),
-      el('p', { class: 'muted pop-sub' }, currentBusiness.role === 'admin' ? 'You are a Team Admin of this company.' : 'You are a member of this company.'),
+      el('p', { class: 'muted pop-sub' }, currentBusiness.role === 'admin' ? 'You are a Team admin of this team.' : 'You are a member of this team.'),
       el('button', { class: 'danger-text pop-leave', onclick: async () => {
         close();
-        const ok = await confirmModal({ title: `Leave ${currentBusiness.name}?`, action: 'Leave', danger: true,
-          text: 'You keep your own courses and progress. The company no longer sees your progress and its assigned courses leave your list.' });
+        const ok = await confirmModal({ title: `Leave ${currentBusiness.name}?`, action: 'Leave team', danger: true,
+          text: 'You keep your own courses and progress. The team no longer sees your progress and its assigned courses leave your list.' });
         if (!ok) return;
         try { await api('/business/leave', 'POST'); route(); } catch (x) { notice('You cannot leave yet', x.message); }
-      } }, `Leave ${currentBusiness.name}`));
+      } }, 'Leave team'));
   } else {
     const code = el('input', { type: 'text', placeholder: 'XXXX-XXXX', autocomplete: 'off', spellcheck: false });
-    const name = el('input', { type: 'text', placeholder: 'Company name', maxLength: 60 });
+    const name = el('input', { type: 'text', placeholder: 'Team name', maxLength: 60 });
     pop.append(
       el('form', { class: 'pop-form', onsubmit: (ev) => { ev.preventDefault(); run(() => api('/business/join', 'POST', { code: code.value })); } },
-        el('h3', {}, 'Join a company'), el('p', { class: 'muted pop-sub' }, 'Ask your admin for the invite code.'),
+        el('h3', {}, 'Join a team'), el('p', { class: 'muted pop-sub' }, 'Ask your Team admin for the invite code.'),
         el('div', { class: 'pop-row' }, code, el('button', { class: 'primary', type: 'submit' }, 'Join'))),
       el('form', { class: 'pop-form', onsubmit: (ev) => { ev.preventDefault(); if (name.value.trim()) run(() => api('/business', 'POST', { name: name.value })); } },
-        el('h3', {}, 'Create a company'), el('p', { class: 'muted pop-sub' }, 'See your team’s progress and assign courses.'),
+        el('h3', {}, 'Create a team'), el('p', { class: 'muted pop-sub' }, 'See your team’s progress and assign courses.'),
         el('div', { class: 'pop-row' }, name, el('button', { type: 'submit' }, 'Create'))));
   }
   pop.append(err);
@@ -86,7 +86,7 @@ function assignDialog(allCourses, assigned, reload) {
     return el('label', { class: 'pick-row' }, box, el('span', { class: 'pick-icon' }, c.icon), el('span', { class: 'pick-text' }, el('strong', {}, c.title), el('span', { class: 'muted' }, c.category || `${c.itemCount} lessons`)));
   }));
   const close = openModal(el('div', { class: 'assign' },
-    el('h2', {}, 'Assign courses'), el('p', { class: 'muted' }, 'Members see these at the top of My courses.'), courses.length ? list : el('p', { class: 'muted' }, 'Your team has no courses yet. A Team Author creates them in the Course builder.'), err,
+    el('h2', {}, 'Assign courses'), el('p', { class: 'muted' }, 'Members see these at the top of My courses.'), courses.length ? list : el('p', { class: 'muted' }, 'Your team has no courses yet. A Team author creates them in the Course builder.'), err,
     el('div', { class: 'modal-actions' }, el('button', { onclick: () => close() }, 'Cancel'),
       el('button', { class: 'primary', onclick: async () => {
         try { await api('/business/assigned', 'PUT', { courseIds: [...picked] }); close(); reload(); } catch (x) { err.textContent = x.message; }
@@ -119,8 +119,8 @@ function permsCell(m, ctx, reload) {
 function memberRow(m, team, reload, ctx) {
   const actions = [];
   if (!ctx.admin && m.userId !== currentUser.id) {
-    actions.push(['Remove from company', async () => {
-      const ok = await confirmModal({ title: `Remove ${m.name}?`, action: 'Remove', danger: true,
+    actions.push(['Remove from team', async () => {
+      const ok = await confirmModal({ title: `Remove ${m.name}?`, action: 'Remove from team', danger: true,
         text: `${m.name} leaves ${currentBusiness.name}. Their account and progress stay theirs, you just stop seeing them.` });
       if (ok) { await api(`/business/members/${m.userId}/remove`, 'POST'); reload(); }
     }]);
@@ -128,7 +128,7 @@ function memberRow(m, team, reload, ctx) {
   const td = (label, ...kids) => { const c = el('td', {}, ...kids); c.dataset.label = label; return c; };
   // the courses: an icon with how many; a click opens a line per course under the member
   const details = el('tr', { class: 'member-courses', hidden: true },
-    el('td', { colSpan: 8 + team.assigned.length }, el('div', { class: 'member-course-list' }, ...m.courses.map((c) => el('div', { class: 'member-course' },
+    el('td', { colSpan: 7 + team.assigned.length }, el('div', { class: 'member-course-list' }, ...m.courses.map((c) => el('div', { class: 'member-course' },
       el('span', { class: 'mc-icon' }, c.icon),
       el('span', { class: 'lesson-cell mc-title' }, el('strong', { title: c.title }, c.title), el('span', { class: 'muted' }, c.lesson.replace(': ', ' — '))),
       el('span', { class: 'mc-stat' }, miniProgress(c.percent)),
@@ -146,8 +146,7 @@ function memberRow(m, team, reload, ctx) {
       el('span', { class: 'muted member-email' }, m.email))),
     td('Courses', coursesBtn),
     td('Progress', m.runs ? miniProgress(m.progress) : el('span', { class: 'muted' }, '—')),
-    td('Avg grade', dash(m.averageGrade)),
-    td('Time on screen', fmtTime(m.timeOnScreen)),
+    td('Average grade', dash(m.averageGrade)),
     td('Last active', when(m.lastActive)),
     ...team.assigned.map((a, i) => td(a.title, courseCell(m.assigned[i]))),
     td('Permissions', permsCell(m, ctx, reload)),
@@ -158,7 +157,7 @@ function memberRow(m, team, reload, ctx) {
 
 // companyId: a platform admin looking at that company (read-only, through /admin/companies); otherwise the caller's own company
 async function showTeam(courses, userId, companyId) {
-  if (!companyId && currentBusiness?.role !== 'admin') throw new Error('Only company admins can open this page.');
+  if (!companyId && currentBusiness?.role !== 'admin') throw new Error('Only Team admins can open this page.');
   const ctx = companyId ? { admin: true, api: `/admin/companies/${companyId}`, href: `#/team/c/${companyId}` } : { api: '/business', href: '#/team' };
   return userId ? showMember(userId, ctx) : showTeamHome(courses, ctx);
 }
@@ -170,13 +169,13 @@ async function showTeamHome(courses, ctx) {
   const s = team.summary;
   const copy = el('button', { onclick: () => copyCode(copy, b.inviteCode) }, 'Copy');
   const fresh = ctx.admin ? '' : el('button', { class: 'danger-text', onclick: async () => {
-    const ok = await confirmModal({ title: 'Make a new invite code?', action: 'New code', danger: true,
-      text: 'The current code stops working at once. People already in the company stay.' });
+    const ok = await confirmModal({ title: 'Make a new invite code?', action: 'New invite code', danger: true,
+      text: 'The current code stops working at once. People already in the team stay.' });
     if (ok) { await api('/business/invite/reset', 'POST'); reload(); }
-  } }, 'New code');
+  } }, 'New invite code');
   const invite = el('section', { class: 'panel invite' },
     el('div', {}, el('span', { class: 'stat-label' }, 'Invite code'), el('div', { class: 'invite-code' }, b.inviteCode)),
-    el('p', { class: 'muted invite-hint' }, 'Share it. People enter it on the Welcome page or from the menu under their name.'),
+    el('p', { class: 'muted invite-hint' }, 'Share this code. New members enter it on the sign-in page or in the menu under their name.'),
     el('div', { class: 'invite-actions' }, copy, fresh));
   const tiles = el('div', { class: 'stats' },
     statTile('Members', String(s.members)), statTile('Active this week', String(s.activeThisWeek)),
@@ -187,7 +186,7 @@ async function showTeamHome(courses, ctx) {
     team.assigned.length
       ? el('div', { class: 'chips assigned-chips' }, ...team.assigned.map((a) => chip(a.title)))
       : el('p', { class: 'muted' }, 'Nothing assigned yet. Members will see assigned courses at the top of My courses.'));
-  const heads = ['Member', 'Courses', 'Progress', 'Avg grade', 'Time on screen', 'Last active', ...team.assigned.map((a) => a.title), 'Permissions', ''];
+  const heads = ['Member', 'Courses', 'Progress', 'Average grade', 'Last active', ...team.assigned.map((a) => a.title), 'Permissions', ''];
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.flatMap((m) => memberRow(m, team, reload, ctx))));
@@ -199,20 +198,20 @@ async function showTeamHome(courses, ctx) {
 function memberRun(r) {
   const gates = r.gates.length
     ? el('ul', { class: 'gate-list' }, ...r.gates.map((g) => el('li', {}, el('span', {}, '✓ ', g.title.replace(': ', ' — ')), el('strong', {}, String(g.score)))))
-    : el('p', { class: 'muted' }, 'No gates passed yet.');
+    : el('p', { class: 'muted' }, 'No assessments passed yet.');
   const recaps = r.recaps.length
     ? el('div', { class: 'recap-list' }, ...r.recaps.map((x) => el('div', { class: 'recap' }, el('strong', {}, x.title.replace(': ', ' — ')), el('p', {}, x.text))))
     : el('p', { class: 'muted' }, 'No recaps yet.');
   const node = el('article', { class: 'dash-card member-run' },
     el('header', { class: 'dash-head' },
       el('div', { class: 'dash-icon' }, r.icon),
-      el('div', { class: 'dash-title' }, el('h2', {}, r.title, r.runCount > 1 && el('span', { class: 'run-label' }, `Run ${r.runNumber}`)),
+      el('div', { class: 'dash-title' }, el('h2', {}, r.title, r.runCount > 1 && el('span', { class: 'run-label' }, `Take ${r.runNumber}`)),
         el('div', { class: 'chips' }, chip(`Pass mark ${r.passMark}`), chip(`On screen ${fmtTime(r.timeOnScreen)}`), chip(`Active ${when(r.lastActive)}`))),
       ring(r.percent, r.color)),
     el('section', {}, el('h3', {}, 'Progress'), progressBar(r.passed, r.gated),
       el('p', { class: 'where-at' }, el('strong', {}, r.completed ? 'Completed' : (r.position.title ?? '').replace(': ', ' — ')),
         r.position.moduleTitle && !r.completed && el('span', { class: 'muted' }, ` · ${r.position.moduleTitle}`))),
-    el('section', {}, el('h3', {}, 'Gates passed'), gates),
+    el('section', {}, el('h3', {}, 'Assessments passed'), gates),
     el('section', {}, el('h3', {}, 'Recaps'), recaps));
   node.style.setProperty('--course', r.color);
   return node;
@@ -233,9 +232,9 @@ function memberStudy(d) {
 async function showMember(userId, ctx) {
   const d = await api(`${ctx.api}/members/${userId}`);
   const m = d.member;
-  return [el('a', { class: 'back-link', href: ctx.href }, ctx.admin ? `← ${d.company.name}` : '← Team'),
+  return [el('a', { class: 'back-link', href: ctx.href }, ctx.admin ? `← ${d.company.name}` : '← My Team'),
     el('header', { class: 'page-head member-head' }, el('div', { class: 'user-avatar big' }, m.name.trim().charAt(0).toUpperCase()),
-      el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Team Admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
+      el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Team admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
     d.runs.length && memberStudy(d),
     d.runs.length ? el('div', { class: 'dash-list' }, ...d.runs.map(memberRun)) : empty('course', 'No courses started', `${m.name} has not started a course yet.`)];
 }

@@ -27,7 +27,7 @@ function allowanceModal(u) {
   const err = el('div', { class: 'error' });
   const save = async (allowance) => { try { await api(`/admin/users/${u.id}/tokens`, 'POST', { allowance }); close(); route(); } catch (x) { err.textContent = x.message; } };
   const close = openModal(el('form', { onsubmit: (ev) => { ev.preventDefault(); if (input.value !== '') save(Number(input.value)); } },
-    el('h2', {}, `Token allowance: ${u.name}`), el('label', {}, 'Tokens per month', input), err,
+    el('h2', {}, `AI allowance: ${u.name}`), el('label', {}, 'Tokens per month (AI usage)', input), err,
     el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => save(null) }, 'Use default'),
       el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save'))));
 }
@@ -52,8 +52,8 @@ function limitsModal(u) {
 // "3 courses", "3 courses · 1 to create", "—" without limits
 function limitsText(u) {
   const parts = [];
-  if (u.courseLimit !== null && !u.admin) parts.push(`${u.courseLimit} courses`);
-  if (u.createLimit !== null && u.perms.teamAuthor && !u.admin) parts.push(`${u.createLimit} to create`);
+  if (u.courseLimit !== null && !u.admin) parts.push(`take ${u.courseLimit}`);
+  if (u.createLimit !== null && u.perms.teamAuthor && !u.admin) parts.push(`create ${u.createLimit}`);
   return parts.join(' · ') || '—';
 }
 
@@ -64,8 +64,8 @@ const adminTable = (heads, rows) => el('div', { class: 'table-scroll' }, el('tab
 const PERM_LABELS = [['learner', 'Learner'], ['teamLearner', 'Team learner'], ['teamAuthor', 'Team author'], ['teamAdmin', 'Team admin']];
 
 // the user's permissions as a row of icons, granted ones lit, with a tooltip each; Admin stands alone
-const PERM_ICONS = { learner: ['book', 'sees and takes public courses'], teamLearner: ['course', 'sees and takes the team’s courses'],
-  teamAuthor: ['practice', 'creates courses for the team'], teamAdmin: ['profile', 'manages the team, sees its progress'] };
+const PERM_ICONS = { learner: ['book', 'can take the public courses'], teamLearner: ['course', 'can take the team’s courses'],
+  teamAuthor: ['practice', 'can create courses for the team'], teamAdmin: ['profile', 'can manage the team and see everyone’s progress'] };
 function permChips(u) {
   const one = (ic, label, hint, on) => {
     const i = icon(ic, 18);
@@ -74,7 +74,7 @@ function permChips(u) {
     i.setAttribute('aria-label', i.title);
     return i;
   };
-  if (u.admin) return el('div', { class: 'perm-icons' }, one('shield', 'Admin', 'everything on the platform', true));
+  if (u.admin) return el('div', { class: 'perm-icons' }, one('shield', 'Admin', 'can do everything on the platform', true));
   return el('div', { class: 'perm-icons' }, ...PERM_LABELS.map(([k, label]) => one(PERM_ICONS[k][0], label, PERM_ICONS[k][1], !!u.perms[k])));
 }
 
@@ -87,10 +87,10 @@ function permsModal(u) {
     boxes[key] = el('input', { type: 'checkbox', checked: !!u.perms[key] });
     return el('label', { class: 'perm-row' }, boxes[key], el('span', {}, el('strong', {}, label), el('span', { class: 'muted' }, hint)));
   };
-  const rows = [row('learner', 'Learner', 'Sees and takes all public courses.'),
-    row('teamLearner', 'Team learner', 'Sees and takes the courses of their team.'),
-    row('teamAuthor', 'Team author', 'Creates courses for their team and manages their own.'),
-    row('teamAdmin', 'Team admin', 'Manages the team and sees every member’s progress.')];
+  const rows = [row('learner', 'Learner', 'Can take all public courses.'),
+    row('teamLearner', 'Team learner', 'Can take the courses of their team.'),
+    row('teamAuthor', 'Team author', 'Can create courses for their team and manage their own.'),
+    row('teamAdmin', 'Team admin', 'Can manage the team and see every member’s progress.')];
   const sync = () => {
     for (const [k] of PERM_LABELS) boxes[k].disabled = admin.checked || (k !== 'learner' && !u.company);
   };
@@ -102,8 +102,8 @@ function permsModal(u) {
   };
   const close = openModal(el('form', { class: 'perm-modal', onsubmit: (ev) => { ev.preventDefault(); save(); } },
     el('h2', {}, `Permissions: ${u.name}`), ...rows,
-    !u.company && el('p', { class: 'muted' }, 'Team permissions need a team: this user is not in one yet.'),
-    el('label', { class: 'perm-row perm-admin' }, admin, el('span', {}, el('strong', {}, 'Admin'), el('span', { class: 'muted' }, 'Everything, on the whole platform. Stands alone.'))), err,
+    !u.company && el('p', { class: 'muted' }, 'Team permissions need a team. This user is not in one yet.'),
+    el('label', { class: 'perm-row perm-admin' }, admin, el('span', {}, el('strong', {}, 'Admin'), el('span', { class: 'muted' }, 'Can do everything on the whole platform. Replaces the other permissions.'))), err,
     el('div', { class: 'modal-actions' }, el('button', { type: 'button', onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', type: 'submit' }, 'Save'))));
 }
 
@@ -111,7 +111,7 @@ function userRow(u) {
   const self = u.id === currentUser.id;
   const actions = [['Permissions…', () => permsModal(u)],
     ['Rename', () => renameModal('Rename user', u.name, (name) => api(`/admin/users/${u.id}/rename`, 'POST', { name }).then(() => route()))],
-    ['Token allowance', () => allowanceModal(u)]];
+    ['AI allowance', () => allowanceModal(u)]];
   if (!u.admin) actions.push(['Course limits', () => limitsModal(u)]);
   if (!self && !u.admin) actions.push(u.blocked ? ['Unblock', () => adminDo(() => api(`/admin/users/${u.id}/block`, 'POST', { on: false }))] : ['Block', async () => {
     const ok = await confirmModal({ title: `Block ${u.name}?`, action: 'Block', danger: true,
@@ -120,7 +120,7 @@ function userRow(u) {
   }]);
   if (!self) actions.push(['Delete user', async () => {
     const ok = await confirmModal({ title: `Delete ${u.name}?`, action: 'Delete user', danger: true,
-      text: `${u.name}’s account and all their runs are removed. The courses they created pass to you.${u.company ? ` They leave ${u.company}.` : ''} This cannot be undone.` });
+      text: `${u.name}’s account and all their course progress are removed. The courses they created pass to you.${u.company ? ` They leave ${u.company}.` : ''} This cannot be undone.` });
     if (ok) adminDo(() => api(`/admin/users/${u.id}`, 'DELETE'));
   }]);
   const row = el('tr', {},
@@ -128,7 +128,7 @@ function userRow(u) {
       el('span', { class: 'member-name' }, el('strong', {}, u.name), u.blocked && chip('Blocked', 'role')),
       el('span', { class: 'muted member-email' }, u.email))),
     adminCell('Permissions', permChips(u)),
-    adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Runs', String(u.runs)), adminCell('Tokens this month', tokenText(u)), adminCell('Limits', limitsText(u)),
+    adminCell('Team', u.company ?? '—'), adminCell('Courses created', String(u.coursesCreated)), adminCell('Courses started', String(u.runs)), adminCell('AI used this month', tokenText(u)), adminCell('Course limits', limitsText(u)),
     adminCell('Last active', when(u.lastActive)), adminCell('', menu(actions)));
   row.lastChild.classList.add('actions');
   return row;
@@ -169,11 +169,11 @@ function scanPanel(scan) {
     const warn = !s.installed ? 'The Claude CLI is not installed on this computer.'
       : a && !a.loggedIn ? 'Claude is not logged in on this computer: run `claude login` in a terminal.' : '';
     const again = el('button', { type: 'button', onclick: async () => {
-      again.disabled = true; again.textContent = 'Scanning…';
-      try { draw(await api('/admin/scan', 'POST')); } catch (x) { again.disabled = false; again.textContent = 'Re-scan'; notice('That did not work', x.message); }
-    } }, 'Re-scan');
+      again.disabled = true; again.textContent = 'Checking…';
+      try { draw(await api('/admin/scan', 'POST')); } catch (x) { again.disabled = false; again.textContent = 'Check again'; notice('That did not work', x.message); }
+    } }, 'Check again');
     body.replaceChildren(el('h2', {}, 'AI on this computer'), warn && el('p', { class: 'error scan-warn' }, warn), ...lines,
-      el('div', { class: 'modal-actions' }, el('span', { class: 'muted' }, s.modelsAt ? `Models last tried ${dateText(s.modelsAt)}` : ''), again));
+      el('div', { class: 'modal-actions' }, el('span', { class: 'muted' }, s.modelsAt ? `Models last checked ${dateText(s.modelsAt)}` : ''), again));
   };
   draw(scan);
   return body;
@@ -182,7 +182,7 @@ function scanPanel(scan) {
 // the models and the monthly allowance, chosen once for everyone; the pickers offer the models the last scan found working
 function settingsForm(s, scan) {
   const err = el('div', { class: 'error' });
-  const pick = (value) => el('select', {}, ...[...new Set([...scan.available, value])].map((m) => el('option', { value: m, selected: m === value }, scan.available.includes(m) ? m : `${m} (not found working)`)));
+  const pick = (value) => el('select', {}, ...[...new Set([...scan.available, value])].map((m) => el('option', { value: m, selected: m === value }, scan.available.includes(m) ? m : `${m} (not available)`)));
   const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
   const tokens = el('input', { type: 'number', min: 0, step: 1, value: s.monthlyTokens });
   const limit = (value) => el('input', { type: 'number', min: 0, step: 1, value: value ?? '', placeholder: 'No limit' });
@@ -201,8 +201,8 @@ function settingsForm(s, scan) {
   } },
     el('label', {}, 'Tutor model', tutor), el('p', { class: 'muted' }, 'Tutor: explanations, hints, questions'),
     el('label', {}, 'Grading model', grading), el('p', { class: 'muted' }, 'Grading: checking open answers and exams'),
-    el('label', {}, 'Builder model', builder), el('p', { class: 'muted' }, 'Builder: creating and improving courses'),
-    el('label', {}, 'Monthly tokens per user', tokens), tokensHint,
+    el('label', {}, 'Course builder model', builder), el('p', { class: 'muted' }, 'Course builder: creating and improving courses'),
+    el('label', {}, 'Monthly AI allowance per user (tokens)', tokens), tokensHint,
     el('label', {}, 'Courses a learner can take', learnerLimit), el('p', { class: 'muted' }, 'Public and team courses both count, a user’s own never do. Empty means no limit, 0 means none.'),
     el('label', {}, 'Courses a team author can create', createLimit), err,
     el('div', { class: 'modal-actions' }, saved, el('button', { class: 'primary', type: 'submit' }, 'Save')));
@@ -217,7 +217,7 @@ async function showAdmin() {
   const draw = () => {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
     body.replaceChildren(tab === 'users'
-      ? adminTable(['User', 'Permissions', 'Team', 'Courses created', 'Runs', 'Tokens this month', 'Limits', 'Last active', ''], users.map(userRow))
+      ? adminTable(['User', 'Permissions', 'Team', 'Courses created', 'Courses started', 'AI used this month', 'Course limits', 'Last active', ''], users.map(userRow))
       : el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan)));
   };
   for (const [key, label] of [['users', `Users (${users.length})`], ['settings', 'Settings']]) {

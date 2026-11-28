@@ -29,11 +29,11 @@ function showEnter() {
     catch (x) { err.textContent = x.message; }
   } },
     el('h1', {}, 'Welcome'),
-    el('p', { class: 'muted' }, 'Tell us who you are to start learning.'),
+    el('p', { class: 'muted' }, 'Enter your name and email to start learning.'),
     el('label', {}, 'Name', name), el('label', {}, 'Email', email),
-    el('label', {}, el('span', {}, 'Company invite code ', el('span', { class: 'optional' }, '(optional)')), code), err,
-    el('button', { class: 'primary', type: 'submit' }, 'Continue'),
-    el('p', { class: 'muted enter-note' }, 'No password — your email just keeps your progress yours.'));
+    el('label', {}, el('span', {}, 'Team invite code ', el('span', { class: 'optional' }, '(optional)')), code), err,
+    el('button', { class: 'primary', type: 'submit' }, 'Sign in'),
+    el('p', { class: 'muted enter-note' }, 'No password needed. Your email is how we keep your progress.'));
 
   // the two courses added last, as plain lines under the tagline (public, no sign-in needed)
   // the description's first sentence, cut at a word to about 70 characters
@@ -62,7 +62,7 @@ function showEnter() {
 
   const moods = el('section', { class: 'land-panel land-moods' },
     el('div', { class: 'land-moods-text' },
-      el('h2', {}, 'Mascot — ', el('strong', {}, 'Aura')),
+      el('h2', {}, 'Meet ', el('strong', {}, 'Aura')),
       el('p', { class: 'muted' }, 'A unique, living intelligence that guides, challenges and grows with you.')),
     el('div', { class: 'land-mood-list' }, ...AURA_MOODS.map(([file, label]) => el('figure', { class: 'land-mood' },
       el('img', { src: `/brand/aura/${file}.png`, alt: `Aura ${label.toLowerCase()}`, width: 84, height: 65 }),

@@ -60,14 +60,30 @@ function setAura(img, mood) { img.src = `/brand/aura/${mood}.png`; img.alt = AUR
 
 const BLOCKED_TEXT = 'Your account is blocked. Ask the admin to unblock it.';
 
-const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s tokens. Ask the admin for more.';
+const NO_TOKENS_TEXT = 'You\u2019ve used this month\u2019s AI allowance. Ask the admin for more.';
 // the limit messages carry the number, the other errors are plain codes
 function limitText(data) {
   if (data.error === 'create-limit') return `You can create up to ${data.limit} courses. Ask the admin for more.`;
   if (data.error !== 'course-limit') return '';
   return data.limit === 0 ? 'Taking courses is not included in your plan. Ask the admin.' : `You have reached your limit of ${data.limit} courses. Ask the admin for more.`;
 }
-const errText = (code) => (code === 'no-tokens' ? NO_TOKENS_TEXT : code);
+// error codes the server sends, in plain words; anything else is already a readable sentence
+const ERROR_TEXTS = {
+  'no-tokens': NO_TOKENS_TEXT,
+  'not-owner': 'Only the course creator or an admin can do this.',
+  'not-author': 'You need the Team author permission to do this.',
+  'not-admin': 'You do not have permission to do this.',
+  busy: 'The AI is still answering. Wait a moment.',
+  phase: 'That is not possible at this stage of the draft.',
+  invalid: 'The draft still has errors. Fix them first.',
+  archived: 'This course is archived, so nobody new can start it.',
+  'no-run': 'Start the course before you rate it.',
+  'steps-mode': 'This lesson is played step by step, not as a free chat.',
+  'chat-mode': 'This lesson is an AI chat, not a step-by-step lesson.',
+  blocked: 'Your account is blocked. Ask the admin to unblock it.',
+  'no-user': 'Please sign in again.',
+};
+const errText = (code) => ERROR_TEXTS[code] ?? code;
 
 async function api(path, method = 'GET', body) {
   const res = await fetch('/api' + path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -107,15 +123,15 @@ function paintTokens() {
     if (m.hidden) continue;
     if (lv.unlimited) {        // no allowance (admins): just what was used this month
       m.className = `tok-meter ${m.dataset.kind}`;
-      m.title = `Tokens used this month: ${fmtTokens(lv.used)} (no limit)`;
-      m.replaceChildren(el('div', { class: 'tok-text' }, `Tokens used this month: ${fmtTokens(lv.used)}`), el('div', { class: 'tok-pct' }, fmtTokens(lv.used)));
+      m.title = `AI used this month: ${fmtTokens(lv.used)} tokens (no limit)`;
+      m.replaceChildren(el('div', { class: 'tok-text' }, `AI used this month: ${fmtTokens(lv.used)}`), el('div', { class: 'tok-pct' }, fmtTokens(lv.used)));
       continue;
     }
     m.className = `tok-meter ${m.dataset.kind} ${lv.cls}`;
     const pct = Math.round(lv.pct * 100);
-    if (m.dataset.kind === 'chip') { m.className += ' tool-chip static'; m.textContent = `${fmtTokens(lv.left)} left`; m.title = `Monthly tokens: ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`; continue; }
-    m.title = `Monthly tokens: ${pct}% left`;
-    m.replaceChildren(el('div', { class: 'tok-text' }, `Tokens: ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`),
+    if (m.dataset.kind === 'chip') { m.className += ' tool-chip static'; m.textContent = `${fmtTokens(lv.left)} left`; m.title = `Monthly AI allowance (tokens): ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`; continue; }
+    m.title = `Monthly AI allowance (tokens): ${pct}% left`;
+    m.replaceChildren(el('div', { class: 'tok-text' }, `AI allowance: ${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} left`),
       el('div', { class: 'bar tok-bar' }, el('div', { class: 'bar-fill', style: `width:${pct}%` })), el('div', { class: 'tok-pct' }, `${pct}%`));
   }
   tokenNotice(lv);
@@ -132,7 +148,7 @@ function tokenNotice(lv) {
   if (old || !col) return;
   const close = () => { try { localStorage.setItem(TOKEN_ALERT_KEY, month); } catch { /* no storage */ } document.getElementById('tok-banner')?.remove(); };
   col.prepend(el('div', { id: 'tok-banner', class: 'tok-banner' },
-    el('span', {}, lv.left === 0 ? NO_TOKENS_TEXT : `Only ${Math.round(lv.pct * 100)}% of your monthly tokens left (${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)}).`),
+    el('span', {}, lv.left === 0 ? NO_TOKENS_TEXT : `Only ${Math.round(lv.pct * 100)}% of your monthly AI allowance left (${fmtTokens(lv.left)} of ${fmtTokens(lv.allowance)} tokens).`),
     el('button', { onclick: close, ariaLabel: 'Dismiss' }, '\u2715')));
 }
 
@@ -177,7 +193,7 @@ function progressBar(passed, total) {
   const bar = el('div', { class: 'bar' }, el('div', { class: 'bar-fill' }));
   bar.firstChild.style.width = pct + '%';
   return el('div', { class: 'progress' },
-    el('div', { class: 'progress-top' }, el('span', {}, `${passed} of ${total} gates passed`), el('strong', {}, pct + '%')), bar);
+    el('div', { class: 'progress-top' }, el('span', {}, `${passed} of ${total} assessments passed`), el('strong', {}, pct + '%')), bar);
 }
 
 function cover(c) {
@@ -213,7 +229,7 @@ function confirmModal({ title, text, action, danger }) {
 /* ---------- "⋯" menu ---------- */
 function menu(items) {
   const list = el('div', { class: 'menu-list', hidden: true });
-  const btn = el('button', { class: 'icon-btn', title: 'More', ariaLabel: 'More actions' }, '⋯');
+  const btn = el('button', { class: 'icon-btn', title: 'More actions', ariaLabel: 'More actions' }, '⋯');
   const closeAll = () => { list.hidden = true; document.removeEventListener('click', closeAll); removeEventListener('scroll', closeAll, true); };
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();
@@ -351,7 +367,7 @@ function studyTotalsRow(periods, all) {
 
 // one line per period, newest first; periods carry icon/title on the Team page
 function studyList(periods, limit = 60) {
-  if (!periods.length) return el('p', { class: 'muted st-empty' }, 'No study periods yet. Time is kept from now on.');
+  if (!periods.length) return el('p', { class: 'muted st-empty' }, 'No study time recorded yet. It is counted from now on.');
   const rows = periods.slice(0, limit).map((p) => el('li', { class: 'st-row' },
     p.icon && el('span', { class: 'st-icon', title: p.title }, p.icon),
     el('span', { class: 'st-when' }, `${studyDay(p.start)} · ${studyClock(p.start)}–${studyClock(p.end)}`),

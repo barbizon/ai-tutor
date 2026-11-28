@@ -14,7 +14,7 @@ const NOTICES = {
 const noticeText = (code) => NOTICES[code] || errText(code);
 const THREAD_LABELS = { grade: 'Grading', ask: 'Question for the tutor', explain: 'Explained differently', reason: 'Your reason', variant: 'New scenario' };
 const TYPE_LABELS = { explain: 'Explanation', example: 'Example', choice: 'Question', short: 'Question', open: 'Task' };
-const PLAYER_TOOLS = { record_grade: 'grade recorded', publish_rubric: 'rubric published', park_question: 'saved for later', log_correction: 'correction logged' };
+const PLAYER_TOOLS = { record_grade: 'grade recorded', publish_rubric: 'grading criteria shown', park_question: 'saved for later', log_correction: 'correction noted for the author' };
 
 function mdBlock(text, cls = 'tutor') {
   return el('div', { class: cls, innerHTML: marked.parse(text || '') });
@@ -192,7 +192,7 @@ function playerPane(h, initial) {
     const go = () => { const v = area.value.trim(); if (v) { area.value = ''; send(v); } };
     area.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); go(); } });
     area.disabled = busy;
-    const expand = el('button', { class: 'expand-btn', title: 'Open editor', ariaLabel: 'Open editor', disabled: busy,
+    const expand = el('button', { class: 'expand-btn', title: 'Open a larger editor', ariaLabel: 'Open a larger editor', disabled: busy,
       onclick: () => h.openEditor({ question: lastTutor ? mdBlock(splitChoices(lastTutor.text).text) : null, label: 'Tutor asked', draft: `thread.${t.id}`, onSend: send }) }, '⤢');
     requestAnimationFrame(fit);
     return el('div', { class: 'row-input' }, area, expand, btn('Send', go, 'primary'));
@@ -232,7 +232,7 @@ function playerPane(h, initial) {
     if (t.open && !busy && !away.has(t.id)) {
       box.append(replyRow(t, lastTutor), el('div', { class: 'thread-back' }, btn('Back to the lesson', () => { away.add(t.id); render(); }, 'link')));
     } else if (t.open && !busy && !here) {
-      box.append(el('div', { class: 'thread-back' }, btn('Continue this thread', () => { away.delete(t.id); render(); }, 'link')));
+      box.append(el('div', { class: 'thread-back' }, btn('Continue this conversation', () => { away.delete(t.id); render(); }, 'link')));
     }
     return box;
   }
@@ -267,7 +267,7 @@ function playerPane(h, initial) {
         parts.push(row);
       }
     } else {
-      parts.push(el('div', { class: 'step-tags' }, chip(c.kind === 'assessment' ? 'Assessment' : 'Practice'), c.gate && chip('gate', 'term')));
+      parts.push(el('div', { class: 'step-tags' }, chip(c.kind === 'assessment' ? 'Assessment' : 'Practice'), c.gate && chip('must pass', 'term')));
       parts.push(mdBlock(c.task));
       if (state.variant) parts.push(el('div', { class: 'scenario' }, el('strong', {}, 'Scenario'), mdBlock(state.variant.scenario)));
       else if (state.needsVariant) parts.push(el('div', { class: 'scenario' }, 'The written scenarios are used up. The tutor writes a new one for your next attempt.'));
@@ -275,7 +275,7 @@ function playerPane(h, initial) {
       const r = state.steps[state.index].result;
       if (r) parts.push(el('div', { class: `verdict ${r.passed ? 'ok' : 'bad'}${r.passed && c.gate ? ' celebrate' : ''}` },
         r.passed && c.gate && aura('celebrating', 44),
-        `${r.passed ? '✓' : '✗'} Last score ${r.total}/100${r.critical ? ' · critical misconception' : ''} · pass mark ${h.getDetail().enrollment.passMark}`));
+        `${r.passed ? '✓' : '✗'} Last score ${r.total}/100${r.critical ? ' · critical misunderstanding' : ''} · pass mark ${h.getDetail().enrollment.passMark}`));
     }
     return parts;
   }
@@ -303,7 +303,7 @@ function playerPane(h, initial) {
   function reasonBox(c) {
     const res = state.steps[state.index].result;
     if (c.type !== 'choice' || !c.reason || !res || state.threads.some((t) => t.stepId === c.id && t.mode === 'reason')) return null;
-    const { row } = inputRow('Why did you choose it? The tutor comments (not graded)', (v) => ask(v, 'reason'), 'Send reason');
+    const { row } = inputRow('Why did you choose it? The tutor will comment (not graded).', (v) => ask(v, 'reason'), 'Send');
     return el('div', { class: 'reason' }, row);
   }
 

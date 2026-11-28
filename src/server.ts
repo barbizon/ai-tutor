@@ -289,8 +289,8 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (over) return refuse(res, over);
     needTokens(user.id);
     const { title, description, category } = await readJson(req);
-    for (const v of [title, description, category]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'title, description and category are required');
-    if (category.trim().length > 60) throw new HttpError(400, 'category must be at most 60 characters');
+    for (const v of [title, description, category]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'Enter a title, a description and a category.');
+    if (category.trim().length > 60) throw new HttpError(400, 'The category can be at most 60 characters.');
     return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), model: getSettings().builderModel, userId: user.id }));
   }
   if (req.method === 'POST' && bid === 'fill-steps' && parts.length === 3) {
@@ -298,7 +298,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const course = courseOr404(courseId);
     requireOwner(course.id, user);
     needTokens(user.id);
-    if (!course.items.some((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i)))) throw new HttpError(400, 'every lesson already has steps');
+    if (!course.items.some((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i)))) throw new HttpError(400, 'Every lesson already has written steps.');
     return send(res, 200, startFillSteps(course.id, getSettings().builderModel, user.id));
   }
   if (req.method === 'POST' && bid === 'revise' && parts.length === 3) {
@@ -394,14 +394,14 @@ const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, perms: 
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
   if (req.method === 'POST') {
     const { name, email, inviteCode } = await readJson(req);
-    if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'name is required');
-    if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, 'a valid email is required');
+    if (typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Enter your name.');
+    if (typeof email !== 'string' || !email.includes('@')) throw new HttpError(400, 'Enter a valid email address.');
     // a bad code stops everything: the user is not created
     const code = typeof inviteCode === 'string' && inviteCode.trim() ? inviteCode : null;
     if (code) {
       businessByCode(code);
       const known = listUsers().find((u) => u.email === normalizeEmail(email));
-      if (known && businessOf(known.id)) throw new HttpError(409, 'already in a company');
+      if (known && businessOf(known.id)) throw new HttpError(409, 'You are already in a team.');
     }
     const user = signIn(name, email);
     if (user.blocked) return send(res, 403, BLOCKED);
@@ -437,7 +437,7 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
   if (parts.length === 2 && method === 'GET') return send(res, 200, businessJson(user.id));
   if (parts.length === 2 && method === 'POST') {
     const { name } = await readJson(req);
-    if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, 'a company name (up to 60 characters) is required');
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, 'Enter a team name (up to 60 characters).');
     createBusiness(name, user.id);
     return send(res, 200, businessJson(user.id));
   }
@@ -471,7 +471,7 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
     if (method === 'GET' && !action) return send(res, 200, memberJson(b, uid));
     if (method === 'POST' && action === 'perms') { setMemberPerms(b, uid, permsFrom(await readJson(req))); return send(res, 200, { ok: true }); }
     if (method === 'POST' && action === 'remove') {
-      if (uid === user.id) throw new HttpError(400, 'use leave to remove yourself');
+      if (uid === user.id) throw new HttpError(400, 'To remove yourself, use Leave team in the account menu.');
       removeMember(b, uid);
       return send(res, 200, { ok: true });
     }
@@ -489,7 +489,7 @@ function permsFrom(body: any): { teamLearner: boolean; teamAuthor: boolean; team
 const scanJson = (s: Scan | null) => ({ ...s, available: availableModels(s) });
 
 const cleanName = (name: unknown, what: string): string => {
-  if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, `a ${what} name (up to 60 characters) is required`);
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, `Enter a ${what} name (up to 60 characters).`);
   return name.trim();
 };
 
@@ -548,19 +548,19 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
     // a new team (company) with its main user, who sees every member's progress
     if (parts.length === 3 && method === 'POST') {
       const { name, adminId } = await readJson(req);
-      if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, 'a team name (up to 60 characters) is required');
-      if (typeof adminId !== 'string' || !getUser(adminId)) throw new HttpError(400, 'choose the team\'s main user');
+      if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, 'Enter a team name (up to 60 characters).');
+      if (typeof adminId !== 'string' || !getUser(adminId)) throw new HttpError(400, 'Choose the team’s main user.');
       createBusiness(name, adminId);
       return send(res, 200, companiesJson());
     }
     const b = getBusiness(id);
-    if (!b) throw new HttpError(404, 'company not found');
+    if (!b) throw new HttpError(404, 'Team not found.');
     if (action === 'team' && method === 'GET') return send(res, 200, { ...teamJson(b), company: companyJson(b) });
     if (action === 'members' && uid && method === 'GET') {
       if (!b.members.includes(uid)) throw new HttpError(404, 'member not found');
       return send(res, 200, { ...memberJson(b, uid), company: companyJson(b) });
     }
-    if (action === 'rename' && method === 'POST') { renameBusiness(b, cleanName((await readJson(req)).name, 'company')); return send(res, 200, { ok: true }); }
+    if (action === 'rename' && method === 'POST') { renameBusiness(b, cleanName((await readJson(req)).name, 'team')); return send(res, 200, { ok: true }); }
     if (!action && method === 'DELETE') { deleteBusiness(b); return send(res, 200, { ok: true }); }
   }
   throw new HttpError(404, 'not found');

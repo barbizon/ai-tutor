@@ -103,7 +103,7 @@ export function setPerms(userId: string, perms: Perms, admin: boolean): void {
   const next: Perms = {};
   for (const p of PERMS) if (perms[p] && (p === 'learner' || team)) next[p] = true;
   if (!admin && user.admin && users.filter((u) => u.admin).length === 1) throw new UserError(409, 'There must be at least one admin.');
-  if (team && user.perms.teamAdmin && !next.teamAdmin && !team.members.some((m) => m !== userId && getUser(m)?.perms.teamAdmin)) throw new UserError(409, 'A team needs at least one Team Admin.');
+  if (team && user.perms.teamAdmin && !next.teamAdmin && !team.members.some((m) => m !== userId && getUser(m)?.perms.teamAdmin)) throw new UserError(409, 'A team needs at least one Team admin.');
   saveUsers(users.map((u) => {
     if (u.id !== userId) return u;
     const { admin: _, ...rest } = u;

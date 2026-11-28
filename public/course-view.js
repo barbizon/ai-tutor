@@ -29,7 +29,7 @@ function lessonRow(item, index, state) {
   const detail = el('div', { class: 'syl-detail', hidden: true },
     item.outcomes.length ? el('div', {}, el('h4', {}, 'Outcomes'), list('syl-outcomes', item.outcomes)) : '',
     item.keyTerms.length ? el('div', {}, el('h4', {}, 'Key terms'), el('div', { class: 'chips' }, ...item.keyTerms.map((t) => chip(t)))) : '');
-  const toggle = el('button', { class: 'syl-toggle', title: 'Outcomes and key terms', ariaLabel: 'Outcomes and key terms', ariaExpanded: 'false', onclick: () => {
+  const toggle = el('button', { class: 'syl-toggle', title: 'Show outcomes and key terms', ariaLabel: 'Show outcomes and key terms', ariaExpanded: 'false', onclick: () => {
     detail.hidden = !detail.hidden;
     toggle.setAttribute('aria-expanded', String(!detail.hidden));
     row.classList.toggle('open', !detail.hidden);
@@ -39,7 +39,7 @@ function lessonRow(item, index, state) {
     el('div', { class: 'syl-main' },
       stateMark(state), el('span', { class: 'syl-num' }, num),
       el('div', { class: 'syl-text' },
-        el('strong', {}, title, item.gated && el('span', { class: 'chip gate' }, 'Gate')),
+        el('strong', {}, title, item.gated && el('span', { class: 'chip gate', title: 'You must pass this lesson’s assessment to move on' }, 'Must pass')),
         el('span', { class: 'muted syl-mix' }, stepMixText(item.steps))),
       toggle),
     detail);
@@ -50,7 +50,7 @@ function examRow(item, state) {
   const split = el('div', { class: 'rchips' }, ...Object.entries(item.rubricSplit ?? {}).map(([k, v]) => el('span', { class: 'rchip' }, `${k} ${v}`)));
   return el('li', { class: 'syl-row exam ' + state },
     el('div', { class: 'syl-main' }, stateMark(state), el('span', { class: 'syl-num' }, 'Exam'),
-      el('div', { class: 'syl-text' }, el('strong', {}, item.title.replace(': ', ' — '), el('span', { class: 'chip gate' }, 'Gate')), split)));
+      el('div', { class: 'syl-text' }, el('strong', {}, item.title.replace(': ', ' — '), el('span', { class: 'chip gate', title: 'You must pass the exam to finish the module' }, 'Must pass')), split)));
 }
 
 // passed / current for the items of the learner's latest live run
@@ -69,7 +69,7 @@ function progressStates(syllabus, detail) {
 
 async function deleteCourseDialog(c) {
   const ok = await confirmModal({ title: 'Delete this course?', action: 'Delete course', danger: true,
-    text: `"${c.title}" disappears for everyone. The files are moved aside, not erased, and can be restored by hand.` });
+    text: `"${c.title}" disappears for everyone. The files stay on the server, so an admin can restore the course by hand.` });
   if (!ok) return;
   await api(`/courses/${c.id}`, 'DELETE');
   location.hash = '#/all';
@@ -92,14 +92,14 @@ async function showCourse(courses, courseId) {
   const states = progressStates(syllabus, detail);
 
   // learner buttons: Start / Continue and Start over; the file buttons sit in a small menu
-  const actions = [run ? continueBtn(run.id) : !c.archived && el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
-  if (run && !c.archived) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
-  actions.push(menu([...(run ? [['Download my data', () => downloadProgress(run.id)]] : []), ['Upload progress', () => uploadProgress(c.id)]]));
+  const actions = [run ? continueBtn(run.id) : !c.archived && el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start course')];
+  if (run && !c.archived) actions.push(iconBtn(ICONS.restart, 'Start over (your current progress is kept)', () => showSetup(c)));
+  actions.push(menu([...(run ? [['Download my progress', () => downloadProgress(run.id)]] : []), ['Upload progress', () => uploadProgress(c.id)]]));
 
   // the creator's and admins' tools: a separate bar above the hero, never shown to learners
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   const tools = c.canEdit && el('section', { class: 'course-tools', ariaLabel: 'Course tools' },
-    el('div', { class: 'ct-label' }, icon('shield', 16), el('strong', {}, 'Course tools'), el('span', { class: 'muted' }, c.mine ? 'you created this' : 'admin')),
+    el('div', { class: 'ct-label' }, icon('shield', 16), el('strong', {}, 'Course tools'), el('span', { class: 'muted' }, c.mine ? 'You created this course' : 'Shown to admins')),
     el('div', { class: 'ct-actions' },
       el('button', { onclick: () => { location.hash = `#/insights/${c.id}`; } }, icon('progress', 15), ' Course insights'),
       stepsBtn,
