@@ -844,3 +844,5 @@ label textarea { resize: vertical; line-height: 1.5; }
 .scan-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; font-size: 14px; }
 .scan-warn { margin: 0; padding: 10px 14px; background: #fbeaea; border-radius: 10px; font-size: 14px; }
 .scan-panel .modal-actions { align-items: center; justify-content: space-between; }
+
+.page-tools { display: flex; justify-content: flex-end; margin: -8px 0 16px; }

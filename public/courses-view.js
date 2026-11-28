@@ -98,6 +98,22 @@ function iconBtn(paths, label, onclick) {
 const continueBtn = (eid) => el('button', { class: 'primary', onclick: () => { location.hash = `#/run/${eid}`; } }, 'Continue');
 const restoreBtn = (eid, reload) => el('button', { class: 'primary', onclick: async () => { await api(`/enrollments/${eid}/restore`, 'POST'); reload(); } }, 'Restore');
 
+// "Download my data": the browser saves the run's whole folder as one file
+function downloadProgress(runId) { location.href = `/api/enrollments/${runId}/export`; }
+
+// "Upload progress": pick a downloaded file, it comes back as a new run. courseId null: the course the file says.
+function uploadProgress(courseId) {
+  const input = el('input', { type: 'file', accept: '.json,application/json' });
+  input.addEventListener('change', async () => {
+    try {
+      const body = JSON.parse(await input.files[0].text());
+      const created = await api(`/courses/${encodeURIComponent(courseId ?? body?.courseId)}/progress`, 'POST', body);
+      location.hash = `#/run/${created.id}`;
+    } catch (x) { notice('The upload did not work', x instanceof SyntaxError ? 'This is not a progress file.' : x.message); }
+  });
+  input.click();
+}
+
 function progressBlock(r) {
   return [el('p', { class: 'position' }, positionText(r)), progressBar(r.passedGates, r.gatedCount)];
 }
@@ -162,6 +178,7 @@ function dashCard(c, full, reload) {
     ring(c.percent, c.color),
     el('div', { class: 'dash-actions' }, continueBtn(c.id), menu([
       ['Settings', () => showSetup({ ...course, enrollment: { id: c.id, passMark: c.passMark, engine: c.engine } })],
+      ['Download my data', () => downloadProgress(c.id)],
       ['Move to recycle bin', async () => { await api(`/enrollments/${c.id}/bin`, 'POST'); reload(); }],
     ])));
   const node = el('article', { class: 'dash-card' }, head, where,
@@ -195,7 +212,8 @@ async function showMy(courses, reload) {
     statTile('Last active', s.lastActivityAt ? timeAgo(s.lastActivityAt) : '—'));
   const list = el('div', { class: 'dash-list' }, ...dash.courses.map((c) => dashCard(c, courses, reload)));
   const assigned = assignedSection(courses);
-  return [header('My courses', 'Pick up where you left off.'), assigned,
+  const upload = el('button', { class: 'upload-progress', onclick: () => uploadProgress(null) }, 'Upload progress');
+  return [header('My courses', 'Pick up where you left off.'), el('div', { class: 'page-tools' }, upload), assigned,
     dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('🌱', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
       el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse all courses'))];
 }

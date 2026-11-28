@@ -26,6 +26,7 @@ import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
+import { exportProgress, importProgress, progressFileName } from './progress-file.ts';
 import { availableModels, readScan, scan } from './scan.ts';
 import type { Scan } from './scan.ts';
 import { needTokens, tokensOf } from './usage.ts';
@@ -512,6 +513,12 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && kind === 'dashboard' && parts.length === 2) return send(res, 200, dashboardJson(user.id));
   if (req.method === 'GET' && kind === 'courses' && parts.length === 2) return send(res, 200, listJson(user));
   if (req.method === 'GET' && kind === 'courses' && id && parts.length === 3) return send(res, 200, { ...syllabusJson(courseOr404(id)), rating: ratingOf(id, user.id) });
+  // a downloaded progress file comes back as a new run of this user
+  if (req.method === 'POST' && kind === 'courses' && action === 'progress' && parts.length === 4) {
+    const course = courseOr404(id);
+    const p = importProgress(await readJson(req), course.id, user.id);
+    return send(res, 200, { id: p.id, runNumber: runNumber(p) });
+  }
   if (req.method === 'GET' && kind === 'tokens' && parts.length === 2) return send(res, 200, tokensOf(user));
   if (kind === 'builds') return handleBuilds(req, res, url, parts, user);
   if (kind === 'business') return handleBusiness(req, res, parts, user);
@@ -562,6 +569,11 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id, user));
   if (req.method === 'GET' && action === 'items' && parts.length === 5) return send(res, 200, itemJson(id, decodeURIComponent(parts[4]), user));
   const p = enrollmentOr404(id, user);
+
+  if (req.method === 'GET' && action === 'export' && parts.length === 4) {
+    res.writeHead(200, { 'content-type': 'application/json', 'content-disposition': `attachment; filename="${progressFileName(p.courseId)}"` });
+    return void res.end(JSON.stringify(exportProgress(id)));
+  }
 
   if (req.method === 'PATCH' && action === 'settings') {
     const s = validate(await readJson(req));

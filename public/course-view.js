@@ -93,6 +93,8 @@ async function showCourse(courses, courseId) {
 
   const actions = [run ? continueBtn(run.id) : !c.archived && el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
   if (run && !c.archived) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
+  if (run) actions.push(el('button', { onclick: () => downloadProgress(run.id) }, 'Download my data'));
+  actions.push(el('button', { onclick: () => uploadProgress(c.id) }, 'Upload progress'));
   if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   if (stepsBtn) actions.push(stepsBtn);

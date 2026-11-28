@@ -77,11 +77,17 @@ export function runNumber(p: Progress): number {
   return runsOf(p.courseId, p.userId).findIndex((r) => r.id === p.id) + 1;
 }
 
+// a free run id: <courseId>-<YYYYMMDD-HHmmss>, with -2, -3... when taken
+export function nextRunId(courseId: string): string {
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
+  let id = `${courseId}-${stamp}`;
+  for (let n = 2; fs.existsSync(enrollmentDir(id)); n++) id = `${courseId}-${stamp}-${n}`;
+  return id;
+}
+
 export function createEnrollment(course: Course, passMark: number, engine: Engine, model: string, userId?: string): Progress {
   const now = new Date().toISOString();
-  const stamp = now.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-  let id = `${course.id}-${stamp}`;
-  for (let n = 2; fs.existsSync(enrollmentDir(id)); n++) id = `${course.id}-${stamp}-${n}`;
+  const id = nextRunId(course.id);
   const p: Progress = {
     id, ...(userId ? { userId } : {}), courseId: course.id, passMark, engine, model, position: course.items[0].id,
     startedAt: now, lastActivityAt: now, session: null, tokens: { input: 0, output: 0 },
