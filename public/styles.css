@@ -698,7 +698,7 @@ label textarea { resize: vertical; line-height: 1.5; }
 .sb-rail .logoff { grid-column: auto; width: 36px; height: 36px; padding: 0; }
 .by { margin: 0; font-size: 12.5px; color: var(--muted); }
 .hero-by { margin: -6px 0 0; font-size: 14px; opacity: .9; }
-.hero-actions .delete-course { border-style: dashed; }
+
 
 /* business accounts */
 .optional { font-weight: 400; opacity: .8; }
@@ -956,3 +956,16 @@ label textarea { resize: vertical; line-height: 1.5; }
 .cert-congrats { display: flex; align-items: center; gap: 12px; }
 .cert-congrats p { margin: 0; font-size: 13px; }
 .review-done .aura { width: 72px; height: 72px; }
+
+/* course page: the learner's menu in the hero, the creator's bar above it */
+.hero-actions .menu-list { bottom: auto; top: 44px; }
+.hero-actions .menu-list .menu-item { background: transparent; border: 0; color: var(--text); }
+.hero-actions .menu-list .menu-item:hover { background: var(--accent-soft); }
+.course-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 12px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px; font-size: 13px; }
+.ct-label { display: flex; align-items: center; gap: 8px; color: var(--accent-strong); }
+.ct-label .muted { font-size: 12px; }
+.ct-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.course-tools button { display: inline-flex; align-items: center; gap: 2px; padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+.course-tools .fill-steps { flex-basis: auto; border-style: dashed; color: var(--accent-strong); }
+.course-tools .delete-course { margin-left: auto; }
+@media (max-width: 760px) { .course-tools .delete-course { margin-left: 0; } }

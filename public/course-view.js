@@ -91,17 +91,22 @@ async function showCourse(courses, courseId) {
   const detail = run ? await api(`/enrollments/${run.id}`) : null;
   const states = progressStates(syllabus, detail);
 
+  // learner buttons: Start / Continue and Start over; the file buttons sit in a small menu
   const actions = [run ? continueBtn(run.id) : !c.archived && el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start')];
   if (run && !c.archived) actions.push(iconBtn(ICONS.restart, 'Start over (this run is kept)', () => showSetup(c)));
-  if (run) actions.push(el('button', { onclick: () => downloadProgress(run.id) }, 'Download my data'));
-  actions.push(el('button', { onclick: () => uploadProgress(c.id) }, 'Upload progress'));
-  if (c.canEdit) actions.push(iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }));
+  actions.push(menu([...(run ? [['Download my data', () => downloadProgress(run.id)]] : []), ['Upload progress', () => uploadProgress(c.id)]]));
+
+  // the creator's and admins' tools: a separate bar above the hero, never shown to learners
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
-  if (stepsBtn) actions.push(stepsBtn);
-  if (c.canEdit) actions.push(el('button', { onclick: () => { location.href = `/api/courses/${c.id}/export`; } }, 'Download course'));
-  if (c.canEdit) actions.push(c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
-    : el('button', { onclick: () => archiveCourse(c) }, 'Archive course'));
-  if (c.canEdit) actions.push(el('button', { class: 'delete-course', onclick: () => deleteCourseDialog(c) }, 'Delete course'));
+  const tools = c.canEdit && el('section', { class: 'course-tools', ariaLabel: 'Course tools' },
+    el('div', { class: 'ct-label' }, icon('shield', 16), el('strong', {}, 'Course tools'), el('span', { class: 'muted' }, c.mine ? 'you created this' : 'admin')),
+    el('div', { class: 'ct-actions' },
+      el('button', { onclick: () => { location.hash = `#/insights/${c.id}`; } }, icon('progress', 15), ' Course insights'),
+      stepsBtn,
+      el('button', { onclick: () => { location.href = `/api/courses/${c.id}/export`; } }, 'Download course'),
+      c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
+        : el('button', { onclick: () => archiveCourse(c) }, 'Archive course')),
+    el('button', { class: 'danger-text delete-course', onclick: () => deleteCourseDialog(c) }, icon('trash', 15), ' Delete course'));
 
   const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;
   const hero = el('section', { class: 'course-hero' },
@@ -125,5 +130,5 @@ async function showCourse(courses, courseId) {
     m.outcomes.length ? list('syl-outcomes', m.outcomes) : '',
     el('ol', { class: 'syl-list' }, ...m.items.map((i) => i.kind === 'exam' ? examRow(i, states[i.id] ?? '') : lessonRow(i, ++n, states[i.id] ?? '')))));
 
-  return [c.archived ? el('a', { class: 'back-link', href: '#/archived' }, '← Archived') : el('a', { class: 'back-link', href: '#/all' }, '← All courses'), hero, el('div', { class: 'syl' }, ...modules)];
+  return [c.archived ? el('a', { class: 'back-link', href: '#/archived' }, '← Archived') : el('a', { class: 'back-link', href: '#/all' }, '← All courses'), tools, hero, el('div', { class: 'syl' }, ...modules)];
 }
