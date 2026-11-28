@@ -29,4 +29,4 @@ async function showCertificate(courses, runId) {
     sheet, lists];
 }
 
-const certificateBtn = (eid) => el('button', { class: 'certificate-btn', onclick: () => { location.hash = `#/certificate/${eid}`; } }, 'Certificate');
+const certificateBtn = (eid) => el('button', { class: 'certificate-btn', onclick: () => { location.hash = `#/certificate/${eid}`; } }, icon('mastery', 15), ' Certificate');

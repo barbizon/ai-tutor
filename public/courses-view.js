@@ -10,26 +10,26 @@ const runLabel = (r) => `Run ${r.runNumber} · started ${new Date(r.startedAt).t
 function navSidebar(active, courses) {
   const insightsId = courses.find((c) => c.canEdit)?.id ?? '';
   const counts = { my: courses.reduce((n, c) => n + liveRuns(c).length, 0), all: courses.filter(inCatalog).length, bin: courses.reduce((n, c) => n + binRuns(c).length, 0), archived: archivedMine(courses).length };
-  const link = (key, icon, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
-    el('span', { class: 'nav-icon' }, icon), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
+  const link = (key, ic, label) => el('a', { class: 'nav-link' + (key === active ? ' active' : ''), href: `#/${key}`, title: label },
+    el('span', { class: 'nav-icon' }, icon(ic)), el('span', { class: 'nav-label' }, label), el('span', { class: 'badge' }, String(counts[key])));
   return el('nav', {},
     sidebarHead(wordmark()),
-    el('div', { class: 'nav' }, link('my', '🎓', 'My courses'), link('all', '📚', 'All courses'), link('bin', '🗑️', 'Recycle bin'),
-      counts.archived > 0 && link('archived', '🗄️', 'Archived'),
+    el('div', { class: 'nav' }, link('my', 'course', 'My courses'), link('all', 'book', 'All courses'), link('bin', 'trash', 'Recycle bin'),
+      counts.archived > 0 && link('archived', 'archive', 'Archived'),
       insightsId && el('a', { class: 'nav-link' + (active === 'insights' ? ' active' : ''), href: `#/insights/${insightsId}`, title: 'Course insights' },
-        el('span', { class: 'nav-icon' }, '🔎'), el('span', { class: 'nav-label' }, 'Course insights')),
+        el('span', { class: 'nav-icon' }, icon('progress')), el('span', { class: 'nav-label' }, 'Course insights')),
       el('a', { class: 'nav-link' + (active === 'builder' ? ' active' : ''), href: '#/builder', title: 'Course builder' },
-        el('span', { class: 'nav-icon' }, '🛠️'), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
+        el('span', { class: 'nav-icon' }, icon('practice')), el('span', { class: 'nav-label' }, 'Course builder'), runningBadge()),
       currentBusiness?.role === 'admin' && teamLink(active === 'team'),
       currentUser.admin && el('a', { class: 'nav-link' + (active === 'admin' ? ' active' : ''), href: '#/admin', title: 'Admin' },
-        el('span', { class: 'nav-icon' }, '🛡️'), el('span', { class: 'nav-label' }, 'Admin'))),
+        el('span', { class: 'nav-icon' }, icon('shield')), el('span', { class: 'nav-label' }, 'Admin'))),
     el('div', { class: 'sb-bottom' }, tokenMeter('side'), userBlock()));
 }
 
 function teamLink(active) {
-  const icon = el('span', { class: 'nav-icon' });
-  icon.innerHTML = PEOPLE_ICON;
-  return el('a', { class: 'nav-link' + (active ? ' active' : ''), href: '#/team', title: 'Team' }, icon, el('span', { class: 'nav-label' }, 'Team'));
+  const ic = el('span', { class: 'nav-icon' });
+  ic.innerHTML = PEOPLE_ICON;
+  return el('a', { class: 'nav-link' + (active ? ' active' : ''), href: '#/team', title: 'Team' }, ic, el('span', { class: 'nav-label' }, 'Team'));
 }
 
 // bottom of the sidebar: who is signed in and the Log off button (an icon in the rail)
@@ -70,8 +70,8 @@ function header(title, subtitle) {
   return el('header', { class: 'page-head' }, el('h1', {}, title), el('p', { class: 'muted' }, subtitle));
 }
 
-function empty(icon, title, text, button) {
-  return el('div', { class: 'empty' }, el('div', { class: 'empty-icon' }, icon), el('h2', {}, title), el('p', { class: 'muted' }, text), button || '');
+function empty(emoji, title, text, button) {
+  return el('div', { class: 'empty' }, el('div', { class: 'empty-icon' }, icon(emoji, 44)), el('h2', {}, title), el('p', { class: 'muted' }, text), button || '');
 }
 
 // link: the cover and the title open the course page
@@ -86,8 +86,8 @@ function card(c, { badge, label, body, actions, link }) {
 // square ghost button with an inline SVG icon; the label shows as a tooltip and is read by screen readers
 const ICONS = {
   restart: '<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>',
-  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
-  insights: '<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
+  book: `<path d="${BRAND_ICONS.book}"/>`,
+  insights: `<path d="${BRAND_ICONS.progress}"/>`,
 };
 function iconBtn(paths, label, onclick) {
   const b = el('button', { class: 'icon-btn', title: label, ariaLabel: label, onclick });
@@ -214,7 +214,7 @@ async function showMy(courses, reload) {
   const assigned = assignedSection(courses);
   const upload = el('button', { class: 'upload-progress', onclick: () => uploadProgress(null) }, 'Upload progress');
   return [header('My courses', 'Pick up where you left off.'), el('div', { class: 'page-tools' }, upload), assigned,
-    dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('🌱', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
+    dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('course', 'Nothing on your list yet', 'Browse the catalog and start your first course.',
       el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse all courses'))];
 }
 
@@ -285,7 +285,7 @@ async function showAll(courses, reload) {
   draw();
   return [header('All courses', 'Everything you can learn here.'),
     categories.length >= 2 ? filters : '',
-    courses.some(inCatalog) ? grid :  empty('📭', 'No courses yet', 'Add one under courses/ and it will show up here.')];
+    courses.some(inCatalog) ? grid :  empty('book', 'No courses yet', 'Add one under courses/ and it will show up here.')];
 }
 
 async function showBin(courses, reload) {
@@ -303,7 +303,7 @@ async function showBin(courses, reload) {
     }));
   }
   return [header('Recycle bin', 'Binned courses keep all their progress until you delete them.'),
-    binned.length ? grid : empty('🍃', 'The bin is empty', 'Courses you move here keep their progress and can be restored any time.')];
+    binned.length ? grid : empty('trash', 'The bin is empty', 'Courses you move here keep their progress and can be restored any time.')];
 }
 
 // the archived courses the user created (all of them for an admin): nobody new can start them
@@ -322,7 +322,7 @@ async function showArchived(courses, reload) {
     }));
   }
   return [header('Archived', 'Hidden from All courses. People already taking them can finish.'),
-    list.length ? grid : empty('🗄️', 'Nothing archived', 'Archive a course from its page to hide it from All courses.')];
+    list.length ? grid : empty('archive', 'Nothing archived', 'Archive a course from its page to hide it from All courses.')];
 }
 
 const SCREENS = { my: showMy, all: showAll, bin: showBin, archived: showArchived };

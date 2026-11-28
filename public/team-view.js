@@ -185,5 +185,5 @@ async function showMember(userId, ctx) {
   return [el('a', { class: 'back-link', href: ctx.href }, ctx.admin ? `← ${d.company.name}` : '← Team'),
     el('header', { class: 'page-head member-head' }, el('div', { class: 'user-avatar big' }, m.name.trim().charAt(0).toUpperCase()),
       el('div', {}, el('h1', {}, m.name), el('p', { class: 'muted' }, `${m.email} · ${m.role === 'admin' ? 'Admin' : 'Member'} · joined ${new Date(m.joinedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`))),
-    d.runs.length ? el('div', { class: 'dash-list' }, ...d.runs.map(memberRun)) : empty('🌱', 'No courses started', `${m.name} has not started a course yet.`)];
+    d.runs.length ? el('div', { class: 'dash-list' }, ...d.runs.map(memberRun)) : empty('course', 'No courses started', `${m.name} has not started a course yet.`)];
 }

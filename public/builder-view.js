@@ -77,7 +77,7 @@ async function showBuilderList(courses) {
     list.append(row);
   }
   const body = builds.length ? list
-    : empty('🛠️', 'No courses in the builder yet', 'Describe a course and the AI will interview you, propose an outline and write it.', createBtn());
+    : empty('practice', 'No courses in the builder yet', 'Describe a course and the AI will interview you, propose an outline and write it.', createBtn());
   app.replaceChildren(shell('builder', courses, [
     el('div', { class: 'bld-list-head' },
       header('Course builder', 'Courses you are creating with the AI, and missing steps being added to existing ones.'),
@@ -500,7 +500,7 @@ async function showBuild(courses, bid) {
   /* ---------- published ---------- */
   function renderPublished() {
     body.replaceChildren(el('div', { class: 'bld-done' },
-      empty('🎉', 'Published', `"${b0().outline?.title ?? b0().title}" is now in All courses.`,
+      empty('mastery', 'Published', `"${b0().outline?.title ?? b0().title}" is now in All courses.`,
         el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Open All courses'))));
   }
 

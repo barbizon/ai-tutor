@@ -214,7 +214,7 @@ async function showConsole(id, startItem = null) {
       ? ps.later.map((q) => el('li', {}, el('div', {}, q.text), el('div', { class: 'muted later-from' }, title(q.itemId))))
       : [el('li', { class: 'muted' }, 'Nothing parked yet')]));
     const railIcon = el('div', { class: 'rail-later', title: ps.later.length ? `Later: ${ps.later.map((q) => q.text).join(' | ')}` : 'Later: nothing parked' },
-      '🕘', ps.later.length ? el('span', { class: 'badge' }, String(ps.later.length)) : null);
+      icon('review', 18), ps.later.length ? el('span', { class: 'badge' }, String(ps.later.length)) : null);
     return [el('h3', { class: 'later-h' }, 'Later'), list, railIcon];
   }
   const course_item = (itemId) => detail.course.items.find((i) => i.id === itemId);
@@ -239,7 +239,7 @@ async function showConsole(id, startItem = null) {
       segmentedBar(detail),
       el('span', { class: 'top-stat' }, `${pct}% · ${stepText(detail)}`),
       el('div', { class: 'top-sub' },
-        el('span', { class: 'here' }, el('span', { class: 'pin', title: 'You are here' }, '📍'), el('strong', { title: hereText(detail) }, hereText(detail))),
+        el('span', { class: 'here' }, el('span', { class: 'pin', title: 'You are here' }, icon('target', 14)), el('strong', { title: hereText(detail) }, hereText(detail))),
         ps ? playerStepper() : stageStepper(detail),
         topTools()));
     top.style.setProperty('--course', course.color);
@@ -263,8 +263,8 @@ async function showConsole(id, startItem = null) {
       renderTop();
     }));
     const note = el('button', { class: 'tool-chip', title: 'Leave a comment on this part for the course author', onclick: openComment }, '💬 Comment');
-    const review = detail.reviewCount > 0 && el('button', { class: 'tool-chip', title: 'Go over the questions you got wrong', onclick: () => { location.hash = `#/review/${id}`; } }, `Review mistakes (${detail.reviewCount})`);
-    const cert = detail.enrollment.position === 'completed' && el('button', { class: 'tool-chip', title: 'Your certificate and strong points', onclick: () => { location.hash = `#/certificate/${id}`; } }, 'Certificate');
+    const review = detail.reviewCount > 0 && el('button', { class: 'tool-chip', title: 'Go over the questions you got wrong', onclick: () => { location.hash = `#/review/${id}`; } }, icon('review', 14), ` Review mistakes (${detail.reviewCount})`);
+    const cert = detail.enrollment.position === 'completed' && el('button', { class: 'tool-chip', title: 'Your certificate and strong points', onclick: () => { location.hash = `#/certificate/${id}`; } }, icon('mastery', 14), ' Certificate');
     return el('div', { class: 'top-tools' }, cert, review, note, rate, settings, tokens, tokenMeter('chip'), sc);
   }
 

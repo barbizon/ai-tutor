@@ -930,3 +930,14 @@ label textarea { resize: vertical; line-height: 1.5; }
   .brand-name { font-size: 28px; } .brand-mark-big { width: 64px; } .aura-hero { width: 120px; }
 }
 .aura { flex: none; border-radius: 50%; object-fit: cover; object-position: 50% 40%; background: #f1eefb; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--border); }
+
+/* icons: the brand's line icons follow the text colour */
+.ico { display: inline-grid; place-items: center; line-height: 1; vertical-align: -.15em; }
+.ico svg { display: block; }
+.nav-icon { display: grid; place-items: center; width: 22px; flex: none; }
+.empty-icon { color: var(--accent); }
+.tool-chip .ico, .review-btn .ico, .certificate-btn .ico, .hero-note .ico { margin-right: 4px; }
+.pin { display: inline-grid; align-items: center; }
+.rail-later { color: var(--muted); display: none; place-items: center; }
+.sb-rail .rail-later { display: grid; }
+.review-btn, .certificate-btn { display: inline-flex; align-items: center; }
