@@ -26,6 +26,8 @@ import { addComment, ratingOf, setRating } from './feedback.ts';
 import { COOKIE, archivedCourses, courseOwners, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setAdmin, setArchived, setBlocked, setCourseOwner, setTokenAllowance, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, makeAdmin, removeMember, resetCode, setAssigned } from './business.ts';
 import { MODELS, getSettings, saveSettings } from './settings.ts';
+import { availableModels, readScan, scan } from './scan.ts';
+import type { Scan } from './scan.ts';
 import { needTokens, tokensOf } from './usage.ts';
 import { assignedJson, memberJson, teamJson } from './team.ts';
 import { companiesJson, companyJson, usersJson } from './admin.ts';
@@ -429,6 +431,8 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
   throw new HttpError(404, 'not found');
 }
 
+const scanJson = (s: Scan | null) => ({ ...s, available: availableModels(s) });
+
 const cleanName = (name: unknown, what: string): string => {
   if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) throw new HttpError(400, `a ${what} name (up to 60 characters) is required`);
   return name.trim();
@@ -470,6 +474,10 @@ async function handleAdmin(req: http.IncomingMessage, res: http.ServerResponse, 
       saveSettings({ tutorModel: b.tutorModel, gradingModel: b.gradingModel, builderModel: b.builderModel, monthlyTokens: Math.round(b.monthlyTokens) });
       return send(res, 200, getSettings());
     }
+  }
+  if (sub === 'scan' && parts.length === 3) {
+    if (method === 'GET') return send(res, 200, scanJson(readScan()));
+    if (method === 'POST') return send(res, 200, scanJson(await scan(true)));
   }
   if (sub === 'companies') {
     if (parts.length === 3 && method === 'GET') return send(res, 200, companiesJson());
@@ -633,5 +641,6 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   ensureAdmin();
   backfillAllMessages();
   recoverBuilds();
+  void scan(false);        // the CLI's auth status is free; model probes wait for the admin's Re-scan
   createServer().listen(port, '127.0.0.1', () => console.log(`AI Tutor on http://127.0.0.1:${port}`));
 }

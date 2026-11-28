@@ -29,6 +29,7 @@ Prerequisites: Node 24+, and the `claude` CLI logged in.
 - `GET /api/dashboard` - one entry per non-binned run, with `runNumber` and `runCount`.
 - `GET /api/enrollments/:eid/items/:itemId` - read-only record of one lesson: recap, key terms, grades with deductions, messages. `earlier` returns the messages written before lessons were tagged.
 - `GET /api/courses/:id/insights` - corrections logged by the tutor (`log_correction`, and `correct_grade` as `tutor-error`) across all runs of a course, binned ones included: totals by cause, per lesson (course order) concepts with causes and the latest examples, and the last 50. Stored per run in `corrections.jsonl`. The UI shows it at `#/insights/<courseId>`.
+- `GET|POST /api/admin/scan` - (admin) what the `claude` CLI on this computer can do: installed, login (`claude auth status`) and which of haiku/sonnet/opus answer. GET reads `data/scan.json` (login is refreshed on server start); POST re-scans and also probes each model with one tiny call. The model pickers in Settings offer only the models that worked (`available`).
 - `GET|DELETE /api/enrollments/:eid`, `PATCH .../settings`, `POST .../turn|stop|bin|restore` - everything that acts on one run.
 
 The browser console lives at `#/run/<eid>`; a passed lesson's record opens at `#/run/<eid>/item/<itemId>`. The console chat shows only the current lesson; `advance` takes a `recap` that is stored in `recaps.jsonl` and listed in the tutor's digest. The tutor's MCP server gets `ENROLLMENT_ID` and resolves the course from `progress.courseId`.

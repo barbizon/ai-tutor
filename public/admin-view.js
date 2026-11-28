@@ -77,10 +77,39 @@ function companyRow(c) {
   return row;
 }
 
-// the models and the monthly allowance, chosen once for everyone
-function settingsForm(s) {
+const dateText = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+
+// one "label: value" line of the AI panel
+const scanLine = (label, value) => el('div', { class: 'scan-line' }, el('span', { class: 'muted' }, label), el('strong', {}, value));
+
+// "AI on this computer": the CLI, the login and the models that answered the last probe; Re-scan tries each model once
+function scanPanel(scan) {
+  const body = el('section', { class: 'panel scan-panel' });
+  const draw = (s) => {
+    const a = s.auth;
+    const lines = [scanLine('Claude CLI', s.installed ? `installed, ${s.version}` : 'not installed'),
+      scanLine('Logged in', !a ? 'unknown' : a.loggedIn ? `yes${a.email ? ` (${a.email})` : ''}` : 'no')];
+    if (a?.loggedIn) lines.push(scanLine('Plan', a.plan ?? '—'), scanLine('Login expires', a.loginExpiresAt ? dateText(a.loginExpiresAt) : '—'));
+    const models = s.models ? el('div', { class: 'chips' }, ...Object.entries(s.models).map(([m, ok]) => chip(`${m} ${ok ? '✓' : '✗'}`, ok ? 'good' : 'bad')))
+      : el('strong', {}, 'not scanned yet');
+    lines.push(el('div', { class: 'scan-line' }, el('span', { class: 'muted' }, 'Models that work'), models));
+    const warn = !s.installed ? 'The Claude CLI is not installed on this computer.'
+      : a && !a.loggedIn ? 'Claude is not logged in on this computer: run `claude login` in a terminal.' : '';
+    const again = el('button', { type: 'button', onclick: async () => {
+      again.disabled = true; again.textContent = 'Scanning…';
+      try { draw(await api('/admin/scan', 'POST')); } catch (x) { again.disabled = false; again.textContent = 'Re-scan'; notice('That did not work', x.message); }
+    } }, 'Re-scan');
+    body.replaceChildren(el('h2', {}, 'AI on this computer'), warn && el('p', { class: 'error scan-warn' }, warn), ...lines,
+      el('div', { class: 'modal-actions' }, el('span', { class: 'muted' }, s.modelsAt ? `Models last tried ${dateText(s.modelsAt)}` : ''), again));
+  };
+  draw(scan);
+  return body;
+}
+
+// the models and the monthly allowance, chosen once for everyone; the pickers offer the models the last scan found working
+function settingsForm(s, scan) {
   const err = el('div', { class: 'error' });
-  const pick = (value) => el('select', {}, ...['haiku', 'sonnet', 'opus'].map((m) => el('option', { value: m, selected: m === value }, m)));
+  const pick = (value) => el('select', {}, ...[...new Set([...scan.available, value])].map((m) => el('option', { value: m, selected: m === value }, scan.available.includes(m) ? m : `${m} (not found working)`)));
   const tutor = pick(s.tutorModel), grading = pick(s.gradingModel), builder = pick(s.builderModel);
   const tokens = el('input', { type: 'number', min: 0, step: 1, value: s.monthlyTokens });
   const tokensHint = el('p', { class: 'muted' }, `= ${fmtTokens(s.monthlyTokens)} a month`);
@@ -101,7 +130,7 @@ function settingsForm(s) {
 }
 
 async function showAdmin() {
-  const [users, companies, settings] = await Promise.all([api('/admin/users'), api('/admin/companies'), api('/admin/settings')]);
+  const [users, companies, settings, scan] = await Promise.all([api('/admin/users'), api('/admin/companies'), api('/admin/settings'), api('/admin/scan')]);
   let tab = 'users';
   try { const t = localStorage.getItem(ADMIN_TAB_KEY); tab = t === 'companies' || t === 'settings' ? t : 'users'; } catch { /* no storage */ }
   const body = el('section', { class: 'panel table-panel' });
@@ -110,7 +139,7 @@ async function showAdmin() {
     for (const b of tabs.children) b.classList.toggle('active', b.dataset.value === tab);
     body.replaceChildren(tab === 'users'
       ? adminTable(['User', 'Company', 'Courses created', 'Runs', 'Tokens this month', 'Last active', ''], users.map(userRow))
-      : tab === 'settings' ? settingsForm(settings)
+      : tab === 'settings' ? el('div', { class: 'settings-tab' }, scanPanel(scan), settingsForm(settings, scan))
       : companies.length ? adminTable(['Company', 'Members', 'Admins', 'Invite code', 'Created', ''], companies.map(companyRow))
         : el('p', { class: 'muted admin-empty' }, 'No companies yet.'));
   };
