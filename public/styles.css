@@ -426,7 +426,8 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .done-row.openable:hover { background: var(--accent-soft); }
 .done-answer { margin: 2px 0 8px 24px; padding: 10px 12px; border-left: 3px solid var(--border); background: var(--surface); border-radius: 6px; }
 .done-answer .answer-text { white-space: pre-wrap; word-break: break-word; margin: 0; font: 13px/20px var(--mono); max-height: 420px; overflow: auto; }
-.done-answer .step-actions { margin-top: 8px; }
+.done-answer .step-actions { margin: 8px 0 12px; }
+.done-answer .answer-label { font-size: 12px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
 .done-link, .tg-link { color: var(--accent); font-size: 13px; white-space: nowrap; }
 .task-grades { margin-top: 14px; }
 .task-grades h4 { margin: 0 0 6px; font-size: 13px; color: var(--muted, inherit); }

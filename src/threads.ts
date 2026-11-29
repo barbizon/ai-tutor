@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { loadCourse } from './courses.ts';
@@ -58,6 +59,11 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   const step = loadSteps(course, item)!.find((s) => s.id === thread.stepId)!;
 
   const before = threadMessages(eid, tid);
+  // a resumed CLI session ignores a new system prompt, so when the context changed (a new grade, notes, rules, the answer key
+  // after answering) the thread starts a fresh session with the new prompt and the conversation so far
+  const systemPrompt = buildThreadPrompt(course, start, thread, step, variant);
+  const promptHash = crypto.createHash('sha256').update(systemPrompt).digest('hex').slice(0, 16);
+  if (thread.sessionId && thread.promptHash !== promptHash) thread.sessionId = null;
   let message: string;
   if (thread.mode === 'variant' || learnerText === null) {
     message = 'Write the new scenario now.';
@@ -76,7 +82,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   let usage = { input: 0, written: 0, cached: 0, output: 0 };
   const model = thread.mode === 'grade' ? getSettings().gradingModel : getSettings().tutorModel;
   const result = await getRunner(start.engine)({
-    enrollmentId: eid, threadId: tid, tools: THREAD_TOOLS[thread.mode], cwd: enrollmentDir(eid), systemPrompt: buildThreadPrompt(course, start, thread, step, variant), message,
+    enrollmentId: eid, threadId: tid, tools: THREAD_TOOLS[thread.mode], cwd: enrollmentDir(eid), systemPrompt, message,
     model, sessionId: thread.sessionId, signal,
     onEvent: (e) => {
       events.push(e);
@@ -101,7 +107,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
     const dir = path.join(enrollmentDir(eid), 'transcripts');
     fs.mkdirSync(dir, { recursive: true });
     fs.appendFileSync(path.join(dir, `${result.sessionId}.jsonl`), events.map((e) => JSON.stringify(e)).join('\n') + '\n');
-    saveThread(eid, { ...thread, sessionId: result.ok ? result.sessionId : thread.sessionId });
+    saveThread(eid, result.ok ? { ...thread, sessionId: result.sessionId, promptHash } : thread);
   }
 
   // the MCP server may have changed progress.json during the turn, so re-read it

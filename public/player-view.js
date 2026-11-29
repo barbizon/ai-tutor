@@ -351,17 +351,26 @@ function playerPane(h, initial) {
   function doneItem(s) {
     const row = doneRow(s, (x) => `#/task/${h.id}/${state.item.id}/${x.id}`);
     const answer = s.result?.answer;
+    const latest = s.result?.latest;
     if (!answer) return [row];
     row.classList.add('openable');
     row.title = shown.has(s.id) ? 'Hide your answer' : 'Show your answer';
     row.onclick = (ev) => { if (ev.target.closest('a')) return; shown.has(s.id) ? shown.delete(s.id) : shown.add(s.id); render(); };
     if (!shown.has(s.id)) return [row];
-    const copy = el('button', { class: 'copy-btn', onclick: async () => {
-      try { await navigator.clipboard.writeText(answer); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select and copy'; }
-    } }, 'Copy');
+    const copyBtn = (text) => {
+      const b = el('button', { class: 'copy-btn', onclick: async () => {
+        try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { b.textContent = 'Select and copy'; }
+      } }, 'Copy');
+      return b;
+    };
+    if (s.type !== 'open') return [row, el('div', { class: 'done-answer' }, el('div', {}, 'Your answer: ', el('strong', {}, answer)))];
     return [row, el('div', { class: 'done-answer' },
-      s.type === 'open' ? el('pre', { class: 'answer-text' }, answer) : el('div', {}, 'Your answer: ', el('strong', {}, answer)),
-      s.type === 'open' && el('div', { class: 'step-actions' }, copy))];
+      latest && el('div', { class: 'answer-label' }, 'Your latest version (written in the chat, not graded)'),
+      latest && el('pre', { class: 'answer-text' }, latest),
+      latest && el('div', { class: 'step-actions' }, copyBtn(latest)),
+      el('div', { class: 'answer-label' }, `The answer that got ${s.result.total}/100`),
+      el('pre', { class: 'answer-text' }, answer),
+      el('div', { class: 'step-actions' }, copyBtn(answer)))];
   }
 
   render();

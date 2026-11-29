@@ -1,7 +1,7 @@
 import { loadCourse } from './courses.ts';
 import type { Course, Item } from './courses.ts';
 import {
-  appendAttempt, appendCorrection, appendNote, getProgress, getThread, knownTerms, listThreads, readAttempts, readParked, saveProgress,
+  appendAttempt, appendCorrection, appendNote, getProgress, getThread, knownTerms, listThreads, readAttempts, readMessages as readMessagesOf, readParked, saveProgress,
 } from './enrollment.ts';
 import type { AttemptRecord, Progress, Thread, ThreadMode } from './enrollment.ts';
 import { stripChoices } from './dashboard.ts';
@@ -94,6 +94,15 @@ function gradedAnswer(eid: string, assessmentId: string): string | null {
   return (t && threadMessages(eid, t.id).find((m) => m.role === 'learner')?.text) ?? null;
 }
 
+// the newest long text the learner wrote in this task's grade chats (a revised version that was never graded)
+function latestVersion(c: Ctx, step: Step): string | null {
+  const ids = new Set(stepRubrics(c, step).map((r) => r.assessmentId));
+  const tids = new Set(listThreads(c.p.id).filter((t) => t.mode === 'grade' && ids.has(t.assessmentId!)).map((t) => t.id));
+  const graded = new Set([...ids].map((id) => gradedAnswer(c.p.id, id)));
+  const m = readMessagesOf(c.p.id).findLast((x) => x.role === 'learner' && tids.has(x.threadId!) && x.text.length >= 300);
+  return m && !graded.has(m.text) ? m.text : null;
+}
+
 function stepResult(c: Ctx, step: Step) {
   if (step.type === 'choice' || step.type === 'short') {
     const r = lastStepRecord(c, step);
@@ -101,7 +110,7 @@ function stepResult(c: Ctx, step: Step) {
   }
   if (step.type === 'open') {
     const best = bestGrade(openGrades(c, step));
-    return best && { ...best, answer: gradedAnswer(c.p.id, best.assessmentId) };
+    return best && { ...best, answer: gradedAnswer(c.p.id, best.assessmentId), latest: latestVersion(c, step) };
   }
   return undefined;
 }

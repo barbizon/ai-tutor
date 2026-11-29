@@ -207,8 +207,9 @@ export function knownTerms(eid: string): string[] {
 
 // A bounded AI conversation attached to one step of a lesson. Its messages live in messages.jsonl (tagged with threadId).
 export type ThreadMode = 'grade' | 'ask' | 'explain' | 'reason' | 'variant';
+// promptHash: the system prompt the thread's AI session started with; a resumed CLI session keeps its first system prompt
 export type Thread = { id: string; itemId: string; stepId: string; mode: ThreadMode; assessmentId?: string;
-                       sessionId: string | null; at: string };
+                       sessionId: string | null; at: string; promptHash?: string };
 
 function threadFile(eid: string, tid: string): string {
   const dir = path.join(enrollmentDir(eid), 'threads');

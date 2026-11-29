@@ -118,7 +118,7 @@ test('a grade thread: the app publishes the rubric, the AI grades, the step is d
   const ev = await play(answer(ID, 'SCORE=80 my estimate'));
   assert.deepEqual(ev.filter((e) => e.type === 'thread'), [{ type: 'thread', id: 't1', mode: 'grade', stepId: 's6' }]);
   const s = state();
-  assert.deepEqual(s.steps[5].result, { assessmentId: 'l1-a1', total: 80, critical: false, passed: false, tries: [80], answer: 'SCORE=80 my estimate' });
+  assert.deepEqual(s.steps[5].result, { assessmentId: 'l1-a1', total: 80, critical: false, passed: false, tries: [80], answer: 'SCORE=80 my estimate', latest: null });
   assert.equal(s.canNext, true);                         // practice: Next is open even below the pass mark
   assert.deepEqual(s.threads[0].messages.map((m: any) => m.role), ['learner', 'tutor']);
   assert.equal(s.threads[0].open, true);
@@ -166,6 +166,17 @@ test('every thread sees the lesson grades with deductions, and its own step\'s g
   const later = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[5], null);
   assert.match(later, /best 96\/100 \(2 graded attempts\)/);
   assert.match(later, /    SCORE=96 revised/);
+});
+
+test('a thread whose context changed (a new grade) starts a fresh AI session with the conversation so far', async () => {
+  await walkTo('s6');
+  await play(startThread(ID, 's6', 'ask', 'what counts as a good estimate?'));
+  const first = getThread(ID, 't1')!.promptHash;
+  await play(continueThread(ID, 't1', 'and the format?'));
+  assert.equal(getThread(ID, 't1')!.promptHash, first);              // same context: the session is resumed
+  await play(answer(ID, 'SCORE=40 my estimate'));                      // a grade lands in the thread's context
+  await play(continueThread(ID, 't1', 'why 40?'));
+  assert.notEqual(getThread(ID, 't1')!.promptHash, first);           // a fresh session started with the new prompt
 });
 
 test('a 5th learner message in an ask thread is accepted, the thread stays open', async () => {
