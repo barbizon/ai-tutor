@@ -174,7 +174,7 @@ function lessonGrades(eid: string, attempts: AttemptRecord[], itemId: string, st
     const res = scores.get(g.id)!.result;
     out.push(`- Step ${sid}${sid === stepId ? ' (this step)' : ''}, "${g.scenario}": best ${res.total}/100 (${g.tries} graded attempt${g.tries === 1 ? '' : 's'})`
       + (res.critical ? ', critical misconception' : '')
-      + (isPass(res, passMark) ? ' - PASSED: it cannot be answered again, there is no "Write a new answer" button' : ' - not passed: "Write a new answer" is on the step'));
+      + (isPass(res, passMark) ? ' - passed' : ' - not passed'));
     for (const it of res.items) {
       out.push(`  - ${it.name} ${it.earned}/${it.max}${it.deductions?.length ? ': ' + it.deductions.map((d) => `${d.reason} (-${d.points})`).join('; ') : ''}`);
     }

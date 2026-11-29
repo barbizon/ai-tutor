@@ -126,7 +126,7 @@ test('a grade thread: the app publishes the rubric, the AI grades, the step is d
   assert.equal(state().current.id, 's7');
 });
 
-test('practice: fix it on the spot (same scenario), the best grade counts, Next is open all along; a pass ends it', async () => {
+test('practice: fix it on the spot (same scenario), the best grade counts, Next is open all along; a pass does not end it', async () => {
   await walkTo('s6');
   await play(answer(ID, 'SCORE=25 first'));
   await play(answer(ID, 'SCORE=87 revised'));
@@ -136,7 +136,9 @@ test('practice: fix it on the spot (same scenario), the best grade counts, Next 
   assert.equal(state().canNext, true);
   await play(answer(ID, 'SCORE=95 final'));
   assert.equal(state().steps[5].result.passed, true);
-  reject(() => answer(ID, 'again'), 'already-passed');
+  // a passed step can still be answered again; a lower grade never replaces the best
+  await play(answer(ID, 'SCORE=50 again'));
+  assert.deepEqual([state().steps[5].result.total, state().steps[5].result.passed, state().steps[5].result.tries], [95, true, [25, 87, 60, 95, 50]]);
 });
 
 test('raise a grade later: a task of a finished step is answered from its own page; the position never moves', async () => {
@@ -160,11 +162,11 @@ test('every thread sees the lesson grades with deductions, and its own step\'s g
   const course = loadCourse('steps-demo');
   const steps = loadSteps(course, course.items[0])!;
   const ask = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[5], null);
-  assert.match(ask, /# Grades in this lesson\n- Step s6 \(this step\), ".*": best 25\/100 \(1 graded attempt\) - not passed: "Write a new answer" is on the step/);
+  assert.match(ask, /# Grades in this lesson\n- Step s6 \(this step\), ".*": best 25\/100 \(1 graded attempt\) - not passed/);
   assert.match(ask, /The answer that was graded:\n    SCORE=25 my first note/);
   await play(answer(ID, 'SCORE=96 revised'));
   const later = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[5], null);
-  assert.match(later, /best 96\/100 \(2 graded attempts\) - PASSED: it cannot be answered again/);
+  assert.match(later, /best 96\/100 \(2 graded attempts\) - passed/);
   assert.match(later, /    SCORE=96 revised/);
 });
 

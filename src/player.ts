@@ -308,8 +308,7 @@ export function answer(eid: string, text: unknown):
     appendAttempt(eid, { type: 'step', itemId: c.item.id, stepId: step.id, answer: text.trim(), correct, at: new Date().toISOString() });
     return { checked: { correct, why: step.why } };
   }
-  // an open step can be answered again until it passes; the best grade counts
-  if (openGrades(c, step).some((g) => g.passed)) throw new PlayerError(409, 'already-passed');
+  // the current open step can always be answered again, passed or not; the best grade counts
   needCredits(c.p.userId);
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const { variant, needsVariant } = variantFor(eid, c, step);

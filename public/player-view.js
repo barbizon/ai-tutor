@@ -301,9 +301,9 @@ function playerPane(h, initial) {
     const row = el('div', { class: 'step-actions' });
     const last = state.index === state.steps.length - 1;
     if (state.canNext) row.append(btn(last ? 'Finish lesson' : 'Next', next, 'primary'));
-    // an open step can be answered again until it passes (the best grade counts); practice leaves Next open meanwhile
+    // the current open step can always be answered again, passed or not (the best grade counts); practice leaves Next open
     const res = state.steps[state.index].result;
-    if (c.type === 'open' && !res?.passed) {
+    if (c.type === 'open') {
       const cls = state.canNext ? '' : 'primary';
       if (state.needsVariant) row.append(btn('Get a new scenario', newVariant, cls));
       else row.append(btn(res ? 'Write a new answer' : 'Write answer', writeAnswer, cls));
