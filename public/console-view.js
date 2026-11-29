@@ -83,7 +83,7 @@ function showTip(target, text) {
 }
 function hideTip() { document.getElementById('tip')?.remove(); }
 
-function lineEl(cls, text) { return el('div', { class: `line ${cls}` }, text); }
+function lineEl(cls, text) { return el('div', { class: `line ${cls}`, dir: 'auto' }, text); }
 // a tutor message: Aura beside the text; setTutorText swaps the text while it streams
 function tutorEl(text, mood = 'teaching') {
   const d = el('div', { class: 'tutor has-aura' }, aura(mood, 30), el('div', { class: 'tutor-body' }));
@@ -91,7 +91,11 @@ function tutorEl(text, mood = 'teaching') {
   setTutorText(d, text);
   return d;
 }
-function setTutorText(d, raw) { d.querySelector('.tutor-body').innerHTML = marked.parse(splitChoices(raw).text); }
+function setTutorText(d, raw) {
+  const body = d.querySelector('.tutor-body');
+  body.innerHTML = marked.parse(splitChoices(raw).text);
+  autoDir(body);
+}
 // the avatars of a finished reply go back to teaching
 const settleAura = (root) => { for (const i of root.querySelectorAll('.aura-thinking, .aura-evaluating')) setAura(i, 'teaching'); };
 function messageEl(m) {

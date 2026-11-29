@@ -225,6 +225,35 @@ function startCreditsNote(estimate, balance) {
 
 function chip(text, cls = '') { return el('span', { class: `chip ${cls}` }, text); }
 
+/* ---------- course languages (the list mirrors src/languages.ts) ---------- */
+const COURSE_LANGUAGES = [['en', 'English'], ['ru', 'Русский'], ['he', 'עברית']];
+const languageName = (code) => COURSE_LANGUAGES.find(([c]) => c === code)?.[1] ?? code;
+
+// "EN" on a course card; shown only when the course is not in the viewer's language or the catalog mixes languages (`all`)
+function languageChip(courseLanguage, all = false) {
+  const c = chip(courseLanguage.toUpperCase(), 'lang');
+  c.title = languageName(courseLanguage);
+  c.hidden = !all && courseLanguage === currentUser?.courseLanguage;
+  return c;
+}
+
+// a small select of the three languages (plus "All languages"); onPick gets the code or 'all'
+function languagePicker(value, onPick) {
+  const s = el('select', { class: 'lang-select', title: 'Course language', onchange: () => onPick(s.value) },
+    el('option', { value: 'all' }, 'All languages'), ...COURSE_LANGUAGES.map(([code, name]) => el('option', { value: code }, name)));
+  s.setAttribute('aria-label', 'Course language');
+  s.value = value;
+  return s;
+}
+
+// Hebrew runs right to left: every text block picks its own direction, so mixed English lines stay correct; code stays left to right
+function autoDir(node) {
+  node.dir = 'auto';
+  for (const b of node.querySelectorAll('p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th')) b.dir = 'auto';
+  for (const p of node.querySelectorAll('pre')) p.dir = 'ltr';
+  return node;
+}
+
 function progressBar(passed, total) {
   const pct = total ? Math.round((passed / total) * 100) : 0;
   const bar = el('div', { class: 'bar' }, el('div', { class: 'bar-fill' }));

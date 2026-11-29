@@ -43,10 +43,12 @@ function showEnter() {
     return first.length <= max ? first : first.slice(0, max).replace(/\s+\S*$/, '') + '…';
   };
   const latest = el('div', { class: 'land-latest' });
-  fetch('/api/latest-courses').then((r) => r.ok ? r.json() : []).then((list) => {
+  // courses in the browser's language (English when there are none); a badge only for a course in another language
+  const browser = navigator.language.slice(0, 2).toLowerCase();
+  fetch(`/api/latest-courses?lang=${encodeURIComponent(browser)}`).then((r) => r.ok ? r.json() : []).then((list) => {
     if (!list.length) return;
     latest.replaceChildren(el('span', { class: 'land-latest-label' }, 'Just added'),
-      ...list.map((c) => el('p', {}, el('strong', {}, `${c.icon} ${c.title}`), ' — ', shortDesc(c.description), c.estimatedCredits ? ` · ≈${fmtCredits(c.estimatedCredits)} credits` : '')));
+      ...list.map((c) => el('p', {}, el('strong', {}, `${c.icon} ${c.title}`), c.language !== browser && ' ', c.language !== browser && Object.assign(chip(c.language.toUpperCase(), 'lang'), { title: languageName(c.language) }), ' — ', shortDesc(c.description), c.estimatedCredits ? ` · ≈${fmtCredits(c.estimatedCredits)} credits` : '')));
   }).catch(() => {});
 
   const hero = el('section', { class: 'land-hero' },
