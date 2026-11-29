@@ -174,7 +174,9 @@ export function playerState(eid: string) {
   return {
     mode: 'steps' as const,
     item: { id: c.item.id, title: c.item.title, kind: c.item.kind, gated: c.item.gated },
-    steps: c.steps.map((s, i) => ({ id: s.id, type: s.type, title: s.title, done: i < index || (i === index && canNext && s.type !== 'explain' && s.type !== 'example'), result: stepResult(c, s) })),
+    steps: c.steps.map((s, i) => ({ id: s.id, type: s.type, title: s.title, done: i < index || (i === index && canNext && s.type !== 'explain' && s.type !== 'example'), result: stepResult(c, s),
+      // what a finished step said: the question, options and explanation (answers only after answering, as on the step)
+      ...(i < index ? { view: publicStep(c, s) } : {}) })),
     index,
     current: publicStep(c, step),
     canNext,

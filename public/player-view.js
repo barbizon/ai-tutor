@@ -361,9 +361,10 @@ function playerPane(h, initial) {
     const row = doneRow(s, (x) => `#/task/${h.id}/${state.item.id}/${x.id}`);
     const answer = s.result?.answer;
     const latest = s.result?.latest;
-    if (!answer) return [row];
+    const v = s.view;
+    if (!answer && !v) return [row];
     row.classList.add('openable');
-    row.title = shown.has(s.id) ? 'Hide your answer' : 'Show your answer';
+    row.title = shown.has(s.id) ? 'Hide' : 'Show this step again';
     row.onclick = (ev) => { if (ev.target.closest('a')) return; shown.has(s.id) ? shown.delete(s.id) : shown.add(s.id); render(); };
     if (!shown.has(s.id)) return [row];
     const copyBtn = (text) => {
@@ -372,7 +373,20 @@ function playerPane(h, initial) {
       } }, 'Copy');
       return b;
     };
-    if (s.type !== 'open') return [row, el('div', { class: 'done-answer' }, el('div', {}, 'Your answer: ', el('strong', {}, answer)))];
+    if (s.type === 'explain' || s.type === 'example') return [row, el('div', { class: 'done-answer' }, mdBlock(v.body))];
+    if (s.type === 'choice') {
+      return [row, el('div', { class: 'done-answer' }, mdBlock(v.question),
+        el('div', { class: 'done-options' }, ...v.options.map((o) => el('div', {
+          class: 'done-option' + (o.key === v.answer ? ' right' : o.key === answer ? ' wrong' : ''),
+        }, el('span', { class: 'okey' }, o.key), el('span', {}, o.text),
+          o.key === answer && el('span', { class: 'muted' }, ' · your answer')))),
+        v.why && mdBlock(v.why))];
+    }
+    if (s.type === 'short') {
+      return [row, el('div', { class: 'done-answer' }, mdBlock(v.question),
+        el('div', {}, 'Your answer: ', el('strong', {}, answer ?? '—')), v.why && mdBlock(v.why))];
+    }
+    if (!answer) return [row, el('div', { class: 'done-answer' }, mdBlock(v.task))];
     return [row, el('div', { class: 'done-answer' },
       latest && el('div', { class: 'answer-label' }, 'Your latest version (written in the chat, not graded)'),
       latest && el('pre', { class: 'answer-text' }, latest),
