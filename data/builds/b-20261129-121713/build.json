@@ -1,0 +1,141 @@
+{
+  "id": "b-20261129-121713",
+  "userId": "11bba3ea52",
+  "kind": "new",
+  "title": "Ai for absolutely Beginner",
+  "description": "The course should be short introduction into world of AI for absolutely beginner. What AI tools are. what are free and what are paible. what basic operation we can do with AI. It should also hold practicing and excersising",
+  "category": "AI Beginners",
+  "model": "sonnet",
+  "courseId": "ai-for-absolutely-beginner",
+  "phase": "published",
+  "outline": {
+    "id": "ai-for-absolutely-beginner",
+    "title": "AI for Absolute Beginners",
+    "description": "A short, hands-on start with AI chat tools: what they are, what is free and what is paid, and the basic things you can do with them.",
+    "audience": "Computer users with no experience of AI tools, not even ChatGPT",
+    "category": "AI Beginners",
+    "style": "practical",
+    "defaultPassMark": 70,
+    "icon": "🤖",
+    "color": "#4b3fa8",
+    "modules": [
+      {
+        "id": "m1-first-steps",
+        "title": "First steps with AI",
+        "goal": "Understand what AI chat tools are, pick one, and have a first useful conversation.",
+        "lessons": [
+          {
+            "id": "l1-what-is-ai",
+            "title": "What AI chat tools are",
+            "goal": "Explain in plain words what an AI chat tool is, what it is good at and where it makes mistakes.",
+            "gate": false
+          },
+          {
+            "id": "l2-free-vs-paid",
+            "title": "Free and paid tools",
+            "goal": "Name the main tools and choose between free and paid for a given need.",
+            "gate": false
+          },
+          {
+            "id": "l3-first-chat",
+            "title": "Your first chat",
+            "goal": "Open a free tool, write a clear request and improve the answer with a follow-up.",
+            "gate": true
+          }
+        ],
+        "exam": {
+          "id": "m1-exam",
+          "title": "Module 1 check",
+          "rubricSplit": {
+            "Clear request": 40,
+            "Follow-up improvement": 30,
+            "Free vs paid choice": 30
+          }
+        }
+      },
+      {
+        "id": "m2-everyday-tasks",
+        "title": "Everyday tasks with AI",
+        "goal": "Use AI for the basic operations: write, summarise, explain and brainstorm, and check the results.",
+        "lessons": [
+          {
+            "id": "l4-write-and-rewrite",
+            "title": "Write and rewrite text",
+            "goal": "Draft and rewrite an email in a chosen tone.",
+            "gate": false
+          },
+          {
+            "id": "l5-summarise-explain",
+            "title": "Summarise and explain",
+            "goal": "Summarise a text and have a hard idea explained simply.",
+            "gate": false
+          },
+          {
+            "id": "l6-brainstorm-plan",
+            "title": "Brainstorm and plan",
+            "goal": "Get ideas and a simple plan from AI for a real task.",
+            "gate": false
+          },
+          {
+            "id": "l7-check-and-stay-safe",
+            "title": "Check answers and stay safe",
+            "goal": "Spot wrong answers and avoid sharing private data.",
+            "gate": true
+          }
+        ],
+        "exam": {
+          "id": "m2-exam",
+          "title": "Final practice task",
+          "rubricSplit": {
+            "Task and prompt quality": 35,
+            "Improving the result": 25,
+            "Checking the answer": 25,
+            "Privacy care": 15
+          }
+        }
+      }
+    ]
+  },
+  "units": [
+    {
+      "id": "course",
+      "status": "done"
+    },
+    {
+      "id": "l1-what-is-ai",
+      "status": "done"
+    },
+    {
+      "id": "l2-free-vs-paid",
+      "status": "done"
+    },
+    {
+      "id": "l3-first-chat",
+      "status": "done"
+    },
+    {
+      "id": "l4-write-and-rewrite",
+      "status": "done"
+    },
+    {
+      "id": "l5-summarise-explain",
+      "status": "done"
+    },
+    {
+      "id": "l6-brainstorm-plan",
+      "status": "done"
+    },
+    {
+      "id": "l7-check-and-stay-safe",
+      "status": "done"
+    }
+  ],
+  "session": "284f56e1-c730-4c9f-8197-3701485259d4",
+  "createdAt": "2026-11-29T12:17:13.708Z",
+  "updatedAt": "2026-11-29T12:26:55.623Z",
+  "usage": {
+    "input": 79001,
+    "cached": 766398,
+    "output": 33085
+  }
+}

@@ -1,0 +1,158 @@
+steps:
+  - id: s1
+    type: explain
+    title: Prompt
+    term: Prompt
+    body: |
+      A **prompt** is the message you type to an AI chat tool. That is all it is.
+
+      Example: "Write a polite email asking my landlord to fix the heating."
+
+      First, open a free tool from lesson 2 in another tab and sign in. You will use it in a moment.
+
+  - id: s2
+    type: explain
+    title: Context
+    term: Context
+    body: |
+      **Context** is the facts the AI needs to answer well: who you are, who the text is for, what you already have.
+
+      Example: "The email is for my landlord, Mr Brown. The heating has been broken for 3 days."
+
+      The AI knows nothing about your life. Without context it guesses, and guesses are often generic.
+
+  - id: s3
+    type: explain
+    title: Format
+    term: Format
+    body: |
+      **Format** is the shape you want: length, list or paragraph, tone.
+
+      Example: "Keep it under 100 words, friendly but firm."
+
+      A good first prompt has three parts: **task** (what to do), **context** (the facts), **format** (the shape).
+
+  - id: s4
+    type: example
+    title: Weak prompt and clear prompt
+    body: |
+      Weak: "Write an email."
+      The AI must guess everything: who, why, how long.
+
+      Clear: "Write an email to my landlord, Mr Brown. The heating has been broken for 3 days and I want it fixed this week. Keep it under 100 words, friendly but firm."
+
+      Task, context and format are all there. You will usually get a usable answer at once.
+
+  - id: s5
+    type: choice
+    title: Check - which prompt is clearer?
+    question: You want a birthday message for your grandmother who turns 80 and loves gardening. Which prompt is best?
+    options:
+      - { key: A, text: "Write a birthday message." }
+      - { key: B, text: "Write a warm birthday message for my grandmother who turns 80 and loves gardening. Maximum 3 sentences." }
+      - { key: C, text: "Write something really good and creative for a birthday, please make it perfect." }
+    answer: B
+    why: |
+      B has a task, context (80, gardening) and a format (3 sentences). A has none. C asks for "good" and "perfect" but gives no facts, so the AI still guesses.
+    reason: false
+
+  - id: s6
+    type: explain
+    title: Follow-up
+    term: Follow-up
+    body: |
+      A **follow-up** is your next message in the same chat. The chat remembers what was said, so you do not start again. You just say what to change.
+
+      Example: "Make it shorter and add that I am free on Friday."
+
+      A good follow-up names a specific change: shorter, warmer, simpler words, add a fact, use a list. "Make it better" gives the AI nothing to work with.
+
+  - id: s7
+    type: choice
+    title: Check - which follow-up is best?
+    question: The AI gave you a 200-word email, but you need it short and less formal. Which follow-up is best?
+    options:
+      - { key: A, text: "That is bad. Try again." }
+      - { key: B, text: "Make it better." }
+      - { key: C, text: "Cut it to 80 words and use a friendly tone, like I am writing to a neighbour." }
+    answer: C
+    why: |
+      C names two concrete changes (length, tone). A and B say you are unhappy but not what to change, so the AI has to guess again.
+    reason: false
+
+  - id: s8
+    type: short
+    title: Check - the three parts
+    question: "A good first prompt has task, context and what third part? (one word)"
+    accept:
+      - { text: "format" }
+      - { text: "the format" }
+    why: |
+      Task, context and format: what to do, the facts, and the shape of the answer.
+
+  - id: s9
+    type: open
+    kind: practice
+    title: Practice - write and improve
+    task: |
+      Do this in your free tool first if you like, then write your answer here.
+
+      Deliverable: a prompt for the situation below, and a follow-up that improves a weak answer.
+
+      Format and size: first your prompt (2-4 lines) with a clear task, context and format. Then one follow-up (1-2 lines) that asks for specific changes to this weak answer: "Dear team, there is a meeting. Please come. Thanks." Then 1-2 lines on why your follow-up fixes the problem.
+
+      Format example (different topic): Prompt: "Write a short thank-you note to my neighbour Anna, who watered my plants for a week. Warm tone, 3 sentences." Follow-up: "Make it funnier and mention the tomatoes." Why: it adds a tone and one fact the first answer lacked.
+
+      Judged on: the prompt has task, context and format; the follow-up asks for specific changes; the reason matches the problem.
+    variants:
+      - id: p1
+        scenario: |
+          You organise a team meeting on Thursday at 10:00 in Room 4 about the new holiday plan, and the people must bring their holiday dates. The weak answer is the one above.
+    rubric:
+      - name: Clear request
+        max: 45
+        guidance: Prompt names the task, gives the facts (day, time, room, topic, what to bring) and a format (length, tone).
+      - name: Follow-up
+        max: 35
+        guidance: Asks for specific changes (for example add the facts, friendlier, more detail, a subject line), not just "better".
+      - name: Reason
+        max: 20
+        guidance: Says briefly why the follow-up fixes what was wrong with the weak answer.
+    notes: |
+      Practice only. A strong answer might ask for the time, room and bring-list in the follow-up and a polite tone. If the prompt is vague, show the weak and clear versions side by side.
+
+  - id: s10
+    type: open
+    kind: assessment
+    gate: true
+    title: Assessment - your first chat
+    task: |
+      Work on the situation in your scenario.
+
+      Deliverable: the prompt you would send, a follow-up that improves the weak answer given in the scenario, and a short reason.
+
+      Format and size: first your prompt (2-4 lines) with a clear task, context and format. Then one follow-up (1-2 lines) asking for specific changes to the weak answer. Then 1-2 lines on why your follow-up fixes the problem. Do not include passwords or private numbers.
+
+      Format example (different topic): Prompt: "Write a short thank-you note to my neighbour Anna, who watered my plants for a week. Warm tone, 3 sentences." Follow-up: "Make it funnier and mention the tomatoes." Why: it adds a tone and one fact the first answer lacked.
+
+      Judged on: the prompt has task, context and format; the follow-up asks for specific changes; the reason matches the problem.
+    rubric:
+      - name: Clear request
+        max: 45
+        guidance: Prompt has a clear task, the facts from the scenario as context, and a format (length, tone or shape). Deduct for vague one-liners.
+      - name: Follow-up
+        max: 35
+        guidance: Follow-up names specific changes tied to what is wrong in the weak answer. "Make it better" earns little.
+      - name: Reason
+        max: 20
+        guidance: Explains why the follow-up fixes the problem, and does not share private data.
+    variants:
+      - id: v1
+        scenario: |
+          You want a message to your child's teacher saying your child, Leo, is sick on Monday and will miss school, and asking for the homework. The weak answer you got: "Dear teacher, Leo is not coming. Bye." It is too rude and gives no reason or request.
+      - id: v2
+        scenario: |
+          You want a short social media post for your bakery, which opens a new shop on Saturday at 9:00 on Main Street with free coffee for the first 50 customers. The weak answer you got: "We have a shop. Come to it." It has no details and no excitement.
+    notes: |
+      Tutor only. Strong answer: prompt with task + context + format (v1: polite note, Monday, sickness, ask for homework, under 60 words; v2: friendly post, Saturday 9:00, Main Street, free coffee for 50, 2-3 sentences, maybe emoji). Follow-up names specific changes (v1: more polite, add the reason and the homework request; v2: add date, place, offer, more excited tone). Reason ties the change to the weak answer's flaw.
+      Critical misconceptions: thinking the first answer cannot be changed (so no follow-up); sharing private data like passwords or ID numbers. A one-line vague prompt with only "Make it better" as follow-up should fail. Retest with a different scenario and weak answer.

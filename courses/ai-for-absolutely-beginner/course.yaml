@@ -1,0 +1,35 @@
+id: ai-for-absolutely-beginner
+title: AI for Absolute Beginners
+description: "A short, hands-on start with AI chat tools: what they are, what is free and what is paid, and the basic things you can do with them."
+category: AI Beginners
+audience: Computer users with no experience of AI tools, not even ChatGPT. About 2-3 hours in total.
+style: practical
+defaultPassMark: 70
+icon: "🤖"
+color: "#4b3fa8"
+modules:
+  - id: m1-first-steps
+    title: First steps with AI
+    file: modules/01-first-steps/module.md
+    lessons:
+      - { id: l1-what-is-ai, title: "What AI chat tools are", file: modules/01-first-steps/l1-what-is-ai.md }
+      - { id: l2-free-vs-paid, title: "Free and paid tools", file: modules/01-first-steps/l2-free-vs-paid.md }
+      - { id: l3-first-chat, title: "Your first chat", file: modules/01-first-steps/l3-first-chat.md, gate: true }
+    exam:
+      id: m1-exam
+      title: Module 1 check
+      file: modules/01-first-steps/exam.md
+      rubricSplit: { "Clear request": 40, "Follow-up improvement": 30, "Free vs paid choice": 30 }
+  - id: m2-everyday-tasks
+    title: Everyday tasks with AI
+    file: modules/02-everyday-tasks/module.md
+    lessons:
+      - { id: l4-write-and-rewrite, title: "Write and rewrite text", file: modules/02-everyday-tasks/l4-write-and-rewrite.md }
+      - { id: l5-summarise-explain, title: "Summarise and explain", file: modules/02-everyday-tasks/l5-summarise-explain.md }
+      - { id: l6-brainstorm-plan, title: "Brainstorm and plan", file: modules/02-everyday-tasks/l6-brainstorm-plan.md }
+      - { id: l7-check-and-stay-safe, title: "Check answers and stay safe", file: modules/02-everyday-tasks/l7-check-and-stay-safe.md, gate: true }
+    exam:
+      id: m2-exam
+      title: Final practice task
+      file: modules/02-everyday-tasks/exam.md
+      rubricSplit: { "Task and prompt quality": 35, "Improving the result": 25, "Checking the answer": 25, "Privacy care": 15 }

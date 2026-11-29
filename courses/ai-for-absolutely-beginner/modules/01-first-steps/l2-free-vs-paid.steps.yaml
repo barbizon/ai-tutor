@@ -1,0 +1,122 @@
+steps:
+  - id: s1
+    type: explain
+    title: The main tools
+    body: |
+      Three AI chat tools are the best known:
+
+      - **ChatGPT**, made by OpenAI
+      - **Gemini**, made by Google
+      - **Claude**, made by Anthropic
+
+      All three work the same way you learned in the last lesson: you type, they answer. You use them in a web browser or a phone app. Many other tools exist, but these three are a good place to start.
+
+  - id: s2
+    type: explain
+    title: Free tier
+    term: Free tier
+    body: |
+      A **free tier** is the version you can use for $0. You usually only need an account (often your email or Google login).
+
+      Example: you open a chat tool's website, sign up and start chatting without paying.
+
+      The free tier is enough for most beginners. It handles writing, summaries and questions well. Some free tiers may show ads, and the features can be fewer.
+
+  - id: s3
+    type: explain
+    title: Usage limit
+    term: Usage limit
+    body: |
+      A **usage limit** is a cap on how much you can use the tool in a period. Free tiers have tighter limits than paid plans.
+
+      Example: "You have reached your message limit, come back in 3 hours."
+
+      Limits are not fixed. Companies change them often, so do not trust old articles.
+
+  - id: s4
+    type: explain
+    title: Subscription (paid plan)
+    term: Subscription (paid plan)
+    body: |
+      A **subscription** (paid plan) is a monthly fee that gives you higher limits, access to stronger versions and extra features.
+
+      Example: the standard paid plans of ChatGPT, Gemini and Claude cost about $20 per month in the US. Cheaper and much more expensive plans also exist, and prices differ by country.
+
+      Always check the tool's own pricing page before paying. You can cancel a subscription whenever you want.
+
+  - id: s5
+    type: choice
+    title: Check - who made it?
+    question: Which tool is made by Google?
+    options:
+      - { key: A, text: ChatGPT }
+      - { key: B, text: Gemini }
+      - { key: C, text: Claude }
+    answer: B
+    why: |
+      Gemini is Google's. ChatGPT is from OpenAI and Claude is from Anthropic.
+    reason: false
+
+  - id: s6
+    type: example
+    title: Example - start free, pay when blocked
+    body: |
+      The simple rule: **start free, pay only when the limits stop real work.**
+
+      Maria uses a chat tool twice a week to polish emails. The free tier is enough. She pays nothing.
+
+      Dev uses it every day for study notes and keeps hitting "come back in 3 hours" in the middle of work. That is a real limit problem. A paid plan is worth testing for one month. He can cancel if it does not help.
+
+      Wanting "the best" is not a reason by itself. A blocked task is.
+
+  - id: s7
+    type: choice
+    title: Check - what to do first
+    question: You have never used AI. A friend says you must buy a paid plan to get started. What is the best move?
+    options:
+      - { key: A, text: Buy the paid plan so you do not waste time. }
+      - { key: B, text: Start on a free tier and consider paying only if limits block your work. }
+      - { key: C, text: Avoid AI tools until you can afford the most expensive plan. }
+    answer: B
+    why: |
+      Free tiers are enough to learn and do everyday tasks. Paying first (A) spends money before you know your need. C is wrong because the expensive plans are not needed to start.
+    reason: false
+
+  - id: s8
+    type: short
+    title: Check - yearly cost
+    question: "A paid plan costs $20 per month. How many dollars is that over 12 months?"
+    accept:
+      - { number: 240, tolerance: 0 }
+    why: |
+      20 x 12 = 240. Small monthly fees add up, which is why you pay only when it solves a real problem.
+
+  - id: s9
+    type: open
+    kind: practice
+    title: Practice - choose for two people
+    task: |
+      Read the two people below and decide for each: free tier or subscription, and which of the three tools you would open first.
+
+      Person 1: Anna is a student who wants help explaining hard topics, about 5 questions per week.
+      Person 2: Tom writes reports for his job all day and keeps seeing "message limit reached" on the free tier. He has tried it for two weeks.
+
+      Deliverable: a short recommendation for each person.
+
+      Format and size: 2 lines per person (4 lines total): the choice (free or paid), the tool, and one reason.
+
+      Format example (different topic): "Sara, hobby photographer who asks 2 questions a month: free tier. Reason: very light use, no limits hit."
+
+      Judged on: the choice fits the person's use, the reason mentions usage or limits, and cost is considered.
+    rubric:
+      - name: Choice fits the need
+        max: 50
+        guidance: Anna gets free; Tom is a reasonable candidate for a paid trial because of repeated limit problems. Any of the three tools is acceptable.
+      - name: Reason
+        max: 30
+        guidance: The reason refers to how often they use it or to limits blocking work.
+      - name: Cost awareness
+        max: 20
+        guidance: Mentions that paid costs money (about $20 a month) or suggests checking the pricing page or cancelling after a trial.
+    notes: |
+      Practice only. Do not require a specific tool; all three are fine. Do not accept "paid is always better" without a reason. Do not quote exact prices as certain; they vary by country and change.
