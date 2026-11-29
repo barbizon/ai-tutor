@@ -326,8 +326,9 @@ function playerPane(h, initial) {
     return el('div', { class: 'reason' }, row);
   }
 
-  function render() {
-    const wasAtBottom = true;
+  // keepScroll: the learner opened or closed a finished step; stay where they are instead of jumping to the bottom
+  function render(keepScroll = false) {
+    const top = scroll.scrollTop;
     const kids = [];
     if (finished) {
       // the lesson ended inside this stream: show it, then offer the next lesson
@@ -353,7 +354,7 @@ function playerPane(h, initial) {
     card.append(actions(c));
     kids.push(card);
     scroll.replaceChildren(...kids);
-    if (wasAtBottom) scroll.scrollTop = scroll.scrollHeight;
+    scroll.scrollTop = keepScroll ? top : scroll.scrollHeight;
   }
 
   // a finished step opens to show what the learner answered (a task's answer can be copied for the next one)
@@ -365,7 +366,7 @@ function playerPane(h, initial) {
     if (!answer && !v) return [row];
     row.classList.add('openable');
     row.title = shown.has(s.id) ? 'Hide' : 'Show this step again';
-    row.onclick = (ev) => { if (ev.target.closest('a')) return; shown.has(s.id) ? shown.delete(s.id) : shown.add(s.id); render(); };
+    row.onclick = (ev) => { if (ev.target.closest('a')) return; shown.has(s.id) ? shown.delete(s.id) : shown.add(s.id); render(true); };
     if (!shown.has(s.id)) return [row];
     const copyBtn = (text) => {
       const b = el('button', { class: 'copy-btn', onclick: async () => {
