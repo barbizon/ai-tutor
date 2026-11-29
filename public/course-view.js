@@ -75,7 +75,8 @@ async function deleteCourseDialog(c) {
   location.hash = '#/all';
 }
 
-// "Delete forever" of an archived course: the server's facts, a red popup and a 10 second wait before the button works
+// "Delete forever" of an archived course: the server's facts, a red popup and a 10 second wait before the button works,
+// unless the owner ticks that they understand
 const FOREVER_WAIT = 10;
 const FOREVER_DATE = { day: 'numeric', month: 'short', year: 'numeric' };
 
@@ -91,19 +92,20 @@ async function deleteForeverDialog(c, onDone) {
   let left = FOREVER_WAIT;
   const go = el('button', { class: 'danger', disabled: true }, `Delete forever (${left})`);
   const err = el('div', { class: 'error' });
+  const unlock = () => { clearInterval(timer); go.textContent = 'Delete forever'; go.disabled = false; };
+  const sure = el('input', { type: 'checkbox', onchange: () => { if (sure.checked) unlock(); } });
   const close = openModal(el('div', { class: 'forever' },
     el('header', { class: 'forever-head' }, aura('challenging', 56), el('h2', {}, `Delete ${c.title} forever?`)),
     facts,
     el('p', {}, 'This cannot be undone. The course, its lessons, builds, ratings and approvals are erased. People who took it keep their history, marked Course was removed.'),
+    el('label', { class: 'forever-sure' }, sure, ' I understand this cannot be undone. Delete without waiting.'),
     err,
     el('div', { class: 'modal-actions' }, el('button', { onclick: () => close() }, 'Keep the course'), go)));
   timer = setInterval(() => {
     if (!go.isConnected) { clearInterval(timer); return; }       // the popup was closed
     left--;
     if (left > 0) { go.textContent = `Delete forever (${left})`; return; }
-    clearInterval(timer);
-    go.textContent = 'Delete forever';
-    go.disabled = false;
+    unlock();
   }, 1000);
   go.addEventListener('click', async () => {
     go.disabled = true;
@@ -151,7 +153,7 @@ async function showCourse(courses, courseId) {
       c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
         : el('button', { onclick: () => archiveCourse(c) }, 'Archive course')),
     c.canEdit && (c.archived
-      ? el('button', { class: 'danger delete-course', onclick: () => deleteForeverDialog(c, () => { location.hash = '#/archived'; }) }, icon('trash', 15), ' Delete forever')
+      ? el('button', { class: 'danger-text delete-course', onclick: () => deleteForeverDialog(c, () => { location.hash = '#/archived'; }) }, icon('trash', 15), ' Delete forever')
       : el('button', { class: 'danger-text delete-course', onclick: () => deleteCourseDialog(c) }, icon('trash', 15), ' Delete course')));
 
   const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;

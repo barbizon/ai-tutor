@@ -374,7 +374,7 @@ async function showArchived(courses, reload) {
       actions: [el('button', { class: 'primary', onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); reload(); } }, 'Unarchive'),
         iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }),
         iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }),
-        c.canEdit && el('button', { class: 'danger', onclick: () => deleteForeverDialog(c, reload) }, 'Delete forever')],
+        c.canEdit && el('button', { class: 'icon-btn icon-danger', title: 'Delete forever', ariaLabel: 'Delete forever', onclick: () => deleteForeverDialog(c, reload) }, icon('trash', 18))],
       link: true,
     }));
   }

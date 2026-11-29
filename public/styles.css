@@ -1304,3 +1304,8 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 @media (prefers-reduced-motion: reduce) { .modal:has(.forever) { animation: none; } }
 .dash-card.removed { opacity: .75; border-top-color: var(--border); }
 .dash-card.removed .dash-icon { filter: grayscale(1); }
+.icon-btn.icon-danger { color: var(--danger); }
+.icon-btn.icon-danger:hover { border-color: var(--danger); }
+.forever .forever-sure { display: flex; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: center; text-align: left;
+  color: var(--text); font-size: 14px; font-weight: 400; margin: 4px 0 8px; cursor: pointer; }
+.forever .forever-sure input { width: auto; margin: 0; flex: none; }
