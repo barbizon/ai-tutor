@@ -10,7 +10,8 @@
       "teamAuthor": true,
       "teamAdmin": true
     },
-    "admin": true
+    "admin": true,
+    "courseLanguage": "en"
   },
   {
     "id": "2578cdaad8",
