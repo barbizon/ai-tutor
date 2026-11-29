@@ -15,9 +15,12 @@ export type Outline = { id: string; title: string; description: string; audience
              exam?: { id: string; title: string; rubricSplit: Record<string, number> } }[] };
 export type BuildComment = { path: string; text: string; at: string };
 export type BuildKind = 'new' | 'fill-steps' | 'revise' | 'translate';
+// an owner's file of a new-course build; `file` is what the AI reads (the .docx.md copy for a Word file)
+export type Material = { name: string; size: number; file: string; problem?: string };
 export type Build = { id: string; userId?: string; kind: BuildKind; title: string; description: string; category: string; language: Language; model: string;
   courseId: string; itemId?: string;        // itemId: the lesson a `revise` build rewrites
   sourceCourseId?: string;                  // the course a `translate` build translates
+  materials?: Material[]; materialsMode?: 'guide' | 'exact';   // set when a new course is created with files: follow them as strong guidance, or exactly
   phase: BuildPhase; outline: Outline | null; units: Unit[]; session: string | null;
   comments?: BuildComment[]; resolvedComments?: BuildComment[];     // the owner's notes per draft file; resolved once a fix call took them
   createdAt: string; updatedAt: string; usage: { input: number; cached: number; output: number } };
@@ -35,14 +38,14 @@ export function draftRoot(bid: string): string {
   return path.join(buildDir(bid), 'draft');
 }
 
-export function createBuild(a: { kind: BuildKind; title: string; description: string; category: string; language?: Language; model: string; courseId?: string; itemId?: string; sourceCourseId?: string; userId?: string }): Build {
+export function createBuild(a: { kind: BuildKind; title: string; description: string; category: string; language?: Language; model: string; courseId?: string; itemId?: string; sourceCourseId?: string; userId?: string; materialsMode?: 'guide' | 'exact' }): Build {
   const now = new Date().toISOString();
   const stamp = now.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
   let id = `b-${stamp}`;
   for (let n = 2; fs.existsSync(buildDir(id)); n++) id = `b-${stamp}-${n}`;
   const b: Build = {
     id, ...(a.userId ? { userId: a.userId } : {}), kind: a.kind, title: a.title, description: a.description, category: a.category, language: a.language ?? DEFAULT_LANGUAGE, model: a.model,
-    courseId: a.courseId ?? slugFor(a.title), ...(a.itemId ? { itemId: a.itemId } : {}), ...(a.sourceCourseId ? { sourceCourseId: a.sourceCourseId } : {}), phase: 'interview', outline: null, units: [], session: null,
+    courseId: a.courseId ?? slugFor(a.title), ...(a.itemId ? { itemId: a.itemId } : {}), ...(a.sourceCourseId ? { sourceCourseId: a.sourceCourseId } : {}), ...(a.materialsMode ? { materialsMode: a.materialsMode, materials: [] } : {}), phase: 'interview', outline: null, units: [], session: null,
     createdAt: now, updatedAt: now, usage: { input: 0, cached: 0, output: 0 },
   };
   saveBuild(b);

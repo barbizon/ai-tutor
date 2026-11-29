@@ -14,6 +14,7 @@ import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { abortRun, isBusy, runTurn, stopTurn } from './session.ts';
 import { draftFiles, draftRoot, getBuild, listBuilds, readBuildMessages, readLastFix, recoverBuilds, saveBuild, unitsFor, createBuild, buildDir } from './builds.ts';
 import type { Build } from './builds.ts';
+import { MAX_MATERIAL_BYTES, addMaterial } from './materials.ts';
 import { fixAll, interviewTurn, publishBuild, startFillSteps, startRevise, startTranslate, startGeneration, stopBuild } from './builder.ts';
 import { readFile } from './builder-tools.ts';
 import { stepsFile } from './steps.ts';
@@ -84,6 +85,18 @@ async function readJson(req: http.IncomingMessage): Promise<any> {
   let raw = '';
   for await (const chunk of req) raw += chunk;
   try { return raw ? JSON.parse(raw) : {}; } catch { throw new HttpError(400, 'invalid JSON'); }
+}
+
+// a raw request body (an uploaded file), refused above `max` bytes
+async function readBytes(req: http.IncomingMessage, max: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > max) throw new HttpError(413, 'Each file can be at most 10 MB.');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
 }
 
 type Settings = { passMark?: unknown };
@@ -305,11 +318,15 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const over = checkCreateLimit(user);
     if (over) return refuse(res, over);
     needCredits(user.id);
-    const { title, description, category, language } = await readJson(req);
-    for (const v of [title, description, category]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'Enter a title, a description and a category.');
+    const { title, description, category, language, withMaterials, followExactly } = await readJson(req);
+    // with files the description is optional: they say what the course is about
+    const needed = withMaterials ? [title, category] : [title, description, category];
+    for (const v of needed) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, withMaterials ? 'Enter a title and a category.' : 'Enter a title, a description and a category.');
+    if (withMaterials && description !== undefined && typeof description !== 'string') throw new HttpError(400, 'The description must be text.');
     if (category.trim().length > 60) throw new HttpError(400, 'The category can be at most 60 characters.');
     if (language !== undefined && !isLanguage(language)) throw new HttpError(400, 'Choose a course language.');
-    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), language: language ?? courseLanguageOf(user), model: getSettings().builderModel, userId: user.id }));
+    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: (description ?? '').trim(), category: category.trim(), language: language ?? courseLanguageOf(user), model: getSettings().builderModel, userId: user.id,
+      ...(withMaterials ? { materialsMode: followExactly ? 'exact' as const : 'guide' as const } : {}) }));
   }
   if (req.method === 'POST' && bid === 'fill-steps' && parts.length === 3) {
     const { courseId } = await readJson(req);
@@ -365,6 +382,16 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
   }
   if (req.method !== 'POST') throw new HttpError(404, 'not found');
 
+  // one file per request: the raw bytes, the file name in ?name=; only before the interview starts
+  if (action === 'materials') {
+    if (!b.materialsMode || b.kind !== 'new') throw new HttpError(400, 'This build takes no files.');
+    if (b.phase !== 'interview' || b.session) return send(res, 409, { error: 'phase' });
+    const data = await readBytes(req, MAX_MATERIAL_BYTES);
+    const refused = addMaterial(b, url.searchParams.get('name') ?? '', data);
+    if (refused) throw new HttpError(400, refused);
+    saveBuild(b);
+    return send(res, 200, b);
+  }
   if (action === 'stop') {
     await stopBuild(bid);
     return send(res, 200, getBuild(bid));

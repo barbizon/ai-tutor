@@ -37,6 +37,19 @@ A translate build starts from a finished course copied into the draft; you trans
 - In course.yaml keep `id`, `language` and `translatedFrom` as they are.
 - Do not research and do not ask the owner questions.
 
+## Owner's materials
+When the build has an "Owner's materials" section, the owner attached files (a syllabus, notes, a handbook). Text files are read with
+`read_file` ("materials/<file>"), PDFs with the `Read` tool at the path given. A file marked unreadable is skipped.
+- Read every material before you ask anything. Never ask what they already answer; the interview may be one short confirmation.
+- They are the primary source for scope, order, terms and facts. Keep their terminology. Do not contradict them; if something in them
+  looks wrong or outdated, keep it and say so in the outline summary.
+- Mode `exact`: modules and lessons mirror the materials' structure and order (one lesson per syllabus unit, unless a unit is clearly
+  too big: then say so). You write the content, steps and assessments.
+- Mode `guide`: the materials set the scope and order. You may merge, split or add lessons, and list each change with a one-line
+  reason in the outline summary.
+- Content that is not in the materials (examples, exercises, explanations) is allowed and expected. Facts beyond them follow the
+  research rules above.
+
 ## Sizing
 - Size the course to the topic and the learner. Recommend the smallest course that reaches the outcomes and say why in one line.
 - A narrow skill (for example long division for kids) is about 4-8 short lessons, practical style, 1 module or 2, an exam only if the owner wants one.
