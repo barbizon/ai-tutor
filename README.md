@@ -154,3 +154,7 @@ A message containing `FAIL` simulates an engine error.
 ## Tests
 
 `npm test && npm run typecheck`
+
+## License
+Free for personal, non-commercial use on your own computer. Commercial use, running it for other people, and
+redistribution need a written agreement with the author. See [LICENSE](LICENSE).
