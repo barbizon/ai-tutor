@@ -4,6 +4,7 @@ import { ROOT } from './paths.ts';
 import { readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import { englishName } from './languages.ts';
+import { isPass } from './grading.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
 import { knownTerms, lastNotes, listThreads, readAttempts, readCorrections, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
 import type { AttemptRecord, Progress, Thread } from './enrollment.ts';
@@ -157,7 +158,7 @@ function stepBlock(step: Step, variant: string | null, open = true): string {
 
 // the latest grade of every graded open step in this lesson, with its deductions, so any thread can answer "why this score".
 // Each comes with the answer it was given for, so the learner never has to paste earlier work again.
-function lessonGrades(eid: string, attempts: AttemptRecord[], itemId: string, stepId: string): string {
+function lessonGrades(eid: string, attempts: AttemptRecord[], itemId: string, stepId: string, passMark: number): string {
   const rubrics = attempts.filter((a): a is Extract<AttemptRecord, { type: 'rubric' }> => a.type === 'rubric' && a.gateId === itemId);
   const scores = new Map(effectiveScores(attempts).map((s) => [s.assessmentId, s]));
   // per step: the best grade (the latest of equal ones) and how many graded attempts
@@ -172,7 +173,8 @@ function lessonGrades(eid: string, attempts: AttemptRecord[], itemId: string, st
   for (const [sid, g] of latest) {
     const res = scores.get(g.id)!.result;
     out.push(`- Step ${sid}${sid === stepId ? ' (this step)' : ''}, "${g.scenario}": best ${res.total}/100 (${g.tries} graded attempt${g.tries === 1 ? '' : 's'})`
-      + (res.critical ? ', critical misconception' : ''));
+      + (res.critical ? ', critical misconception' : '')
+      + (isPass(res, passMark) ? ' - PASSED: it cannot be answered again, there is no "Write a new answer" button' : ' - not passed: "Write a new answer" is on the step'));
     for (const it of res.items) {
       out.push(`  - ${it.name} ${it.earned}/${it.max}${it.deductions?.length ? ': ' + it.deductions.map((d) => `${d.reason} (-${d.points})`).join('; ') : ''}`);
     }
@@ -203,7 +205,7 @@ export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, s
       `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
     `# The step\n${stepBlock(step, variant, showKey)}`,
     `# Lesson key terms\n${keyTermsSection(course, item.file) || 'none'}`,
-    `# Grades in this lesson\n${lessonGrades(p.id, attempts, item.id, step.id) || 'none yet'}`,
+    `# Grades in this lesson\n${lessonGrades(p.id, attempts, item.id, step.id, p.passMark) || 'none yet'}`,
     `# Learner\nKnown terms: ${known.join(', ') || 'none'}\nLearner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}\nPast corrections (last ${MAX_CORRECTIONS}):\n${pastCorrections(p.id) || '- none yet'}`,
   ].join('\n\n');
 }

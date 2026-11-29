@@ -160,11 +160,11 @@ test('every thread sees the lesson grades with deductions, and its own step\'s g
   const course = loadCourse('steps-demo');
   const steps = loadSteps(course, course.items[0])!;
   const ask = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[5], null);
-  assert.match(ask, /# Grades in this lesson\n- Step s6 \(this step\), ".*": best 25\/100 \(1 graded attempt\)/);
+  assert.match(ask, /# Grades in this lesson\n- Step s6 \(this step\), ".*": best 25\/100 \(1 graded attempt\) - not passed: "Write a new answer" is on the step/);
   assert.match(ask, /The answer that was graded:\n    SCORE=25 my first note/);
   await play(answer(ID, 'SCORE=96 revised'));
   const later = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[5], null);
-  assert.match(later, /best 96\/100 \(2 graded attempts\)/);
+  assert.match(later, /best 96\/100 \(2 graded attempts\) - PASSED: it cannot be answered again/);
   assert.match(later, /    SCORE=96 revised/);
 });
 
