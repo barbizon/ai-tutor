@@ -33,6 +33,11 @@ A validator checks your files; a course with validator errors cannot be publishe
 - Courses of style `practical` teach the learner to do a real thing: short lessons, concrete steps, results checked
   against what was expected, no theory quizzes.
 - A quality example (one lesson and its steps file) is given in the lesson prompt: match its depth and structure, not its topic.
+- Images are optional and rare. Add one only when a picture explains something words cannot do as well (a flow, a queue,
+  boxes and arrows of an architecture). Most lessons have none. Draw it as a small inline `<svg>` in the lesson or step
+  text (a few shapes and short labels, `viewBox` set, no fixed width, `currentColor` for lines and text so it works in
+  dark mode, no blank lines inside the svg, no scripts, no external links). Never link images from other websites. The text must still make sense
+  without the picture.
 
 ## Check every steps file before you validate
 These are the defects found in real courses. Go through each open, choice and short step and fix any you find.
