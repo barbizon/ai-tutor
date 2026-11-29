@@ -125,10 +125,11 @@ test('"Also in" groups an original with its translations and shows only courses 
   await waitForReview(AUTHOR, b.id);
   assert.equal(await status(AUTHOR, 'POST', `/api/builds/${b.id}/publish`), 200);
   assert.equal(await status(LEAD, 'POST', '/api/courses/au-course-ru-he/approve'), 200);
-  // the group is one step: a course, its source and what was translated from either
-  assert.deepEqual(await translations(MEMBER, 'au-course'), [['au-course-ru', 'ru']]);
+  // the group is every linked version, however many steps away
+  assert.deepEqual(await translations(MEMBER, 'au-course'), [['au-course-ru', 'ru'], ['au-course-ru-he', 'he']]);
   assert.deepEqual(await translations(MEMBER, 'au-course-ru'), [['au-course', 'en'], ['au-course-ru-he', 'he']]);
-  assert.deepEqual(await translations(MEMBER, 'au-course-ru-he'), [['au-course-ru', 'ru']]);
+  assert.deepEqual(await translations(MEMBER, 'au-course-ru-he'), [['au-course', 'en'], ['au-course-ru', 'ru']]);
+  assert.equal((await translate(AUTHOR, 'au-course', 'he')).status, 400);                // he exists in its group
   assert.equal((await translate(AUTHOR, 'au-course-ru', 'he')).status, 400);            // he exists in its group
 
   // an archived translation drops out of the list
@@ -146,4 +147,12 @@ test('an Admin translating a public course: the translation is public and approv
   assert.deepEqual(await translations(stranger, 'steps-demo'), [['steps-demo-he', 'he']]);
   assert.deepEqual(await translations(stranger, 'steps-demo-he'), [['steps-demo', 'en']]);
   assert.deepEqual(await translations(stranger, 'two-modules'), []);
+});
+
+test('the group follows "translated from" links any number of steps, both ways', async () => {
+  const { translationGroup } = await import('../src/translations.ts');
+  const c = (id: string, translatedFrom?: string) => ({ id, translatedFrom } as any);
+  const all = [c('en'), c('en-ru', 'en'), c('en-ru-he', 'en-ru'), c('other')];
+  assert.deepEqual(translationGroup(all, all[0]).map((x) => x.id), ['en-ru', 'en-ru-he']);
+  assert.deepEqual(translationGroup(all, all[2]).map((x) => x.id), ['en', 'en-ru']);
 });

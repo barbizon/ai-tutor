@@ -27,7 +27,7 @@ the same structure, linked to the original so learners find their language.
   approval as for any new course; the estimate is computed as usual.
 
 ## Linking ("Also in")
-- Translations form a group: a course, the course it was translated from, and every course translated from either.
+- Translations form a group: every course linked through "translated from", in any direction and any number of steps.
 - `/api/courses/:id` (and the start page data) carries `translations: [{ id, language, title }]`, only courses the
   viewer may see.
 - The syllabus page and the start page show "Also in: Русский · עברית" (language names, linking to each course).

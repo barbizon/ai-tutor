@@ -1,11 +1,18 @@
 import { LANGUAGES } from './languages.ts';
 import type { Course } from './courses.ts';
 
-// A translation group: a course, the course it was translated from, and every course translated from either.
-// Returns the other members of the course's group.
+// A translation group: every course linked to this one through "translated from", in any direction and any number of
+// steps (an original, its translations, and translations of those). Returns the other members of the group.
 export function translationGroup(all: Course[], course: Course): Course[] {
-  const roots = new Set([course.id, ...(course.translatedFrom ? [course.translatedFrom] : [])]);
-  return all.filter((c) => c.id !== course.id && (roots.has(c.id) || (c.translatedFrom !== undefined && roots.has(c.translatedFrom))));
+  const ids = new Set([course.id]);
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const c of all) {
+      const linked = ids.has(c.id) ? c.translatedFrom : c.translatedFrom !== undefined && ids.has(c.translatedFrom) ? c.id : undefined;
+      if (linked && !ids.has(linked)) { ids.add(linked); grew = true; }
+    }
+  }
+  return all.filter((c) => c.id !== course.id && ids.has(c.id));
 }
 
 // the group in the order of the language list, as the pages show it
