@@ -8,3 +8,6 @@ courses/provisional-patent-application/
 
 # local agent worktrees and settings
 .claude/
+
+# owners' course-builder materials are private
+data/builds/*/materials/
