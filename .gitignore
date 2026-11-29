@@ -5,3 +5,6 @@ data/scan.json
 # archived on this machine; not shipped with the app
 courses/division-on-paper/
 courses/provisional-patent-application/
+
+# local agent worktrees and settings
+.claude/
