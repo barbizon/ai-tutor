@@ -1,0 +1,15 @@
+{
+  "userId": "2578cdaad8",
+  "courseId": "ai-native-architect",
+  "passMark": 95,
+  "engine": "claude",
+  "model": "haiku",
+  "position": "w01",
+  "startedAt": "2026-11-28T20:04:06.623Z",
+  "lastActivityAt": "2026-11-28T20:04:06.623Z",
+  "session": null,
+  "tokens": {
+    "input": 0,
+    "output": 0
+  }
+}

@@ -1,0 +1,25 @@
+[
+  {
+    "id": "11bba3ea52",
+    "name": "Ilia Sapojnikov",
+    "email": "ilia.s@techch.co",
+    "createdAt": "2026-11-27T12:21:37.836Z",
+    "perms": {
+      "learner": true,
+      "teamLearner": true,
+      "teamAuthor": true,
+      "teamAdmin": true
+    },
+    "admin": true
+  },
+  {
+    "id": "2578cdaad8",
+    "name": "Test",
+    "email": "test@test.com",
+    "createdAt": "2026-11-28T20:03:30.197Z",
+    "perms": {
+      "learner": true
+    },
+    "plan": "Free start"
+  }
+]

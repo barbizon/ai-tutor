@@ -1,0 +1,31 @@
+{
+  "tutorModel": "haiku",
+  "gradingModel": "sonnet",
+  "builderModel": "sonnet",
+  "learnerCourseLimit": 3,
+  "authorCreateLimit": 3,
+  "margin": 3,
+  "freeStartUser": 0.1,
+  "freeStartTeam": 0,
+  "alertPercent": 30,
+  "plans": [
+    {
+      "id": "starter",
+      "name": "Starter",
+      "credits": 500,
+      "discountPercent": 0
+    },
+    {
+      "id": "plus",
+      "name": "Plus",
+      "credits": 2000,
+      "discountPercent": 10
+    },
+    {
+      "id": "pro",
+      "name": "Pro",
+      "credits": 5000,
+      "discountPercent": 20
+    }
+  ]
+}

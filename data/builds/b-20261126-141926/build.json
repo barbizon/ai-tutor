@@ -1,0 +1,204 @@
+{
+  "id": "b-20261126-141926",
+  "kind": "new",
+  "title": "provisional patent application",
+  "description": "what is provisional and why to file it?",
+  "category": "intellectual property",
+  "model": "sonnet",
+  "courseId": "provisional-patent-application",
+  "phase": "published",
+  "outline": {
+    "id": "provisional-patent-application",
+    "title": "Provisional Patent Application: File One Yourself (US)",
+    "description": "What a US provisional patent application is, why founders file it, how to prepare and file one with the USPTO, and how to take it international through the PCT.",
+    "audience": "Founders and inventors filing in the US, no legal background",
+    "category": "intellectual property",
+    "style": "practical",
+    "defaultPassMark": 70,
+    "icon": "📄",
+    "color": "#2f6f9f",
+    "modules": [
+      {
+        "id": "m1-why",
+        "title": "What a provisional is and why file it",
+        "goal": "Decide whether a provisional fits your situation and know its limits and deadlines.",
+        "lessons": [
+          {
+            "id": "l1-what",
+            "title": "What a provisional does, why founders file it",
+            "goal": "State what a provisional gives you (a filing date, 'patent pending') and what it does not (no examination, no patent), and match it to founder scenarios.",
+            "gate": false
+          },
+          {
+            "id": "l2-deadlines",
+            "title": "The 12-month clock",
+            "goal": "Calculate your nonprovisional deadline and the 14-month restoration limit.",
+            "gate": true
+          },
+          {
+            "id": "l3-before",
+            "title": "Before you file: disclosure and checks",
+            "goal": "Spot actions that harm your rights (public disclosure, sales) and run a quick prior-art search.",
+            "gate": false
+          }
+        ],
+        "exam": {
+          "id": "exam-m1",
+          "title": "Module 1 exam: Decide and time it",
+          "rubricSplit": {
+            "Correct facts about benefits and limits": 40,
+            "Deadline calculation": 30,
+            "Judgement on a founder scenario": 30
+          }
+        }
+      },
+      {
+        "id": "m2-prepare",
+        "title": "Prepare the application",
+        "goal": "Write a description that actually supports a later patent.",
+        "lessons": [
+          {
+            "id": "l4-write",
+            "title": "Write the description",
+            "goal": "Draft title, background, summary and a detailed description that teaches someone to make and use the invention.",
+            "gate": true
+          },
+          {
+            "id": "l5-drawings",
+            "title": "Drawings and variations",
+            "goal": "Make simple drawings and cover alternatives so the priority date supports broader claims.",
+            "gate": false
+          },
+          {
+            "id": "l6-review",
+            "title": "Optional claims and review checklist",
+            "goal": "Add draft claims if useful and check the draft against a completeness checklist.",
+            "gate": true
+          }
+        ],
+        "exam": {
+          "id": "exam-m2",
+          "title": "Module 2 exam: Draft a provisional",
+          "rubricSplit": {
+            "Description completeness": 40,
+            "Variations and alternatives covered": 25,
+            "Drawings match text": 20,
+            "Plain, consistent terms": 15
+          }
+        }
+      },
+      {
+        "id": "m3-file",
+        "title": "File it and what comes next",
+        "goal": "File through Patent Center and plan the next 12 months.",
+        "lessons": [
+          {
+            "id": "l7-filing",
+            "title": "Entity status, fees and Patent Center",
+            "goal": "Pick entity status, find the current fee, complete cover sheet PTO/SB/16, upload, pay and check the filing receipt.",
+            "gate": true
+          },
+          {
+            "id": "l8-after",
+            "title": "After filing and common mistakes",
+            "goal": "Use 'patent pending' correctly, avoid common mistakes, plan the nonprovisional and know when to hire an attorney.",
+            "gate": true
+          }
+        ],
+        "exam": {
+          "id": "exam-m3",
+          "title": "Module 3 exam: File and plan",
+          "rubricSplit": {
+            "Correct filing steps and cover sheet": 35,
+            "Fees and entity status": 20,
+            "12-month plan": 30,
+            "Spotting mistakes": 15
+          }
+        }
+      },
+      {
+        "id": "m4-international",
+        "title": "Going international",
+        "goal": "Use your provisional's priority date to protect the invention abroad.",
+        "lessons": [
+          {
+            "id": "l9-pct",
+            "title": "Priority abroad and the PCT route",
+            "goal": "Explain how the provisional date can be claimed abroad within 12 months, and what a PCT application does and does not do.",
+            "gate": true
+          },
+          {
+            "id": "l10-timeline",
+            "title": "International timeline and choosing countries",
+            "goal": "Build a timeline from the 12-month and about 30-month deadlines and pick markets by business need and cost.",
+            "gate": true
+          }
+        ],
+        "exam": {
+          "id": "exam-m4",
+          "title": "Module 4 exam: Plan international protection",
+          "rubricSplit": {
+            "Correct deadlines and timeline": 40,
+            "Correct PCT facts and limits": 30,
+            "Market and cost judgement": 30
+          }
+        }
+      }
+    ]
+  },
+  "units": [
+    {
+      "id": "course",
+      "status": "done"
+    },
+    {
+      "id": "l1-what",
+      "status": "done"
+    },
+    {
+      "id": "l2-deadlines",
+      "status": "done"
+    },
+    {
+      "id": "l3-before",
+      "status": "done"
+    },
+    {
+      "id": "l4-write",
+      "status": "done"
+    },
+    {
+      "id": "l5-drawings",
+      "status": "done"
+    },
+    {
+      "id": "l6-review",
+      "status": "done"
+    },
+    {
+      "id": "l7-filing",
+      "status": "done"
+    },
+    {
+      "id": "l8-after",
+      "status": "done"
+    },
+    {
+      "id": "l9-pct",
+      "status": "done"
+    },
+    {
+      "id": "l10-timeline",
+      "status": "done"
+    }
+  ],
+  "session": "ccb687db-2f81-4e07-9833-7909d441bdc1",
+  "createdAt": "2026-11-26T14:19:26.865Z",
+  "updatedAt": "2026-11-27T12:21:37.849Z",
+  "usage": {
+    "input": 347051,
+    "cached": 1288682,
+    "output": 87482
+  },
+  "userId": "11bba3ea52"
+}

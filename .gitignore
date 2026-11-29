@@ -1,5 +1,6 @@
 node_modules/
-data/
+# the app's data is shipped; only this machine's AI account scan stays local
+data/scan.json
 
 # archived on this machine; not shipped with the app
 courses/division-on-paper/

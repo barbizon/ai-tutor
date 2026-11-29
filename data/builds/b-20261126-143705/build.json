@@ -1,0 +1,114 @@
+{
+  "id": "b-20261126-143705",
+  "kind": "fill-steps",
+  "title": "AI-Native Software Architect",
+  "description": "Add the missing steps files to AI-Native Software Architect",
+  "category": "Software architecture",
+  "model": "sonnet",
+  "courseId": "ai-native-architect",
+  "phase": "published",
+  "outline": null,
+  "units": [
+    {
+      "id": "w02",
+      "status": "done"
+    },
+    {
+      "id": "w03",
+      "status": "done"
+    },
+    {
+      "id": "w04",
+      "status": "done"
+    },
+    {
+      "id": "w05",
+      "status": "done"
+    },
+    {
+      "id": "w06",
+      "status": "done"
+    },
+    {
+      "id": "w07",
+      "status": "done"
+    },
+    {
+      "id": "w08",
+      "status": "done"
+    },
+    {
+      "id": "w09",
+      "status": "done"
+    },
+    {
+      "id": "w10",
+      "status": "done"
+    },
+    {
+      "id": "w11",
+      "status": "done"
+    },
+    {
+      "id": "w12",
+      "status": "done"
+    },
+    {
+      "id": "w13",
+      "status": "done"
+    },
+    {
+      "id": "w14",
+      "status": "done"
+    },
+    {
+      "id": "w15",
+      "status": "done"
+    },
+    {
+      "id": "w16",
+      "status": "done"
+    },
+    {
+      "id": "w17",
+      "status": "done"
+    },
+    {
+      "id": "w18",
+      "status": "done"
+    },
+    {
+      "id": "w19",
+      "status": "done"
+    },
+    {
+      "id": "w20",
+      "status": "done"
+    },
+    {
+      "id": "w21",
+      "status": "done"
+    },
+    {
+      "id": "w22",
+      "status": "done"
+    },
+    {
+      "id": "w23",
+      "status": "done"
+    },
+    {
+      "id": "w24",
+      "status": "done"
+    }
+  ],
+  "session": null,
+  "createdAt": "2026-11-26T14:37:05.030Z",
+  "updatedAt": "2026-11-27T12:21:37.848Z",
+  "usage": {
+    "input": 549070,
+    "cached": 577123,
+    "output": 133699
+  },
+  "userId": "11bba3ea52"
+}

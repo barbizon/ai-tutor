@@ -1,0 +1,88 @@
+id: ai-native-architect
+title: AI-Native Software Architect
+description: A 24-week guided path to independent senior/staff-level architectural reasoning - system design, distributed systems, reliability, security, decision-making and AI-native engineering.
+audience: Software engineers who want to choose, defend, validate and operate strong system designs, not merely generate code. About 5 hours per week; weeks are curriculum units, not deadlines.
+category: Software architecture
+style: deep
+icon: "🏛️"
+color: "#4b3fa8"
+defaultPassMark: 95
+modules:
+  - id: m1
+    title: Systems Thinking & Architecture
+    file: modules/01-systems-thinking/module.md
+    lessons:
+      - { id: w01, title: "Week 1: Architecture fundamentals", file: modules/01-systems-thinking/w01-architecture-fundamentals.md, gate: true }
+      - { id: w02, title: "Week 2: Boundaries and modularity", file: modules/01-systems-thinking/w02-boundaries-and-modularity.md, gate: true }
+      - { id: w03, title: "Week 3: Communication and interfaces", file: modules/01-systems-thinking/w03-communication-and-interfaces.md, gate: true }
+      - { id: w04, title: "Week 4: Architecture communication", file: modules/01-systems-thinking/w04-architecture-communication.md, gate: true }
+    exam:
+      id: exam-m1
+      title: "Exam 1: ordering platform"
+      file: modules/01-systems-thinking/exam.md
+      rubricSplit: { concepts: 20, design: 45, risks: 20, defense: 15 }
+  - id: m2
+    title: Distributed Systems & Data
+    file: modules/02-distributed-data/module.md
+    lessons:
+      - { id: w05, title: "Week 5: Networking and performance", file: modules/02-distributed-data/w05-networking-and-performance.md, gate: true }
+      - { id: w06, title: "Week 6: Storage and transactions", file: modules/02-distributed-data/w06-storage-and-transactions.md, gate: true }
+      - { id: w07, title: "Week 7: Consistency and coordination", file: modules/02-distributed-data/w07-consistency-and-coordination.md, gate: true }
+      - { id: w08, title: "Week 8: Messaging and caching", file: modules/02-distributed-data/w08-messaging-and-caching.md, gate: true }
+    exam:
+      id: exam-m2
+      title: "Exam 2: partial failure and payment idempotency"
+      file: modules/02-distributed-data/exam.md
+      rubricSplit: { concepts: 20, design: 45, risks: 20, defense: 15 }
+  - id: m3
+    title: Reliability, Security & Operations
+    file: modules/03-reliability-security-ops/module.md
+    lessons:
+      - { id: w09, title: "Week 9: Scaling and capacity", file: modules/03-reliability-security-ops/w09-scaling-and-capacity.md, gate: true }
+      - { id: w10, title: "Week 10: Resilience engineering", file: modules/03-reliability-security-ops/w10-resilience-engineering.md, gate: true }
+      - { id: w11, title: "Week 11: Security architecture", file: modules/03-reliability-security-ops/w11-security-architecture.md, gate: true }
+      - { id: w12, title: "Week 12: Observability and operations", file: modules/03-reliability-security-ops/w12-observability-and-operations.md, gate: true }
+    exam:
+      id: exam-m3
+      title: "Exam 3: incident, security and readiness"
+      file: modules/03-reliability-security-ops/exam.md
+      rubricSplit: { concepts: 20, design: 45, risks: 20, defense: 15 }
+  - id: m4
+    title: Architecture Decision-Making
+    file: modules/04-decision-making/module.md
+    lessons:
+      - { id: w13, title: "Week 13: Domain modeling", file: modules/04-decision-making/w13-domain-modeling.md, gate: true }
+      - { id: w14, title: "Week 14: Decision quality", file: modules/04-decision-making/w14-decision-quality.md, gate: true }
+      - { id: w15, title: "Week 15: Evolution and migration", file: modules/04-decision-making/w15-evolution-and-migration.md, gate: true }
+      - { id: w16, title: "Week 16: Business and communication", file: modules/04-decision-making/w16-business-and-communication.md, gate: true }
+    exam:
+      id: exam-m4
+      title: "Exam 4: architecture review board"
+      file: modules/04-decision-making/exam.md
+      rubricSplit: { concepts: 20, design: 45, risks: 20, defense: 15 }
+  - id: m5
+    title: AI-Native Engineering
+    file: modules/05-ai-native/module.md
+    lessons:
+      - { id: w17, title: "Week 17: LLM and agent fundamentals", file: modules/05-ai-native/w17-llm-and-agent-fundamentals.md, gate: true }
+      - { id: w18, title: "Week 18: AI-assisted development", file: modules/05-ai-native/w18-ai-assisted-development.md, gate: true }
+      - { id: w19, title: "Week 19: AI system architecture", file: modules/05-ai-native/w19-ai-system-architecture.md, gate: true }
+      - { id: w20, title: "Week 20: Verification and governance", file: modules/05-ai-native/w20-verification-and-governance.md, gate: true }
+    exam:
+      id: exam-m5
+      title: "Exam 5: critique an AI-generated design"
+      file: modules/05-ai-native/exam.md
+      rubricSplit: { concepts: 20, design: 45, risks: 20, defense: 15 }
+  - id: m6
+    title: Advanced Design & Capstone
+    file: modules/06-advanced-capstone/module.md
+    lessons:
+      - { id: w21, title: "Week 21: Global systems", file: modules/06-advanced-capstone/w21-global-systems.md, gate: true }
+      - { id: w22, title: "Week 22: Complex workflows", file: modules/06-advanced-capstone/w22-complex-workflows.md, gate: true }
+      - { id: w23, title: "Week 23: Architecture leadership", file: modules/06-advanced-capstone/w23-architecture-leadership.md, gate: true }
+      - { id: w24, title: "Week 24: Final capstone", file: modules/06-advanced-capstone/w24-final-capstone.md, gate: true }
+    exam:
+      id: exam-m6
+      title: "Exam 6: capstone defense"
+      file: modules/06-advanced-capstone/exam.md
+      rubricSplit: { concepts: 20, design: 45, risks: 20, defense: 15 }

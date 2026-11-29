@@ -1,0 +1,89 @@
+{"type":"session","id":"5056cd68-a11e-45a3-af17-8991addeac4a"}
+{"type":"tool","name":"record_grade"}
+{"type":"text","delta":"**"}
+{"type":"text","delta":"Grade: 100/100"}
+{"type":"text","delta":"."}
+{"type":"text","delta":" Passed.**\n\nWhat wor"}
+{"type":"text","delta":"ked well"}
+{"type":"text","delta":":"}
+{"type":"text","delta":"\n- **Assumptions first"}
+{"type":"text","delta":".** You st"}
+{"type":"text","delta":"ated scope, load"}
+{"type":"text","delta":","}
+{"type":"text","delta":" and \""}
+{"type":"text","delta":"at-least-once delivery"}
+{"type":"text","delta":"\" before using"}
+{"type":"text","delta":" any number"}
+{"type":"text","delta":"."}
+{"type":"text","delta":" You"}
+{"type":"text","delta":" also mar"}
+{"type":"text","delta":"ked the targets as provisional"}
+{"type":"text","delta":", p"}
+{"type":"text","delta":"ending stakeholder validation"}
+{"type":"text","delta":".\n- **Meas"}
+{"type":"text","delta":"urable non-functional items."}
+{"type":"text","delta":"** Each"}
+{"type":"text","delta":" has a number"}
+{"type":"text","delta":":"}
+{"type":"text","delta":" p95 latency at"}
+{"type":"text","delta":" a st"}
+{"type":"text","delta":"ated load, "}
+{"type":"text","delta":"99.9% monthly avail"}
+{"type":"text","delta":"ability, and 0 ext"}
+{"type":"text","delta":"ra charges."}
+{"type":"text","delta":"\n- **A"}
+{"type":"text","delta":" real constraint.** \""}
+{"type":"text","delta":"No raw card data stored\""}
+{"type":"text","delta":" is fixed, not negot"}
+{"type":"text","delta":"iable.\n- **The sc"}
+{"type":"text","delta":"enario.** Your"}
+{"type":"text","delta":" claim is a conditional update"}
+{"type":"text","delta":", so only"}
+{"type":"text","delta":" one worker wins. The cr"}
+{"type":"text","delta":"ash l"}
+{"type":"text","delta":"ands after the charge but before the"}
+{"type":"text","delta":" confirmation is"}
+{"type":"text","delta":" saved,"}
+{"type":"text","delta":" which is the h"}
+{"type":"text","delta":"ard mo"}
+{"type":"text","delta":"ment. You treat the"}
+{"type":"text","delta":" un"}
+{"type":"text","delta":"known outcome as un"}
+{"type":"text","delta":"known r"}
+{"type":"text","delta":"ather than failed, and you ret"}
+{"type":"text","delta":"ry only"}
+{"type":"text","delta":" with the same prov"}
+{"type":"text","delta":"ider-supported key. You"}
+{"type":"text","delta":" also flag"}
+{"type":"text","delta":"ged that this depends on the prov"}
+{"type":"text","delta":"ider's verified idempotency"}
+{"type":"text","delta":" guarantee,"}
+{"type":"text","delta":" which is the right ca"}
+{"type":"text","delta":"veat.\n\nOne th"}
+{"type":"text","delta":"ing to push on"}
+{"type":"text","delta":", with"}
+{"type":"text","delta":" no deduction:"}
+{"type":"text","delta":" a lease can expire while"}
+{"type":"text","delta":" Worker A is still al"}
+{"type":"text","delta":"ive and sl"}
+{"type":"text","delta":"ow,"}
+{"type":"text","delta":" not cr"}
+{"type":"text","delta":"ashed."}
+{"type":"text","delta":" Then A"}
+{"type":"text","delta":"'s"}
+{"type":"text","delta":" late"}
+{"type":"text","delta":" charge call"}
+{"type":"text","delta":" and B's ret"}
+{"type":"text","delta":"ry can over"}
+{"type":"text","delta":"lap. What in"}
+{"type":"text","delta":" your design makes that"}
+{"type":"text","delta":" har"}
+{"type":"text","delta":"mless?\n\n[[choices"}
+{"type":"text","delta":": The"}
+{"type":"text","delta":" id"}
+{"type":"text","delta":"empotency key mak"}
+{"type":"text","delta":"es it harmless…"}
+{"type":"text","delta":" | Show me an"}
+{"type":"text","delta":" example first"}
+{"type":"text","delta":" | I have a question]]"}
+{"type":"usage","input":4,"written":8131,"cached":7381,"output":1106,"context":8133}

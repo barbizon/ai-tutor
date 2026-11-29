@@ -1,0 +1,17 @@
+{
+  "team:4d7a43dd73": {
+    "balance": 0,
+    "lastAdded": 0,
+    "topUpAt": null
+  },
+  "user:11bba3ea52": {
+    "balance": 99933.2,
+    "lastAdded": 100000,
+    "topUpAt": "2026-11-28T19:57:12.733Z"
+  },
+  "user:2578cdaad8": {
+    "balance": 30,
+    "lastAdded": 30,
+    "topUpAt": "2026-11-28T20:03:30.199Z"
+  }
+}
