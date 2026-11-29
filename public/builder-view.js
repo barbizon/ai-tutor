@@ -102,6 +102,20 @@ async function showBuilderList(courses) {
     body]));
 }
 
+const MATERIAL_MAX_FILES = 5;
+const MATERIAL_MAX_BYTES = 10 * 1024 * 1024;
+const fileSize = (n) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+// the files the owner attached to a new course, with how the AI uses them
+function materialsCard(b) {
+  if (!b.materials?.length) return '';
+  return el('section', { class: 'bld-card mat-card' },
+    el('strong', {}, 'Your materials'),
+    el('span', { class: 'muted' }, b.materialsMode === 'exact' ? 'The course follows these files exactly.' : 'The AI uses these files as the main source.'),
+    el('ul', { class: 'mat-list' }, ...b.materials.map((m) => el('li', {}, el('span', { class: 'mat-name' }, m.name), el('span', { class: 'muted' }, fileSize(m.size)),
+      m.problem && el('span', { class: 'error' }, m.problem)))));
+}
+
 /* ---------- new course: its own full-width screen ---------- */
 async function showNewCourse(courses) {
   const title = el('input', { type: 'text', placeholder: 'e.g. Intro to Kubernetes' });
@@ -114,16 +128,59 @@ async function showNewCourse(courses) {
   language.value = currentUser.courseLanguage;
   const desc = el('textarea', { rows: 10, placeholder: 'Who is it for, what should they be able to do afterwards, how deep, anything the course must cover or skip.' });
   const err = el('div', { class: 'error' });
+  /* the owner's materials: chosen here, uploaded right after the build is created */
+  const files = [];
+  const fileErr = el('div', { class: 'error' });
+  const fileRows = el('ul', { class: 'mat-list' });
+  const exact = el('input', { type: 'checkbox' });
+  const exactBox = el('label', { class: 'mat-exact', hidden: true }, exact, el('span', {}, 'Follow my files exactly (same modules, lessons and order)'),
+    el('span', { class: 'muted' }, 'Unchecked: the AI uses them as the main source but may merge, split or add lessons, and says why.'));
+  const renderFiles = () => {
+    fileRows.replaceChildren(...files.map((f, i) => el('li', {}, el('span', { class: 'mat-name' }, f.name), el('span', { class: 'muted' }, fileSize(f.size)),
+      el('button', { class: 'cm-x', title: 'Remove this file', ariaLabel: `Remove ${f.name}`, onclick: () => { files.splice(i, 1); renderFiles(); } }, '✕'))));
+    exactBox.hidden = !files.length;
+  };
+  const addFiles = (list) => {
+    fileErr.textContent = '';
+    for (const f of list) {
+      if (!/\.(pdf|docx|md|txt)$/i.test(f.name)) fileErr.textContent = `${f.name}: use a PDF, Word, Markdown or text file.`;
+      else if (f.size > MATERIAL_MAX_BYTES) fileErr.textContent = `${f.name} is over 10 MB.`;
+      else if (files.length >= MATERIAL_MAX_FILES) fileErr.textContent = `You can add up to ${MATERIAL_MAX_FILES} files.`;
+      else files.push(f);
+    }
+    renderFiles();
+  };
+  const picker = el('input', { type: 'file', multiple: true, accept: '.pdf,.docx,.md,.txt', hidden: true, onchange: () => { addFiles([...picker.files]); picker.value = ''; } });
+  const drop = el('div', { class: 'mat-drop', tabIndex: 0, role: 'button', onclick: () => picker.click(),
+    onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); picker.click(); } } },
+    el('strong', {}, 'Choose files or drop them here'), el('span', { class: 'muted' }, `Up to ${MATERIAL_MAX_FILES} files: PDF, Word, Markdown or text, 10 MB each`));
+  drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
   const start = el('button', { class: 'primary', onclick: async () => {
     err.textContent = '';
-    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value, language: language.value }); location.hash = `#/builder/${b.id}`; }
-    catch (x) { err.textContent = x.message; }
+    start.disabled = true;
+    let b = null;
+    try {
+      b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value, language: language.value,
+        ...(files.length ? { withMaterials: true, followExactly: exact.checked } : {}) });
+      for (const f of files) {
+        const res = await fetch(`/api/builds/${b.id}/materials?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f });
+        if (!res.ok) throw new Error((await res.json()).error || 'Could not upload the files.');
+      }
+      location.hash = `#/builder/${b.id}`;
+    } catch (x) {
+      if (b && files.length) await api(`/builds/${b.id}`, 'DELETE').catch(() => {});      // no half-made build without its files
+      err.textContent = x.message;
+      start.disabled = false;
+    }
   } }, 'Plan the course with AI');
   const form = el('section', { class: 'bld-form bld-form-wide' },
     el('label', {}, 'Title', title),
     el('label', {}, 'Category', category, options),
     el('label', {}, 'Language', language),
     el('label', {}, 'Description', desc),
+    el('div', { class: 'mat-field' }, el('strong', {}, 'Your materials (optional)'), drop, picker, fileErr, fileRows, exactBox),
     el('ol', { class: 'bld-steps muted' },
       el('li', {}, 'The AI asks only the questions it still needs answered.'),
       el('li', {}, 'It proposes an outline for you to approve.'),
@@ -270,6 +327,7 @@ async function showBuild(courses, bid) {
   function renderChat() {
     scroll = el('div', { class: 'scroll bld-scroll' });
     input = el('textarea', { rows: 1, placeholder: 'Your answer. Enter adds a line, Ctrl+Enter sends.' });
+    scroll.append(materialsCard(b0()));
     for (const m of data.messages) scroll.append(messageEl(m));
     const autosize = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 2 + 'px'; };
     const submit = () => {
@@ -383,7 +441,7 @@ async function showBuild(courses, bid) {
     });
     const note = b.phase === 'stopped' ? 'Paused. Resume continues with the parts not yet written.'
       : 'You can leave this page. The AI keeps writing, and the draft stays in the Course builder.';
-    body.replaceChildren(el('div', { class: 'bld-units' },
+    body.replaceChildren(el('div', { class: 'bld-units' }, materialsCard(b),
       el('section', { class: 'bld-card' },
         el('div', { class: 'progress-top' }, el('span', {}, `${p.done} of ${p.total} parts written${failed ? ` · ${failed} failed` : ''}`),
           el('strong', {}, (p.total ? Math.round((p.done / p.total) * 100) : 0) + '%')),
@@ -440,7 +498,7 @@ async function showBuild(courses, bid) {
       el('button', { onclick: () => { showFix = !showFix; renderReview(); } }, showFix ? 'Hide changes from the last fix' : 'Show changes from the last fix'),
       el('span', { class: 'muted' }, `The last fix changed ${changes.length} file${changes.length === 1 ? '' : 's'}.`)) : '';
     const main = showFix && changes.length ? el('div', { class: 'diff-list' }, ...changes.map(diffFile)) : el('div', { class: 'file-col' }, viewer, comments);
-    body.replaceChildren(el('div', { class: 'bld-review' }, summary, fixBox, toggle,
+    body.replaceChildren(el('div', { class: 'bld-review' }, materialsCard(b), summary, fixBox, toggle,
       el('div', { class: 'bld-files' }, tree, main)));
     if (showFix && changes.length) return;
     if (viewPath && data.files.includes(viewPath)) openFile(viewPath);

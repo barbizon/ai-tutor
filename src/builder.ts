@@ -24,6 +24,7 @@ import { lessonInsights, lessonInsightsText } from './insights.ts';
 import { commentsOf } from './feedback.ts';
 import { validateCourse } from './validate.ts';
 import { saveEstimate } from './estimates.ts';
+import { hasPdf, materialsDir, materialsPrompt } from './materials.ts';
 
 export const BUILD_FIX_ROUNDS = 2;
 export const BUILD_PARALLEL_UNITS = 3;
@@ -149,7 +150,7 @@ const FIX_TASK = '## Your task now: fix\nThe message lists the validator errors 
 // the system prompt of every unit and fix call of a build: static parts only
 export function buildSystemPrompt(b: Build, mode: Mode): string {
   const head = [text('platform/builder-rules.md'),
-    `## This build\n${mode === 'interview' ? 'Mode: interview\n' : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nLanguage: ${englishName(b.language)} (${b.language})\nDescription: ${b.description}`];
+    `## This build\n${mode === 'interview' ? 'Mode: interview\n' : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nLanguage: ${englishName(b.language)} (${b.language})\nDescription: ${b.description || '(none: the owner gave materials instead)'}`, materialsPrompt(b)].filter(Boolean);
   if (mode === 'interview') return [...head, INTERVIEW].join('\n\n');
   const notes = path.join(buildDir(b.id), 'research.md');
   return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`, b.kind === 'translate' ? '' : qualityExample(),
@@ -182,7 +183,7 @@ async function callEngine(b: Build, mode: Mode, unitId: string | undefined, mess
     enrollmentId: b.id, cwd: buildDir(b.id), systemPrompt: buildSystemPrompt(b, mode), message, model: b.model, sessionId, signal,
     mcp: { name: 'builder', script: `${ROOT}/src/builder-mcp.ts`, tools: BUILDER_TOOL_NAMES,
       env: { BUILD_ID: b.id, AI_TUTOR_DATA: dataDir(), AI_TUTOR_COURSES: coursesDir() } },
-    builtinTools: ['WebSearch', 'WebFetch'],
+    builtinTools: ['WebSearch', 'WebFetch'], ...(hasPdf(b) ? { readDirs: [materialsDir(b.id)] } : {}),
     onEvent: (e) => {
       if (e.type === 'text') reply += e.delta;
       if (e.type === 'error') error = e.message;

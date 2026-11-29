@@ -29,7 +29,7 @@ server.registerTool('write_file', {
 }, (a) => reply(tools.writeFile(bid, a)));
 
 server.registerTool('read_file', {
-  description: 'Read a file of the course folder by relative path.',
+  description: 'Read a file of the course folder by relative path, or an owner material by its "materials/<file>" path.',
   inputSchema: { path: z.string() },
 }, (a) => reply(tools.readFile(bid, a)));
 

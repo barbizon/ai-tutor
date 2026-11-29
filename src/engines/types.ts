@@ -7,6 +7,7 @@ export type TurnOptions = { enrollmentId: string; cwd: string; systemPrompt: str
   model: string; sessionId: string | null; signal: AbortSignal; onEvent: (e: EngineEvent) => void;
   threadId?: string;     // the step thread this turn belongs to
   tools?: string[];      // the tutor MCP tools this turn may use (default all; empty: no MCP server at all)
-  mcp?: { name: string; script: string; env: Record<string, string>; tools: string[] }; builtinTools?: string[] };
+  mcp?: { name: string; script: string; env: Record<string, string>; tools: string[] }; builtinTools?: string[];
+  readDirs?: string[] };     // absolute folders the CLI's Read tool may read (the tool is added only when there are some)
 
 export type EngineRunner = (o: TurnOptions) => Promise<{ ok: boolean; sessionId: string | null }>;

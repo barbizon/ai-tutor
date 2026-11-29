@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildDir, draftFiles, draftRoot, getBuild, saveBuild } from './builds.ts';
 import type { Outline } from './builds.ts';
+import { materialsDir } from './materials.ts';
 import { validateCourse } from './validate.ts';
 import type { ToolResult } from './tools.ts';
 
@@ -28,7 +29,17 @@ export function writeFile(bid: string, a: { path: string; content: string }): To
   return ok(`wrote ${a.path}`);
 }
 
+// "materials/<file>" is the owner's uploaded files: readable, never writable (writeFile does not know the prefix)
+function materialPath(bid: string, rel: string): string | null {
+  if (!rel.startsWith('materials/')) return null;
+  const dir = materialsDir(bid);
+  const full = path.resolve(dir, rel.slice('materials/'.length));
+  return full.startsWith(dir + path.sep) ? full : null;
+}
+
 export function readFile(bid: string, a: { path: string }): ToolResult {
+  const m = materialPath(bid, a.path);
+  if (m) return fs.existsSync(m) ? ok(fs.readFileSync(m, 'utf8')) : no(`file not found: ${a.path}`);
   const t = confined(bid, a.path);
   if ('error' in t) return no(t.error);
   if (!fs.existsSync(t.full)) return no(`file not found: ${a.path}`);

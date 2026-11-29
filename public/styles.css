@@ -1309,3 +1309,15 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .forever .forever-sure { display: flex; flex-direction: row; justify-content: flex-start; gap: 8px; align-items: center; text-align: left;
   color: var(--text); font-size: 14px; font-weight: 400; margin: 4px 0 8px; cursor: pointer; }
 .forever .forever-sure input { width: auto; margin: 0; flex: none; }
+
+/* ---------- course builder: the owner's materials ---------- */
+.mat-field { display: grid; gap: 8px; }
+.mat-drop { display: grid; gap: 2px; padding: 16px; text-align: center; border: 1px dashed var(--border-strong); border-radius: 10px; background: var(--surface-2); cursor: pointer; }
+.mat-drop:hover, .mat-drop.over, .mat-drop:focus-visible { border-color: var(--accent); background: var(--accent-soft); outline: none; }
+.mat-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.mat-list li { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.mat-name { overflow-wrap: anywhere; }
+.mat-list .cm-x { margin-left: auto; }
+.mat-exact { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; font-size: 14px; }
+.mat-exact .muted { grid-column: 2; }
+.mat-card { display: grid; gap: 6px; margin: 12px 16px; }

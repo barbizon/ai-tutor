@@ -13,13 +13,15 @@ export function buildClaudeArgs(o: TurnOptions, newSessionId: string): string[] 
   // no tools, no server: an MCP server with zero tools would still cost its instructions
   const mcpConfig = { mcpServers: mcp.tools.length ? { [mcp.name]: { command: 'node', args: [mcp.script], env: mcp.env } } : {} };
   const builtin = o.builtinTools ?? [];
+  const readDirs = o.readDirs ?? [];
   return [
     '-p', o.message,
     '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config',
     '--mcp-config', JSON.stringify(mcpConfig),
-    '--tools', builtin.join(','),
-    '--allowedTools', [...builtin, ...mcp.tools.map((n) => `mcp__${mcp.name}__${n}`)].join(','),
+    '--tools', [...builtin, ...(readDirs.length ? ['Read'] : [])].join(','),
+    // a bare `Read` would allow every file; `Read(//abs/path/**)` allows one folder
+    '--allowedTools', [...builtin, ...readDirs.map((d) => `Read(/${d}/**)`), ...mcp.tools.map((n) => `mcp__${mcp.name}__${n}`)].join(','),
     '--system-prompt', o.systemPrompt,
     '--model', o.model,
     ...(o.sessionId ? ['--resume', o.sessionId] : ['--session-id', newSessionId]),
