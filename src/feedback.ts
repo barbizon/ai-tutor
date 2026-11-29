@@ -38,3 +38,13 @@ export function commentsOf(courseId: string) {
   return all.filter((c) => c.courseId === courseId).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .map((c) => ({ ...c, userName: getUser(c.userId)?.name ?? 'Unknown' }));
 }
+
+// the course is deleted forever: its ratings and comments go
+export function eraseFeedback(courseId: string): void {
+  const { [courseId]: _, ...ratings } = readJson<Record<string, Record<string, number>>>(ratingsFile(), {});
+  writeJson(ratingsFile(), ratings);
+  const p = commentsFile();
+  if (!fs.existsSync(p)) return;
+  const kept = fs.readFileSync(p, 'utf8').split('\n').filter(Boolean).filter((l) => (JSON.parse(l) as Comment).courseId !== courseId);
+  fs.writeFileSync(p, kept.map((l) => l + '\n').join(''));
+}

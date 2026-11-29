@@ -75,6 +75,42 @@ async function deleteCourseDialog(c) {
   location.hash = '#/all';
 }
 
+// "Delete forever" of an archived course: the server's facts, a red popup and a 10 second wait before the button works
+const FOREVER_WAIT = 10;
+const FOREVER_DATE = { day: 'numeric', month: 'short', year: 'numeric' };
+
+async function deleteForeverDialog(c, onDone) {
+  const check = await api(`/courses/${c.id}/delete-check`);
+  const days = check.daysAgo === 1 ? '1 day ago' : `${check.daysAgo} days ago`;
+  const facts = el('ul', { class: 'forever-facts' },
+    el('li', {}, check.unfinished > 0 ? el('strong', { class: 'forever-alert' }, `${check.unfinished} ${check.unfinished === 1 ? 'person has' : 'people have'} not finished it`) : 'Everyone who started it has finished'),
+    el('li', {}, check.lastOpenedAt ? `Last opened: ${new Date(check.lastOpenedAt).toLocaleDateString('en-GB', FOREVER_DATE)} (${days})` : 'Never started'),
+    el('li', {}, `${check.total} ${check.total === 1 ? 'person' : 'people'} took it in total`
+      + (check.translations > 0 ? `, ${check.translations} ${check.translations === 1 ? 'translation stays' : 'translations stay'}` : '')));
+  let timer;
+  let left = FOREVER_WAIT;
+  const go = el('button', { class: 'danger', disabled: true }, `Delete forever (${left})`);
+  const err = el('div', { class: 'error' });
+  const close = openModal(el('div', { class: 'forever' },
+    el('header', { class: 'forever-head' }, aura('challenging', 56), el('h2', {}, `Delete ${c.title} forever?`)),
+    facts,
+    el('p', {}, 'This cannot be undone. The course, its lessons, builds, ratings and approvals are erased. People who took it keep their history, marked Course was removed.'),
+    err,
+    el('div', { class: 'modal-actions' }, el('button', { onclick: () => close() }, 'Keep the course'), go)));
+  timer = setInterval(() => {
+    if (!go.isConnected) { clearInterval(timer); return; }       // the popup was closed
+    left--;
+    if (left > 0) { go.textContent = `Delete forever (${left})`; return; }
+    clearInterval(timer);
+    go.textContent = 'Delete forever';
+    go.disabled = false;
+  }, 1000);
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    try { await api(`/courses/${c.id}/forever`, 'DELETE'); close(); onDone(); } catch (x) { err.textContent = x.message; go.disabled = false; }
+  });
+}
+
 async function archiveCourse(c) {
   const ok = await confirmModal({ title: 'Archive this course?', action: 'Archive course',
     text: 'It disappears from All courses, so nobody new can start it. People already taking it can finish. You can unarchive it any time.' });
@@ -114,7 +150,9 @@ async function showCourse(courses, courseId) {
       el('button', { onclick: () => { location.href = `/api/courses/${c.id}/export`; } }, 'Download course'),
       c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
         : el('button', { onclick: () => archiveCourse(c) }, 'Archive course')),
-    c.canEdit && el('button', { class: 'danger-text delete-course', onclick: () => deleteCourseDialog(c) }, icon('trash', 15), ' Delete course'));
+    c.canEdit && (c.archived
+      ? el('button', { class: 'danger delete-course', onclick: () => deleteForeverDialog(c, () => { location.hash = '#/archived'; }) }, icon('trash', 15), ' Delete forever')
+      : el('button', { class: 'danger-text delete-course', onclick: () => deleteCourseDialog(c) }, icon('trash', 15), ' Delete course')));
 
   const lessons = syllabus.modules.flatMap((m) => m.items).filter((i) => i.kind === 'lesson').length;
   const hero = el('section', { class: 'course-hero' },

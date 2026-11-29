@@ -1293,3 +1293,14 @@ button.perm-icon:hover { opacity: .8; outline: 2px solid var(--accent); outline-
 .ins-estimate { margin: 0; }
 
 @media (max-width: 760px) { .cred-top { padding: 0 12px; gap: 8px; } .cred-top .cred-bar { display: none; } }
+
+/* delete forever: a red, shaking popup; a removed run is a muted card */
+.modal:has(.forever) { max-width: 480px; border: 3px solid var(--danger-solid); animation: pop .15s ease, forever-shake .45s ease .15s; }
+.forever-head { display: flex; align-items: center; gap: 12px; margin: -24px -24px 16px; padding: 16px 24px; background: var(--danger-soft); border-bottom: 1px solid var(--danger-border); border-radius: 10px 10px 0 0; }
+.forever-head h2 { margin: 0; color: var(--danger); }
+.forever-facts { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 4px; }
+.forever-alert { color: var(--danger); }
+@keyframes forever-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-8px); } 40% { transform: translateX(7px); } 60% { transform: translateX(-5px); } 80% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .modal:has(.forever) { animation: none; } }
+.dash-card.removed { opacity: .75; border-top-color: var(--border); }
+.dash-card.removed .dash-icon { filter: grayscale(1); }

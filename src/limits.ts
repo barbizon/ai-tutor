@@ -21,7 +21,7 @@ export function createLimitOf(u: User): number | null {
 // the courses the user takes that count: live or completed runs (not in the recycle bin), never their own courses
 function takenCourses(u: User): Set<string> {
   const owners = courseOwners();
-  return new Set(listEnrollments().filter((p) => p.userId === u.id && !p.binnedAt && owners[p.courseId] !== u.id).map((p) => p.courseId));
+  return new Set(listEnrollments().filter((p) => p.userId === u.id && !p.binnedAt && !p.courseRemoved && owners[p.courseId] !== u.id).map((p) => p.courseId));
 }
 
 export type LimitError = { status: number; error: 'course-limit' | 'create-limit'; limit: number };

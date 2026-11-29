@@ -20,6 +20,7 @@ import { stepsFile } from './steps.ts';
 import { validateCourse } from './validate.ts';
 import { syllabusJson } from './syllabus.ts';
 import { playerCtx } from './player.ts';
+import { deleteCheck, deleteForever } from './delete-forever.ts';
 import { isPass } from './grading.ts';
 import { dashboardJson } from './dashboard.ts';
 import { courseInsights } from './insights.ts';
@@ -781,6 +782,17 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     return send(res, 200, { ok: true });
   }
 
+  // delete forever: only an archived course, by whoever manages it
+  if (kind === 'courses' && ((req.method === 'GET' && action === 'delete-check') || (req.method === 'DELETE' && action === 'forever')) && parts.length === 4) {
+    const course = courseOr404(id);
+    requireOwner(id, user);
+    if (!archivedCourses()[id]) return send(res, 409, { error: 'not-archived' });
+    if (req.method === 'GET') return send(res, 200, deleteCheck(course));
+    for (const r of runsOf(id)) await stopTurn(r.id);
+    deleteForever(course);
+    return send(res, 200, { ok: true });
+  }
+
   if (req.method === 'POST' && kind === 'courses' && (action === 'archive' || action === 'unarchive') && parts.length === 4) {
     courseOr404(id);
     requireOwner(id, user);
@@ -817,7 +829,15 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   }
 
   if (kind !== 'enrollments' || !id) throw new HttpError(404, 'not found');
-  if (action === 'player') { enrollmentOr404(id, user); return handlePlayer(req, res, id, parts); }
+  // a run of a course deleted forever keeps only its history: the page, export, study time, bin and delete work, the rest is gone
+  const run = enrollmentOr404(id, user);
+  if (run.courseRemoved) {
+    if (req.method === 'GET' && parts.length === 3) return send(res, 200, { removed: run.courseRemoved, enrollment: run });
+    const open = (req.method === 'GET' && (action === 'export' || action === 'study-time')) || (req.method === 'POST' && (action === 'bin' || action === 'restore'))
+      || (req.method === 'DELETE' && parts.length === 3);
+    if (!open) return send(res, 410, { error: 'course-removed' });
+  }
+  if (action === 'player') return handlePlayer(req, res, id, parts);
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id, user));
   if (req.method === 'GET' && action === 'items' && parts.length === 5) return send(res, 200, itemJson(id, decodeURIComponent(parts[4]), user));
   const p = enrollmentOr404(id, user);

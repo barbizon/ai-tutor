@@ -136,3 +136,8 @@ export function setMemberPerms(b: Business, userId: string, perms: { teamLearner
   const u = getUser(userId)!;
   setPerms(userId, { ...u.perms, teamLearner: perms.teamLearner ? true : undefined, teamAuthor: perms.teamAuthor ? true : undefined, teamAdmin: perms.teamAdmin ? true : undefined }, u.admin === true);
 }
+
+// the course is deleted forever: no team has it assigned any more
+export function unassignCourse(courseId: string): void {
+  for (const b of listBusinesses()) if (b.assigned.includes(courseId)) save({ ...b, assigned: b.assigned.filter((id) => id !== courseId) });
+}

@@ -136,3 +136,8 @@ export function recoverBuilds(): void {
     saveBuild(b);
   }
 }
+
+// the course is deleted forever: its builds go with it, drafts included
+export function deleteBuildsOf(courseId: string): void {
+  for (const b of listBuilds()) if (b.courseId === courseId) fs.rmSync(buildDir(b.id), { recursive: true, force: true });
+}

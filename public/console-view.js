@@ -132,6 +132,11 @@ let choiceKeys = null;
 
 async function showConsole(id, startItem = null) {
   let detail = await api(`/enrollments/${id}`);
+  if (detail.removed) {      // an old link to a run of a course deleted forever
+    app.replaceChildren(shell('my', await api('/courses'), [el('div', { class: 'empty' }, aura('thinking', 56), el('h2', {}, 'This course was removed'),
+      el('p', { class: 'muted' }, `${detail.removed.title} was deleted. Your progress is still on My courses.`), el('button', { class: 'primary', onclick: () => { location.hash = '#/my'; } }, 'Go to My courses'))]));
+    return;
+  }
   // lessons with a steps file are played by the player (public/player-view.js); the others keep the AI-led chat
   let ps = await api(`/enrollments/${id}/player`);
   if (ps.mode !== 'steps') ps = null;

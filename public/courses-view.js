@@ -214,6 +214,20 @@ function dashCard(c, full, reload) {
   return node;
 }
 
+// a run of a course that was deleted forever: only its history is left
+function removedCard(r, reload) {
+  const when = new Date(r.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const node = el('article', { class: 'dash-card removed' },
+    el('header', { class: 'dash-head' },
+      el('div', { class: 'dash-icon' }, r.icon),
+      el('div', { class: 'dash-title' }, el('h2', {}, r.title),
+        el('div', { class: 'chips' }, chip(`Course was removed on ${when}`, 'plain'), r.grades.length > 0 && chip(`Last grades: ${r.grades.join(', ')}`))),
+      el('div', { class: 'dash-actions' }, el('button', { onclick: () => downloadProgress(r.id) }, 'Download my progress'),
+        el('button', { onclick: async () => { await api(`/enrollments/${r.id}/bin`, 'POST'); reload(); } }, 'Move to Recycle bin'))));
+  node.style.setProperty('--course', r.color);
+  return node;
+}
+
 // "Assigned by <company>": assigned courses that are not started or still running
 function assignedSection(courses) {
   if (!currentBusiness) return '';
@@ -237,12 +251,12 @@ async function showMy(courses, reload) {
     statTile('Assessments passed', `${s.gatesPassed} / ${s.gatesTotal}`),
     statTile('Average score', s.averageScore === null ? '—' : String(s.averageScore), 'latest assessments'),
     statTile('Last active', s.lastActivityAt ? timeAgo(s.lastActivityAt) : '—'));
-  const list = el('div', { class: 'dash-list' }, ...dash.courses.map((c) => dashCard(c, courses, reload)));
+  const list = el('div', { class: 'dash-list' }, ...dash.courses.map((c) => dashCard(c, courses, reload)), ...dash.removed.map((r) => removedCard(r, reload)));
   const assigned = assignedSection(courses);
   const upload = el('button', { class: 'upload-progress', onclick: () => uploadProgress(null),
     title: 'Pick a file you saved with “Download my progress”. The course in that file comes back to My courses, where you left off.' }, 'Restore a course from a file');
   return [header('My courses', 'Pick up where you left off.'), el('div', { class: 'page-tools' }, upload), assigned,
-    dash.courses.length ? el('div', {}, strip, list) : assigned ? '' : empty('course', 'Nothing on your list yet', 'Browse All courses and start your first one.',
+    dash.courses.length || dash.removed.length ? el('div', {}, strip, list) : assigned ? '' : empty('course', 'Nothing on your list yet', 'Browse All courses and start your first one.',
       el('button', { class: 'primary', onclick: () => { location.hash = '#/all'; } }, 'Browse All courses'))];
 }
 
@@ -359,7 +373,8 @@ async function showArchived(courses, reload) {
         el('div', { class: 'chips' }, languageChip(c.language, true), c.category && chip(c.category, 'cat'), chip(`${c.itemCount} lessons`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
       actions: [el('button', { class: 'primary', onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); reload(); } }, 'Unarchive'),
         iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }),
-        iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; })],
+        iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; }),
+        c.canEdit && el('button', { class: 'danger', onclick: () => deleteForeverDialog(c, reload) }, 'Delete forever')],
       link: true,
     }));
   }

@@ -15,6 +15,7 @@ export type Progress = { id: string;               // enrollment id = directory 
   stepIndex?: number;               // steps mode: index of the current step of the position's lesson (missing = 0)
   startedAt: string; lastActivityAt: string;
   binnedAt?: string;                // set while the course sits in the recycle bin
+  courseRemoved?: { title: string; icon: string; color: string; at: string };   // the course was deleted forever; the run keeps its history
   // position and context describe the CLI session: where it started (its system prompt holds that lesson) and how many
   // input tokens (new + cached) its last turn used
   session: { engine: Engine; id: string; turns: number; passMarkSeen: number; position: string; context: number } | null;

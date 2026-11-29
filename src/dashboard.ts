@@ -74,12 +74,21 @@ function gradeRows(course: Course, p: Progress, attempts: AttemptRecord[]) {
   return { rows, notStartedCount };
 }
 
+// a run of a course deleted forever: what is left of it, without the course
+function removedRun(p: Progress) {
+  const latest = new Map<string, number>();
+  for (const s of effectiveScores(readAttempts(p.id))) if (s.kind === 'assessment') latest.set(s.gateId, s.result.total);
+  return { id: p.id, ...p.courseRemoved!, startedAt: p.startedAt, lastActivityAt: p.lastActivityAt, grades: [...latest.values()] };
+}
+
 export function dashboardJson(userId: string) {
   const courses = [];
+  const removed = [];
   const catalog = listCourses();
   for (const p of listEnrollments().filter((r) => r.userId === userId)) {
     const c = catalog.find((x) => x.id === p.courseId);
-    if (!c || p.binnedAt) continue;
+    if (p.binnedAt) continue;
+    if (!c) { if (p.courseRemoved) removed.push(removedRun(p)); continue; }
     const runs = runsOf(c.id, userId);
     const attempts = readAttempts(p.id);
     const gates = gateStatus(c, p, attempts);
@@ -106,5 +115,6 @@ export function dashboardJson(userId: string) {
       lastActivityAt: courses.map((c) => c.lastActivityAt).sort().at(-1) ?? null,
     },
     courses,
+    removed,
   };
 }

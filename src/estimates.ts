@@ -56,3 +56,8 @@ export function estimateFields(courseId: string, perRun?: ReturnType<typeof cred
   const e = estimateOf(courseId, perRun);
   return { estimatedCredits: e?.credits ?? null, estimateBasis: e?.basis ?? null };
 }
+
+export function dropEstimate(courseId: string): void {
+  const { [courseId]: _, ...rest } = readAll();
+  writeJson(file(), rest);
+}
