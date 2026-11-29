@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { dataDir } from './paths.ts';
+import { DEFAULT_LANGUAGE } from './languages.ts';
+import type { Language } from './languages.ts';
 import { changePerms, getUser, readJson, releaseTeamCourses, setPerms, TEAM_PERMS, writeJson } from './users.ts';
 
 // A business (team) groups users: members see the courses the team admins assigned, team admins see their members' progress.
@@ -9,6 +11,7 @@ export type Business = {
   id: string; name: string; inviteCode: string;       // inviteCode: 8 raw characters, shown as XXXX-XXXX
   members: string[]; assigned: string[];
   joined: Record<string, string>;                      // userId -> when they joined
+  language?: Language;                                 // the team's default course language, English when missing
   createdAt: string;
 };
 
@@ -97,6 +100,12 @@ export function resetCode(b: Business): Business {
 
 export function setAssigned(b: Business, courseIds: string[]): void {
   save({ ...b, assigned: [...new Set(courseIds)] });
+}
+
+export const teamLanguage = (b: Business): Language => b.language ?? DEFAULT_LANGUAGE;
+
+export function setTeamLanguage(b: Business, language: Language): void {
+  save({ ...b, language });
 }
 
 export const getBusiness = (id: string): Business | null => listBusinesses().find((b) => b.id === id) ?? null;

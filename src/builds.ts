@@ -2,18 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { coursesDir, dataDir } from './paths.ts';
 import type { Message } from './enrollment.ts';
+import { DEFAULT_LANGUAGE } from './languages.ts';
+import type { Language } from './languages.ts';
 
 export type BuildPhase = 'interview' | 'outline' | 'generating' | 'stopped' | 'review' | 'published';
 export type Unit = { id: string;                 // 'course' or a lesson id
                      status: 'todo' | 'running' | 'done' | 'failed'; errors?: string[] };
-export type Outline = { id: string; title: string; description: string; audience: string; category: string; style: 'deep' | 'practical';
+export type Outline = { id: string; title: string; description: string; audience: string; category: string; language?: Language; style: 'deep' | 'practical';
   defaultPassMark: number; icon: string; color: string;
   modules: { id: string; title: string; goal: string;
              lessons: { id: string; title: string; goal: string; gate: boolean }[];
              exam?: { id: string; title: string; rubricSplit: Record<string, number> } }[] };
 export type BuildComment = { path: string; text: string; at: string };
 export type BuildKind = 'new' | 'fill-steps' | 'revise';
-export type Build = { id: string; userId?: string; kind: BuildKind; title: string; description: string; category: string; model: string;
+export type Build = { id: string; userId?: string; kind: BuildKind; title: string; description: string; category: string; language: Language; model: string;
   courseId: string; itemId?: string;        // itemId: the lesson a `revise` build rewrites
   phase: BuildPhase; outline: Outline | null; units: Unit[]; session: string | null;
   comments?: BuildComment[]; resolvedComments?: BuildComment[];     // the owner's notes per draft file; resolved once a fix call took them
@@ -32,13 +34,13 @@ export function draftRoot(bid: string): string {
   return path.join(buildDir(bid), 'draft');
 }
 
-export function createBuild(a: { kind: BuildKind; title: string; description: string; category: string; model: string; courseId?: string; itemId?: string; userId?: string }): Build {
+export function createBuild(a: { kind: BuildKind; title: string; description: string; category: string; language?: Language; model: string; courseId?: string; itemId?: string; userId?: string }): Build {
   const now = new Date().toISOString();
   const stamp = now.slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
   let id = `b-${stamp}`;
   for (let n = 2; fs.existsSync(buildDir(id)); n++) id = `b-${stamp}-${n}`;
   const b: Build = {
-    id, ...(a.userId ? { userId: a.userId } : {}), kind: a.kind, title: a.title, description: a.description, category: a.category, model: a.model,
+    id, ...(a.userId ? { userId: a.userId } : {}), kind: a.kind, title: a.title, description: a.description, category: a.category, language: a.language ?? DEFAULT_LANGUAGE, model: a.model,
     courseId: a.courseId ?? slugFor(a.title), ...(a.itemId ? { itemId: a.itemId } : {}), phase: 'interview', outline: null, units: [], session: null,
     createdAt: now, updatedAt: now, usage: { input: 0, cached: 0, output: 0 },
   };
@@ -48,7 +50,8 @@ export function createBuild(a: { kind: BuildKind; title: string; description: st
 
 export function getBuild(bid: string): Build | null {
   const p = path.join(buildDir(bid), 'build.json');
-  return fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null;
+  // a build made before languages existed is English
+  return fs.existsSync(p) ? { language: DEFAULT_LANGUAGE, ...JSON.parse(fs.readFileSync(p, 'utf8')) } : null;
 }
 
 export function saveBuild(b: Build): void {

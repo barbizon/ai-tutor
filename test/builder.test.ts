@@ -176,6 +176,7 @@ test('fill-steps copies the course, makes units of the lessons without steps, an
   assert.equal(b.kind, 'fill-steps');
   assert.equal(b.phase, 'generating');
   assert.equal(b.category, 'Testing');
+  assert.equal(b.language, 'en');           // the course's own language
   assert.deepEqual(b.units, [{ id: 'l2', status: 'todo' }]);
   const d = await waitFor(b.id, ['review']);
   assert.deepEqual(d.build.units, [{ id: 'l2', status: 'done' }]);
@@ -407,4 +408,17 @@ test('the prompts carry the sizing rule: smallest course that reaches the outcom
   assert.match(interview, /smallest course that reaches the outcomes/);
   assert.match(interview, /recommended option first.*\(recommended\)/s);
   assert.match(interview, /long division/);
+});
+
+test('the build language: validated, kept on the build, in the prompts and written into course.yaml', async () => {
+  assert.equal((await post('/api/builds', { title: 'x', description: 'x', category: 'c', language: 'fr', model: 'sonnet' })).status, 400);
+  const b = await (await post('/api/builds', { title: 'Hebrew Course', description: 'About things', category: 'Gardening', language: 'he', model: 'sonnet' })).json() as any;
+  assert.equal(b.language, 'he');
+  assert.match(buildSystemPrompt(getBuild(b.id)!, 'interview'), /^Language: Hebrew \(he\)$/m);
+  await events(await post(`/api/builds/${b.id}/turn`, { message: 'OUTLINE please' }));
+  assert.equal(getBuild(b.id)!.outline!.language, 'he');
+  assert.match(buildTaskMessage(getBuild(b.id)!, 'unit', 'course'), /titles, category, language, style/);
+  await post(`/api/builds/${b.id}/approve`);
+  await waitFor(b.id, ['review']);
+  assert.equal(loadCourse(b.courseId, path.join(process.env.AI_TUTOR_DATA!, 'builds', b.id, 'draft')).language, 'he');
 });
