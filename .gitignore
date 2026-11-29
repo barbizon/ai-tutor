@@ -1,6 +1,7 @@
 node_modules/
-# the app's data is shipped; only this machine's AI account scan stays local
-data/scan.json
+
+# the app's data (users, runs, builds, wallets) stays on this machine; a fresh clone starts empty and its first sign-in is Admin
+data/
 
 # archived on this machine; not shipped with the app
 courses/division-on-paper/
@@ -8,6 +9,3 @@ courses/provisional-patent-application/
 
 # local agent worktrees and settings
 .claude/
-
-# owners' course-builder materials are private
-data/builds/*/materials/

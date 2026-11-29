@@ -1,7 +1,0 @@
-{"type":"step","itemId":"w01","stepId":"s3","answer":"B","correct":true,"at":"2026-11-29T09:27:45.093Z"}
-{"type":"step","itemId":"w01","stepId":"s8","answer":"900","correct":true,"at":"2026-11-29T09:35:35.202Z"}
-{"type":"step","itemId":"w01","stepId":"s9","answer":"90","correct":true,"at":"2026-11-29T09:35:47.658Z"}
-{"type":"step","itemId":"w01","stepId":"s12","answer":"B","correct":true,"at":"2026-11-29T09:36:06.512Z"}
-{"type":"step","itemId":"w01","stepId":"s14","answer":"B","correct":true,"at":"2026-11-29T09:36:22.631Z"}
-{"type":"rubric","assessmentId":"w01-a1","gateId":"w01","stepId":"s18","kind":"practice","scenario":"Practice - requirements and a duplicate job","items":[{"name":"Requirements","max":50},{"name":"Duplicate-safe scenario","max":50}],"at":"2026-11-29T11:03:18.610Z"}
-{"type":"grade","assessmentId":"w01-a1","result":{"items":[{"name":"Requirements","max":50,"earned":50,"deductions":[]},{"name":"Duplicate-safe scenario","max":50,"earned":50,"deductions":[]}],"total":100,"critical":false},"feedback":"Full marks. Assumptions come before the numbers. Every item is tagged and classified correctly. All four non-functional items carry a number, and there is a real constraint (no raw card data). The scenario names what is saved, a concrete crash, the invariant, an atomic claim, and a safe next action that reuses a stable idempotency key.","at":"2026-11-29T11:03:26.158Z"}
