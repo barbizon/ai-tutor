@@ -464,6 +464,10 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .thread { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--hover); border: 1px solid var(--border); }
 .thread-head { margin-bottom: 8px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .thread .line.bubble { max-height: 180px; overflow-y: auto; }
+/* long answers scroll inside their box: keep the scrollbar visible (macOS hides overlay scrollbars) so the cut is obvious */
+.thread .line.bubble::-webkit-scrollbar, .done-answer .answer-text::-webkit-scrollbar { width: 8px; height: 8px; }
+.thread .line.bubble::-webkit-scrollbar-thumb, .done-answer .answer-text::-webkit-scrollbar-thumb { background: var(--muted); border-radius: 4px; }
+.thread .line.bubble::-webkit-scrollbar-track, .done-answer .answer-text::-webkit-scrollbar-track { background: transparent; }
 .thread-back { margin-top: 4px; }
 button.link { border: none; background: none; padding: 2px 0; color: var(--accent); font-size: 13px; }
 button.link:hover { background: none; text-decoration: underline; }
