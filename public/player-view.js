@@ -21,12 +21,18 @@ function mdBlock(text, cls = 'tutor') {
 }
 
 // the one-line summary shown for a finished step
-function doneRow(s) {
+function doneRow(s, taskLink) {
   const r = s.result;
   let mark = '✓', cls = 'ok', note = '';
   if (s.type === 'choice' || s.type === 'short') { if (r && !r.correct) { mark = '✗'; cls = 'bad'; } note = r ? (r.correct ? 'correct' : 'wrong') : ''; }
-  if (s.type === 'open' && r) { mark = r.passed ? '✓' : '✗'; cls = r.passed ? 'ok' : 'bad'; note = `${r.total}/100`; }
-  return el('div', { class: 'done-row' }, el('span', { class: cls }, mark), el('span', { class: 'done-title' }, s.title || TYPE_LABELS[s.type]), note && el('span', { class: 'done-note' }, note));
+  if (s.type === 'open' && r) { mark = r.passed ? '✓' : '✗'; cls = r.passed ? 'ok' : 'bad'; note = triesText(r); }
+  return el('div', { class: 'done-row' }, el('span', { class: cls }, mark), el('span', { class: 'done-title' }, s.title || TYPE_LABELS[s.type]), note && el('span', { class: 'done-note' }, note),
+    s.type === 'open' && r && !r.passed && taskLink && el('a', { class: 'done-link', href: taskLink(s), title: 'Answer this task again; the best grade counts' }, 'Try again'));
+}
+
+// "25 → 87 · best 87/100", or "87/100" after one try
+function triesText(r) {
+  return r.tries?.length > 1 ? `${r.tries.join(' → ')} · best ${r.total}/100` : `${r.total}/100`;
 }
 
 // h: { id, scroll, getDetail, setBusy(bool), openEditor(opts), onState(state), reload(), refreshDetail() }
@@ -267,7 +273,7 @@ function playerPane(h, initial) {
         parts.push(row);
       }
     } else {
-      parts.push(el('div', { class: 'step-tags' }, chip(c.kind === 'assessment' ? 'Assessment' : 'Practice'), chip('must pass', 'term')));
+      parts.push(el('div', { class: 'step-tags' }, chip(c.kind === 'assessment' ? 'Assessment' : 'Practice'), c.gate && chip('must pass', 'term')));
       parts.push(mdBlock(c.task));
       if (state.variant) parts.push(el('div', { class: 'scenario' }, el('strong', {}, 'Scenario'), mdBlock(state.variant.scenario)));
       else if (state.needsVariant) parts.push(el('div', { class: 'scenario' }, 'The written scenarios are used up. The tutor writes a new one for your next attempt.'));
@@ -275,7 +281,7 @@ function playerPane(h, initial) {
       const r = state.steps[state.index].result;
       if (r) parts.push(el('div', { class: `verdict ${r.passed ? 'ok' : 'bad'}${r.passed && c.gate ? ' celebrate' : ''}` },
         r.passed && c.gate && aura('celebrating', 44),
-        `${r.passed ? '✓' : '✗'} Last score ${r.total}/100${r.critical ? ' · critical misunderstanding' : ''} · pass mark ${h.getDetail().enrollment.passMark}`));
+        `${r.passed ? '✓' : '✗'} ${r.tries?.length > 1 ? `Scores ${r.tries.join(' → ')} · best ${r.total}/100` : `Score ${r.total}/100`}${r.critical ? ' · critical misunderstanding' : ''} · pass mark ${h.getDetail().enrollment.passMark}`));
     }
     return parts;
   }
@@ -287,10 +293,12 @@ function playerPane(h, initial) {
     const row = el('div', { class: 'step-actions' });
     const last = state.index === state.steps.length - 1;
     if (state.canNext) row.append(btn(last ? 'Finish lesson' : 'Next', next, 'primary'));
-    // an open step, practice or assessment: try, retry until it passes, then Next
-    if (c.type === 'open' && !state.canNext) {
-      if (state.needsVariant) row.append(btn('Get a new scenario', newVariant, 'primary'));
-      else row.append(btn(state.steps[state.index].result ? 'Write a new answer' : 'Write answer', writeAnswer, 'primary'));
+    // an open step can be answered again until it passes (the best grade counts); practice leaves Next open meanwhile
+    const res = state.steps[state.index].result;
+    if (c.type === 'open' && !res?.passed) {
+      const cls = state.canNext ? '' : 'primary';
+      if (state.needsVariant) row.append(btn('Get a new scenario', newVariant, cls));
+      else row.append(btn(res ? 'Write a new answer' : 'Write answer', writeAnswer, cls));
     }
     if (c.type === 'explain' && c.term) row.append(btn('I know this', () => knowTerm(c.term)));
     const explained = state.threads.some((t) => t.stepId === c.id && t.mode === 'explain');
@@ -321,7 +329,7 @@ function playerPane(h, initial) {
       return;
     }
     const done = state.steps.slice(0, state.index);
-    if (done.length) kids.push(el('div', { class: 'done-list' }, ...done.map(doneRow)));
+    if (done.length) kids.push(el('div', { class: 'done-list' }, ...done.map((s) => doneRow(s, (x) => `#/task/${h.id}/${state.item.id}/${x.id}`))));
     const c = state.current;
     const card = el('section', { class: 'step-card', id: `step-${c.id}` }, ...stepBody(c));
     const threads = state.threads.filter((t) => t.stepId === c.id && t.mode !== 'variant');
@@ -342,6 +350,6 @@ function playerPane(h, initial) {
   return {
     render, canAsk,
     ask: askBar,
-    openAnswerEditor: () => { if (state.current?.type === 'open' && !state.canNext && !state.needsVariant && !busy) writeAnswer(); },
+    openAnswerEditor: () => { if (state.current?.type === 'open' && !state.steps[state.index].result?.passed && !state.needsVariant && !busy) writeAnswer(); },
   };
 }

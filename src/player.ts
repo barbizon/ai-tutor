@@ -26,9 +26,15 @@ export type PlayerEvent = unknown;
 // null = chat mode: the position has no steps file (or the course is completed)
 export function playerCtx(eid: string): Ctx | null {
   const p = getProgress(eid);
+  return p ? ctxFor(eid, p.position) : null;
+}
+
+// the same context for any lesson of the run (a task answered again from the course page)
+function ctxFor(eid: string, itemId: string): Ctx | null {
+  const p = getProgress(eid);
   if (!p) return null;
   const course = loadCourse(p.courseId);
-  const item = course.items.find((i) => i.id === p.position);
+  const item = course.items.find((i) => i.id === itemId);
   const steps = item && loadSteps(course, item);
   return item && steps?.length ? { p, course, item, steps, attempts: readAttempts(eid) } : null;
 }
@@ -75,21 +81,28 @@ function openGrades(c: Ctx, step: Step) {
     .map((s) => ({ assessmentId: s.assessmentId, total: s.result.total, critical: s.result.critical, passed: isPass(s.result, c.p.passMark) }));
 }
 
+// the grade that counts for a task: its best (the latest of equal ones), with every total on the way
+function bestGrade(grades: ReturnType<typeof openGrades>) {
+  if (!grades.length) return undefined;
+  const best = grades.reduce((b, g) => (g.total >= b.total && !(b.passed && !g.passed) ? g : b));
+  return { ...best, tries: grades.map((g) => g.total) };
+}
+
 function stepResult(c: Ctx, step: Step) {
   if (step.type === 'choice' || step.type === 'short') {
     const r = lastStepRecord(c, step);
     return r && { correct: r.correct, answer: r.answer };
   }
-  if (step.type === 'open') return openGrades(c, step).at(-1);
+  if (step.type === 'open') return bestGrade(openGrades(c, step));
   return undefined;
 }
 
-// can the learner move on from this step? An open step (practice or assessment) needs a pass at the current pass mark.
+// can the learner move on from this step? A gated open step needs a pass at the current pass mark.
 function complete(c: Ctx, step: Step): boolean {
   if (step.type === 'choice' || step.type === 'short') return !!lastStepRecord(c, step);
   if (step.type === 'open') {
     const grades = openGrades(c, step);
-    return grades.some((g) => g.passed);     // practice too: try, retry until it passes, then continue
+    return step.gate ? grades.some((g) => g.passed) : grades.length > 0;   // practice: any grade; it can be raised later
   }
   return true;
 }
@@ -118,7 +131,10 @@ function generatedScenario(eid: string, t: Thread): string | null {
 function variantFor(eid: string, c: Ctx, step: OpenStep): { variant: Variant | null; needsVariant: boolean } {
   const written = step.variants ?? [];
   if (!written.length) return { variant: null, needsVariant: false };
-  const n = stepRubrics(c, step).length;
+  const rubrics = stepRubrics(c, step);
+  const n = rubrics.length;
+  // practice is fixed, not re-sat: a new answer keeps the scenario it was graded on
+  if (!step.gate && n) return { variant: { id: 'same', scenario: rubrics.at(-1)!.scenario }, needsVariant: false };
   if (n < written.length) return { variant: written[n], needsVariant: false };
   const generated = listThreads(eid).filter((t) => t.mode === 'variant' && t.itemId === c.item.id && t.stepId === step.id)
     .flatMap((t) => generatedScenario(eid, t) ?? []);
@@ -207,7 +223,7 @@ export function known(eid: string, term: unknown) {
 export type Run = (onEvent: (e: PlayerEvent) => void) => Promise<void>;
 
 // runs one thread turn, then lets the lesson finish when that turn completed it
-function runThread(eid: string, t: Thread, text: string | null, variant: string | null): Run {
+function runThread(eid: string, t: Thread, text: string | null, variant: string | null, finish = true): Run {
   return async (onEvent) => {
     onEvent({ type: 'thread', id: t.id, mode: t.mode, stepId: t.stepId });
     await runThreadTurn(eid, t.id, text, variant, onEvent);
@@ -223,7 +239,7 @@ function runThread(eid: string, t: Thread, text: string | null, variant: string 
         });
       }
     }
-    const done = maybeFinish(eid);
+    const done = finish && maybeFinish(eid);
     if (done) onEvent({ type: 'advanced', ...done });
   };
 }
@@ -245,7 +261,8 @@ export function answer(eid: string, text: unknown):
     appendAttempt(eid, { type: 'step', itemId: c.item.id, stepId: step.id, answer: text.trim(), correct, at: new Date().toISOString() });
     return { checked: { correct, why: step.why } };
   }
-  if (complete(c, step)) throw new PlayerError(409, 'already-passed');
+  // an open step can be answered again until it passes; the best grade counts
+  if (openGrades(c, step).some((g) => g.passed)) throw new PlayerError(409, 'already-passed');
   needCredits(c.p.userId);
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const { variant, needsVariant } = variantFor(eid, c, step);
@@ -258,6 +275,65 @@ export function answer(eid: string, text: unknown):
   const assessmentId = pub.text.match(/Rubric published as (\S+)\./)![1];
   const t = createThread(eid, { itemId: c.item.id, stepId: step.id, mode: 'grade', assessmentId });
   return { run: runThread(eid, t, text, scenario) };
+}
+
+/* ---- raising a grade later: any graded task that has not passed, in any lesson reached, without moving the position ---- */
+
+// every graded open task of the run, lesson by lesson: tries on the way, the best grade, and whether it can be raised
+export function taskGrades(eid: string) {
+  const p = getProgress(eid);
+  if (!p) return [];
+  const course = loadCourse(p.courseId);
+  return course.items.flatMap((item) => {
+    const c = ctxFor(eid, item.id);
+    if (!c) return [];
+    return c.steps.flatMap((step) => {
+      const best = step.type === 'open' ? bestGrade(openGrades(c, step)) : undefined;
+      if (!best) return [];
+      return [{ itemId: item.id, itemTitle: item.title, stepId: step.id, title: stepLabel(step), kind: (step as OpenStep).kind,
+        tries: best.tries, best: best.total, passed: best.passed, canRaise: !best.passed }];
+    });
+  });
+}
+
+function raiseCtx(eid: string, itemId: unknown, stepId: unknown): { c: Ctx; step: OpenStep } {
+  const c = typeof itemId === 'string' ? ctxFor(eid, itemId) : null;
+  const step = c?.steps.find((s) => s.id === stepId);
+  if (!c || !step || step.type !== 'open' || !openGrades(c, step).length) throw new PlayerError(404, 'task not found');
+  return { c, step };
+}
+
+// the task page: the task, the scenario of the next answer, the tries, and the grade conversations of this task
+export function raiseView(eid: string, itemId: unknown, stepId: unknown) {
+  const { c, step } = raiseCtx(eid, itemId, stepId);
+  const best = bestGrade(openGrades(c, step))!;
+  const { variant, needsVariant } = variantFor(eid, c, step);
+  return {
+    item: { id: c.item.id, title: c.item.title }, step: publicStep(c, step), label: stepLabel(step), passMark: c.p.passMark,
+    scenario: variant?.scenario ?? null, needsVariant, best, canRaise: !best.passed, current: c.item.id === c.p.position,
+    threads: listThreads(eid).filter((t) => t.itemId === c.item.id && t.stepId === step.id && t.mode === 'grade').map((t) => ({
+      id: t.id, messages: threadMessages(eid, t.id).map((m) => ({ role: m.role, text: m.text, at: m.at })),
+    })),
+  };
+}
+
+export function raiseAnswer(eid: string, itemId: unknown, stepId: unknown, text: unknown): { run: Run } {
+  const { c, step } = raiseCtx(eid, itemId, stepId);
+  if (typeof text !== 'string' || !text.trim()) throw new PlayerError(400, 'answer is required');
+  if (openGrades(c, step).some((g) => g.passed)) throw new PlayerError(409, 'already-passed');
+  needCredits(c.p.userId);
+  if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  const { variant, needsVariant } = variantFor(eid, c, step);
+  if (needsVariant) throw new PlayerError(409, 'variant-needed');
+  const scenario = variant?.scenario ?? stepLabel(step);
+  const pub = publishRubric(eid, {
+    gateId: c.item.id, stepId: step.id, kind: step.kind, scenario, items: step.rubric.map((r) => ({ name: r.name, max: r.max })),
+  });
+  if (!pub.ok) throw new PlayerError(409, pub.text);
+  const assessmentId = pub.text.match(/Rubric published as (\S+)\./)![1];
+  const t = createThread(eid, { itemId: c.item.id, stepId: step.id, mode: 'grade', assessmentId });
+  // a task of the current lesson may finish it (its last gated step passing); an earlier lesson's never moves the position
+  return { run: runThread(eid, t, text, scenario, c.item.id === c.p.position) };
 }
 
 // the gated step has used every written scenario: the AI writes the next one in a one-shot thread
@@ -290,7 +366,8 @@ export function continueThread(eid: string, tid: string, message: unknown): { ru
   if (!t || t.mode === 'variant') throw new PlayerError(404, 'thread not found');
   if (typeof message !== 'string' || !message.trim()) throw new PlayerError(400, 'message is required');
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
-  const c = needCtx(eid);
+  const c = ctxFor(eid, t.itemId);
+  if (!c) throw new PlayerError(404, 'thread not found');
   needCredits(c.p.userId);
   const step = c.steps.find((s) => s.id === t.stepId)!;
   // a grade thread keeps the scenario it was graded on, not the next attempt's

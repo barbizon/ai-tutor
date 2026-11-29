@@ -5,6 +5,7 @@ import type { AttemptRecord, Progress } from './enrollment.ts';
 import { isPass } from './grading.ts';
 import { loadSteps, stepLabel } from './steps.ts';
 import { reviewCount } from './review.ts';
+import { taskGrades } from './player.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 
 type Status = 'passed' | 'retest' | 'in-progress' | 'not-started';
@@ -92,7 +93,7 @@ export function dashboardJson(userId: string) {
       position: { id: p.position, title: item?.title ?? null, moduleTitle: c.modules.find((m) => m.id === item?.moduleId)?.title ?? null },
       stage: stageOf(c, p, attempts),
       stoppedAt: stepsStoppedAt(c, p) ?? stoppedAt(p.id),
-      grades: rows, notStartedCount, reviewCount: reviewCount(p.id), completed: p.position === 'completed',
+      grades: rows, tasks: taskGrades(p.id), notStartedCount, reviewCount: reviewCount(p.id), completed: p.position === 'completed',
     });
   }
   const latestTotals = courses.flatMap((c) => c.grades.flatMap((g) => (g.latest ? [g.latest.total] : [])));

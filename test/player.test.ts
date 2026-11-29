@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import { appendNote, createEnrollment, enrollmentDir, getProgress, readCorrections, readParked, readRecaps, saveProgress } from '../src/enrollment.ts';
-import { answer, continueThread, known, newVariant, next, playerState, startThread } from '../src/player.ts';
+import { answer, continueThread, known, raiseAnswer, raiseView, taskGrades, newVariant, next, playerState, startThread } from '../src/player.ts';
 import { buildThreadPrompt } from '../src/prompt.ts';
 import { getThread } from '../src/enrollment.ts';
 import { loadSteps } from '../src/steps.ts';
@@ -118,26 +118,39 @@ test('a grade thread: the app publishes the rubric, the AI grades, the step is d
   const ev = await play(answer(ID, 'SCORE=80 my estimate'));
   assert.deepEqual(ev.filter((e) => e.type === 'thread'), [{ type: 'thread', id: 't1', mode: 'grade', stepId: 's6' }]);
   const s = state();
-  assert.deepEqual(s.steps[5].result, { assessmentId: 'l1-a1', total: 80, critical: false, passed: false });
-  assert.equal(s.canNext, false);                        // practice too: 80 is below the pass mark, answer again
-  reject(() => next(ID), 'step-not-done');
-  await play(answer(ID, 'SCORE=92 again'));
-  assert.equal(state().canNext, true);
+  assert.deepEqual(s.steps[5].result, { assessmentId: 'l1-a1', total: 80, critical: false, passed: false, tries: [80] });
+  assert.equal(s.canNext, true);                         // practice: Next is open even below the pass mark
   assert.deepEqual(s.threads[0].messages.map((m: any) => m.role), ['learner', 'tutor']);
   assert.equal(s.threads[0].open, true);
   next(ID);
   assert.equal(state().current.id, 's7');
 });
 
-test('practice: try, fail, retry until it passes, then continue; the latest grade shows', async () => {
+test('practice: fix it on the spot (same scenario), the best grade counts, Next is open all along; a pass ends it', async () => {
   await walkTo('s6');
   await play(answer(ID, 'SCORE=25 first'));
   await play(answer(ID, 'SCORE=87 revised'));
-  assert.equal(state().steps[5].result.total, 87);
-  reject(() => next(ID), 'step-not-done');
+  await play(answer(ID, 'SCORE=60 worse'));
+  const r = state().steps[5].result;
+  assert.deepEqual([r.total, r.tries], [87, [25, 87, 60]]);
+  assert.equal(state().canNext, true);
   await play(answer(ID, 'SCORE=95 final'));
   assert.equal(state().steps[5].result.passed, true);
   reject(() => answer(ID, 'again'), 'already-passed');
+});
+
+test('raise a grade later: a task of a finished step is answered from its own page; the position never moves', async () => {
+  await walkTo('s6');
+  await play(answer(ID, 'SCORE=25 first'));
+  next(ID);
+  assert.deepEqual(taskGrades(ID).map((t: any) => [t.stepId, t.best, t.canRaise]), [['s6', 25, true]]);
+  const v = raiseView(ID, 'l1', 's6') as any;
+  assert.deepEqual([v.step.id, v.best.total, v.canRaise, v.threads.length], ['s6', 25, true, 1]);
+  reject(() => raiseView(ID, 'l1', 's4'), 'task not found');      // not a graded task
+  await play(raiseAnswer(ID, 'l1', 's6', 'SCORE=96 fixed'));
+  assert.equal(state().current.id, 's7');
+  assert.deepEqual(taskGrades(ID).map((t: any) => [t.best, t.tries, t.canRaise]), [[96, [25, 96], false]]);
+  reject(() => raiseAnswer(ID, 'l1', 's6', 'more'), 'already-passed');
 });
 
 test('every thread sees the lesson grades with deductions, and its own step\'s graded answer', async () => {

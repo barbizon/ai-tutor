@@ -14,11 +14,14 @@ type Point = { text: string; pct: number };
 const MAX_POINTS = 5;
 const STRONG_FROM = 70;      // a point under 70% is never listed as strong
 
-// rubric items by name across the latest grade of each task (corrections applied): points earned over points possible.
-// A task answered again counts with its newest grade, so raising a grade raises these points.
+// rubric items by name across the best grade of each task (corrections applied): points earned over points possible.
+// A task answered again counts with its best grade, so raising a grade raises these points.
 function rubricPoints(attempts: AttemptRecord[]): Point[] {
   const latest = new Map<string, ReturnType<typeof effectiveScores>[number]>();
-  for (const s of effectiveScores(attempts)) latest.set(s.stepId ? `${s.gateId}/${s.stepId}` : s.assessmentId, s);
+  for (const s of effectiveScores(attempts)) {
+    const k = s.stepId ? `${s.gateId}/${s.stepId}` : s.assessmentId;
+    if (s.result.total >= (latest.get(k)?.result.total ?? -1)) latest.set(k, s);
+  }
   const totals = new Map<string, { earned: number; max: number }>();
   for (const s of latest.values()) {
     for (const i of s.result.items) {
@@ -62,9 +65,9 @@ export function certificateJson(eid: string) {
   if (p.position !== 'completed') throw new CertificateError(409, 'not-completed');
   const course = loadCourse(p.courseId);
   const attempts = readAttempts(eid);
-  // the final score of each gate: its latest graded assessment
+  // the final score of each gate: its best graded assessment
   const finals = new Map<string, number>();
-  for (const s of effectiveScores(attempts)) if (s.kind === 'assessment') finals.set(s.gateId, s.result.total);
+  for (const s of effectiveScores(attempts)) if (s.kind === 'assessment') finals.set(s.gateId, Math.max(finals.get(s.gateId) ?? 0, s.result.total));
   const scores = [...finals.values()];
   return {
     learner: getUser(p.userId)?.name ?? '',

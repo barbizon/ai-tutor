@@ -379,7 +379,7 @@ test('player: an open answer streams thread, text and done; the thread then take
   assert.equal(ev.at(-1).type, 'done');
   const s = await playerOf(eid);
   assert.equal(s.steps[5].result.total, 75);
-  assert.equal(s.canNext, false);                     // below the pass mark: practice is answered again before Next
+  assert.equal(s.canNext, true);                      // practice: Next is open; the grade can be raised later
 
   assert.equal((await events(await act(eid, 'thread/t1', { message: 'why?' }))).at(-1).type, 'done');
   await (await act(eid, 'thread/t1', { message: 'and?' })).text();

@@ -174,7 +174,19 @@ function gradesTable(c) {
     return row;
   });
   return el('div', { class: 'grades' }, head, ...rows,
-    c.notStartedCount ? el('p', { class: 'muted not-started' }, `+ ${c.notStartedCount} not started`) : '');
+    c.notStartedCount ? el('p', { class: 'muted not-started' }, `+ ${c.notStartedCount} not started`) : '',
+    tasksList(c));
+}
+
+// every graded task with its tries on the way; one below the pass mark can be answered again (the best grade counts)
+function tasksList(c) {
+  if (!c.tasks?.length) return '';
+  return el('div', { class: 'task-grades' }, el('h4', {}, 'Tasks'),
+    ...c.tasks.map((t) => el('div', { class: 'task-grade' },
+      el('span', { class: t.passed ? 'ok' : 'bad' }, t.passed ? '✓' : '✗'),
+      el('span', { class: 'tg-title' }, t.title, el('span', { class: 'muted' }, ` · ${t.itemTitle.replace(': ', ' — ')}`)),
+      el('span', { class: 'tg-tries' }, t.tries.length > 1 ? `${t.tries.join(' → ')} · best ${t.best}` : String(t.best)),
+      t.canRaise ? el('a', { class: 'tg-link', href: `#/task/${c.id}/${t.itemId}/${t.stepId}` }, 'Try again') : el('span'))));
 }
 
 function dashCard(c, full, reload) {
@@ -419,9 +431,10 @@ async function showCatalog(screen, courseId, companyId) {
     : screen === 'team' ? await showTeam(courses, courseId)
     : screen === 'insights' ? await showInsights(courses, courseId)
     : screen === 'review' ? await showReview(courses, courseId)
+    : screen === 'task' ? await showTask(courses, ...courseId)
     : screen === 'certificate' ? await showCertificate(courses, courseId)
     : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
-  const active = screen === 'course' || screen === 'start' ? 'all' : screen === 'review' || screen === 'certificate' ? 'my'
+  const active = screen === 'course' || screen === 'start' ? 'all' : screen === 'review' || screen === 'certificate' || screen === 'task' ? 'my'
     : screen === 'admin' && companyId ? 'teams' : screen;
   app.replaceChildren(shell(active, courses, content));
 }

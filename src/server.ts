@@ -59,6 +59,7 @@ const STATIC: Record<string, [string, string]> = {
   '/builder-view.js': ['builder-view.js', 'text/javascript; charset=utf-8'],
   '/player-view.js': ['player-view.js', 'text/javascript; charset=utf-8'],
   '/review-view.js': ['review-view.js', 'text/javascript; charset=utf-8'],
+  '/task-view.js': ['task-view.js', 'text/javascript; charset=utf-8'],
   '/certificate-view.js': ['certificate-view.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
@@ -250,9 +251,11 @@ async function handlePlayer(req: http.IncomingMessage, res: http.ServerResponse,
   const body = await readJson(req);
   if (sub === 'next') return send(res, 200, player.next(eid));
   if (sub === 'known') return send(res, 200, player.known(eid, body.term));
+  if (sub === 'task') return send(res, 200, player.raiseView(eid, body.itemId, body.stepId));
   // everything below runs the AI, one turn at a time per enrollment
   let started: { run: Run } | { checked: unknown };
   if (sub === 'answer') started = player.answer(eid, body.answer);
+  else if (sub === 'raise') started = player.raiseAnswer(eid, body.itemId, body.stepId, body.answer);
   else if (sub === 'variant') started = player.newVariant(eid);
   else if (sub === 'thread' && !tid) started = player.startThread(eid, body.stepId, body.mode, body.message);
   else if (sub === 'thread') started = player.continueThread(eid, tid, body.message);
