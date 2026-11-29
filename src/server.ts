@@ -250,6 +250,7 @@ async function handlePlayer(req: http.IncomingMessage, res: http.ServerResponse,
   const body = await readJson(req);
   if (sub === 'next') return send(res, 200, player.next(eid));
   if (sub === 'known') return send(res, 200, player.known(eid, body.term));
+  if (sub === 'back') return send(res, 200, player.back(eid, body.stepId));
   // everything below runs the AI, one turn at a time per enrollment
   let started: { run: Run } | { checked: unknown };
   if (sub === 'answer') started = player.answer(eid, body.answer);

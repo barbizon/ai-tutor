@@ -5,7 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import { appendNote, createEnrollment, enrollmentDir, getProgress, readCorrections, readParked, readRecaps, saveProgress } from '../src/enrollment.ts';
-import { answer, continueThread, known, newVariant, next, playerState, startThread } from '../src/player.ts';
+import { answer, back, continueThread, known, newVariant, next, playerState, startThread } from '../src/player.ts';
+import { buildThreadPrompt } from '../src/prompt.ts';
+import { getThread } from '../src/enrollment.ts';
+import { loadSteps } from '../src/steps.ts';
 import type { Run } from '../src/player.ts';
 import { dashboardJson } from '../src/dashboard.ts';
 import { parkQuestion } from '../src/tools.ts';
@@ -121,6 +124,46 @@ test('a grade thread: the app publishes the rubric, the AI grades, the step is d
   assert.equal(s.threads[0].open, true);
   next(ID);
   assert.equal(state().current.id, 's7');
+});
+
+test('a practice task below the pass mark can be answered again; the latest grade shows; a pass ends it', async () => {
+  await walkTo('s6');
+  await play(answer(ID, 'SCORE=25 first'));
+  await play(answer(ID, 'SCORE=87 revised'));
+  assert.equal(state().steps[5].result.total, 87);
+  await play(answer(ID, 'SCORE=95 final'));
+  assert.equal(state().steps[5].result.passed, true);
+  reject(() => answer(ID, 'again'), 'already-passed');
+});
+
+test('Try again: back to an earlier practice task that never passed, a new grade, Next returns forward', async () => {
+  await walkTo('s6');
+  await play(answer(ID, 'SCORE=25 first'));
+  next(ID);
+  assert.equal(state().steps[5].retry, true);
+  reject(() => back(ID, 's4'), 'cannot-go-back');          // not an open task
+  const s = back(ID, 's6') as any;
+  assert.equal(s.current.id, 's6');
+  await play(answer(ID, 'SCORE=95 revised'));
+  next(ID);
+  assert.equal(state().current.id, 's7');
+  assert.equal(state().steps[5].retry, false);
+  reject(() => back(ID, 's6'), 'cannot-go-back');
+});
+
+test('every thread sees the lesson grades with deductions, and its own step\'s graded answer', async () => {
+  await walkTo('s6');
+  await play(answer(ID, 'SCORE=25 my first note'));
+  next(ID);
+  await play(startThread(ID, 's7', 'ask', 'why is s6 still 25?'));
+  const course = loadCourse('steps-demo');
+  const steps = loadSteps(course, course.items[0])!;
+  const ask = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[6], null);
+  assert.match(ask, /# Grades in this lesson\n- Step s6, ".*": latest 25\/100/);
+  assert.doesNotMatch(ask, /The answer that was graded/);
+  const grade = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't1')!, steps[5], null);
+  assert.match(grade, /Step s6 \(this step\)/);
+  assert.match(grade, /The answer that was graded:\n    SCORE=25 my first note/);
 });
 
 test('a 5th learner message in an ask thread is accepted, the thread stays open', async () => {

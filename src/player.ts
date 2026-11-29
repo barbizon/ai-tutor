@@ -84,6 +84,13 @@ function stepResult(c: Ctx, step: Step) {
   return undefined;
 }
 
+// an earlier open step that was graded but never passed: the learner may go back to it and answer again
+function canRetry(c: Ctx, step: Step): boolean {
+  if (step.type !== 'open') return false;
+  const grades = openGrades(c, step);
+  return grades.length > 0 && !grades.some((g) => g.passed);
+}
+
 // can the learner move on from this step? A gated open step needs a pass at the current pass mark.
 function complete(c: Ctx, step: Step): boolean {
   if (step.type === 'choice' || step.type === 'short') return !!lastStepRecord(c, step);
@@ -140,7 +147,7 @@ export function playerState(eid: string) {
   return {
     mode: 'steps' as const,
     item: { id: c.item.id, title: c.item.title, kind: c.item.kind, gated: c.item.gated },
-    steps: c.steps.map((s, i) => ({ id: s.id, type: s.type, title: s.title, done: i < index || (i === index && canNext && s.type !== 'explain' && s.type !== 'example'), result: stepResult(c, s) })),
+    steps: c.steps.map((s, i) => ({ id: s.id, type: s.type, title: s.title, done: i < index || (i === index && canNext && s.type !== 'explain' && s.type !== 'example'), result: stepResult(c, s), retry: i < index && canRetry(c, s) })),
     index,
     current: publicStep(c, step),
     canNext,
@@ -196,6 +203,16 @@ export function next(eid: string) {
   return { ...playerState(eid), advancedFrom: c.item.id };
 }
 
+// back to an earlier graded-but-not-passed open step, to answer it again; Next then walks forward through answered steps
+export function back(eid: string, stepId: unknown) {
+  const c = needCtx(eid);
+  const i = c.steps.findIndex((s) => s.id === stepId);
+  if (i < 0 || i >= currentIndex(eid, c) || !canRetry(c, c.steps[i])) throw new PlayerError(409, 'cannot-go-back');
+  if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  setIndex(eid, i);
+  return playerState(eid);
+}
+
 export function known(eid: string, term: unknown) {
   const c = needCtx(eid);
   if (typeof term !== 'string' || !term.trim()) throw new PlayerError(400, 'term is required');
@@ -245,7 +262,8 @@ export function answer(eid: string, text: unknown):
     appendAttempt(eid, { type: 'step', itemId: c.item.id, stepId: step.id, answer: text.trim(), correct, at: new Date().toISOString() });
     return { checked: { correct, why: step.why } };
   }
-  if (complete(c, step)) throw new PlayerError(409, 'already-passed');
+  // an open step can be answered again until a grade passes (practice included); each answer is a new graded attempt
+  if (openGrades(c, step).some((g) => g.passed)) throw new PlayerError(409, 'already-passed');
   needCredits(c.p.userId);
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
   const { variant, needsVariant } = variantFor(eid, c, step);

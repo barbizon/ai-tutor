@@ -422,6 +422,7 @@ button.tool-chip:hover { background: var(--accent-soft); color: var(--accent-str
 .done-row .bad { color: var(--danger); width: 14px; }
 .done-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .done-note { font-variant-numeric: tabular-nums; }
+.done-row .link-btn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
 .step-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 24px; box-shadow: var(--shadow); }
 .step-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .step-title { font-size: 20px; letter-spacing: -.01em; margin-bottom: 8px; }
