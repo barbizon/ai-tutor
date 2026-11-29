@@ -185,7 +185,7 @@ function tasksList(c) {
     ...c.tasks.map((t) => el('div', { class: 'task-grade' },
       el('span', { class: t.passed ? 'ok' : 'bad' }, t.passed ? '✓' : '✗'),
       el('span', { class: 'tg-title' }, t.title, el('span', { class: 'muted' }, ` · ${t.itemTitle.replace(': ', ' — ')}`)),
-      el('span', { class: 'tg-tries' }, t.tries.length > 1 ? `${t.tries.join(' → ')} · best ${t.best}` : String(t.best)),
+      el('span', { class: 'tg-tries' }, t.best === null ? 'skipped' : t.tries.length > 1 ? `${t.tries.join(' → ')} · best ${t.best}` : String(t.best)),
       t.canRaise ? el('a', { class: 'tg-link', href: `#/task/${c.id}/${t.itemId}/${t.stepId}` }, 'Try again') : el('span'))));
 }
 

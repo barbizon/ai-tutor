@@ -61,7 +61,7 @@ async function showTask(courses, runId, itemId, stepId) {
     };
     area.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); send(); } });
     return el('div', { class: 'task-answer-box' },
-      el('p', { class: 'muted' }, 'Your last graded answer is below. Fix it and send it for a new grade.'),
+      el('p', { class: 'muted' }, v.threads.length ? 'Your last graded answer is below. Fix it and send it for a new grade.' : 'Write your answer and send it for a grade.'),
       area, el('div', { class: 'step-actions' }, el('button', { class: 'primary', disabled: busy, title: 'Ctrl+Enter', onclick: send }, 'Send for a new grade')));
   }
 
@@ -83,8 +83,9 @@ async function showTask(courses, runId, itemId, stepId) {
     if (busy) return;               // the live stream owns the page until it ends
     const s = v.step;
     const b = v.best;
-    const verdict = el('div', { class: `verdict ${b.passed ? 'ok' : 'bad'}` },
-      `${b.passed ? '✓' : '✗'} ${b.tries.length > 1 ? `Scores ${b.tries.join(' → ')} · best ${b.total}/100` : `Score ${b.total}/100`} · pass mark ${v.passMark}`);
+    const verdict = !b ? el('div', { class: 'verdict bad' }, `Skipped, not answered yet · pass mark ${v.passMark}`)
+      : el('div', { class: `verdict ${b.passed ? 'ok' : 'bad'}` },
+        `${b.passed ? '✓' : '✗'} ${b.tries.length > 1 ? `Scores ${b.tries.join(' → ')} · best ${b.total}/100` : `Score ${b.total}/100`} · pass mark ${v.passMark}`);
     const last = v.threads.at(-1);
     page.replaceChildren(
       el('section', { class: 'step-card' },

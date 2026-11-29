@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import { appendNote, createEnrollment, enrollmentDir, getProgress, readCorrections, readParked, readRecaps, saveProgress } from '../src/enrollment.ts';
-import { answer, continueThread, known, raiseAnswer, raiseView, taskGrades, newVariant, next, playerState, startThread } from '../src/player.ts';
+import { answer, continueThread, known, raiseAnswer, skipGate, raiseView, taskGrades, newVariant, next, playerState, startThread } from '../src/player.ts';
 import { buildThreadPrompt } from '../src/prompt.ts';
 import { getThread } from '../src/enrollment.ts';
 import { loadSteps } from '../src/steps.ts';
@@ -177,6 +177,19 @@ test('a thread whose context changed (a new grade) starts a fresh AI session wit
   await play(answer(ID, 'SCORE=40 my estimate'));                      // a grade lands in the thread's context
   await play(continueThread(ID, 't1', 'why 40?'));
   assert.notEqual(getThread(ID, 't1')!.promptHash, first);           // a fresh session started with the new prompt
+});
+
+test('Skip for now: a gated assessment can be left open; the next lesson starts; it is passed later from its task page', async () => {
+  await walkTo('s7');
+  reject(() => next(ID), 'step-not-done');
+  const r = skipGate(ID) as any;
+  assert.equal(r.advancedFrom, 'l1');
+  assert.equal(getProgress(ID)!.position, 'l2');
+  assert.deepEqual(taskGrades(ID).filter((t: any) => t.stepId === 's7').map((t: any) => [t.best, t.canRaise]), [[null, true]]);
+  assert.equal((raiseView(ID, 'l1', 's7') as any).best, null);
+  await play(raiseAnswer(ID, 'l1', 's7', 'SCORE=96 later'));
+  assert.equal(getProgress(ID)!.position, 'l2');
+  assert.deepEqual(taskGrades(ID).filter((t: any) => t.stepId === 's7').map((t: any) => [t.best, t.passed]), [[96, true]]);
 });
 
 test('a 5th learner message in an ask thread is accepted, the thread stays open', async () => {

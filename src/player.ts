@@ -1,7 +1,7 @@
 import { loadCourse } from './courses.ts';
 import type { Course, Item } from './courses.ts';
 import {
-  appendAttempt, appendCorrection, appendNote, getProgress, getThread, knownTerms, listThreads, readAttempts, readMessages as readMessagesOf, readParked, saveProgress,
+  appendAttempt, appendCorrection, appendNote, appendRecap, getProgress, getThread, knownTerms, listThreads, readAttempts, readMessages as readMessagesOf, readParked, saveProgress,
 } from './enrollment.ts';
 import type { AttemptRecord, Progress, Thread, ThreadMode } from './enrollment.ts';
 import { stripChoices } from './dashboard.ts';
@@ -230,6 +230,26 @@ export function next(eid: string) {
   return { ...playerState(eid), advancedFrom: c.item.id };
 }
 
+// a gated assessment the learner does not want to do now: move on, the gate stays open and can be passed later from its task page
+export function skipGate(eid: string) {
+  const c = needCtx(eid);
+  const index = currentIndex(eid, c);
+  const step = c.steps[index];
+  if (step.type !== 'open' || !step.gate || complete(c, step)) throw new PlayerError(409, 'nothing-to-skip');
+  if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  if (index < c.steps.length - 1) {
+    setIndex(eid, settle(eid, c, index + 1));
+    return playerState(eid);
+  }
+  const next = c.course.items[c.course.items.findIndex((i) => i.id === c.item.id) + 1];
+  const p = getProgress(eid)!;
+  p.position = next?.id ?? 'completed';
+  delete p.stepIndex;
+  saveProgress(p);
+  appendRecap(eid, { itemId: c.item.id, text: `Skipped the assessment "${stepLabel(step)}" for now; the gate is still open.`, at: new Date().toISOString() });
+  return { ...playerState(eid), advancedFrom: c.item.id };
+}
+
 export function known(eid: string, term: unknown) {
   const c = needCtx(eid);
   if (typeof term !== 'string' || !term.trim()) throw new PlayerError(400, 'term is required');
@@ -298,15 +318,23 @@ export function answer(eid: string, text: unknown):
 /* ---- raising a grade later: any graded task that has not passed, in any lesson reached, without moving the position ---- */
 
 // every graded open task of the run, lesson by lesson: tries on the way, the best grade, and whether it can be raised
-export function taskGrades(eid: string) {
+type TaskGrade = { itemId: string; itemTitle: string; stepId: string; title: string; kind: 'practice' | 'assessment';
+  tries: number[]; best: number | null; passed: boolean; canRaise: boolean };
+
+export function taskGrades(eid: string): TaskGrade[] {
   const p = getProgress(eid);
   if (!p) return [];
   const course = loadCourse(p.courseId);
   return course.items.flatMap((item) => {
     const c = ctxFor(eid, item.id);
     if (!c) return [];
-    return c.steps.flatMap((step) => {
+    const left = lessonLeft(c);
+    return c.steps.flatMap((step): TaskGrade[] => {
       const best = step.type === 'open' ? bestGrade(openGrades(c, step)) : undefined;
+      if (!best && step.type === 'open' && step.gate && left) {
+        return [{ itemId: item.id, itemTitle: item.title, stepId: step.id, title: stepLabel(step), kind: step.kind,
+          tries: [], best: null, passed: false, canRaise: true }];
+      }
       if (!best) return [];
       return [{ itemId: item.id, itemTitle: item.title, stepId: step.id, title: stepLabel(step), kind: (step as OpenStep).kind,
         tries: best.tries, best: best.total, passed: best.passed, canRaise: !best.passed }];
@@ -314,21 +342,27 @@ export function taskGrades(eid: string) {
   });
 }
 
+// a lesson the position has moved past (a skipped gate stays answerable from there)
+function lessonLeft(c: Ctx): boolean {
+  const ids = c.course.items.map((i) => i.id);
+  return c.p.position === 'completed' || ids.indexOf(c.item.id) < ids.indexOf(c.p.position);
+}
+
 function raiseCtx(eid: string, itemId: unknown, stepId: unknown): { c: Ctx; step: OpenStep } {
   const c = typeof itemId === 'string' ? ctxFor(eid, itemId) : null;
   const step = c?.steps.find((s) => s.id === stepId);
-  if (!c || !step || step.type !== 'open' || !openGrades(c, step).length) throw new PlayerError(404, 'task not found');
+  if (!c || !step || step.type !== 'open' || !(openGrades(c, step).length || (step.gate && lessonLeft(c)))) throw new PlayerError(404, 'task not found');
   return { c, step };
 }
 
 // the task page: the task, the scenario of the next answer, the tries, and the grade conversations of this task
 export function raiseView(eid: string, itemId: unknown, stepId: unknown) {
   const { c, step } = raiseCtx(eid, itemId, stepId);
-  const best = bestGrade(openGrades(c, step))!;
+  const best = bestGrade(openGrades(c, step)) ?? null;
   const { variant, needsVariant } = variantFor(eid, c, step);
   return {
     item: { id: c.item.id, title: c.item.title }, step: publicStep(c, step), label: stepLabel(step), passMark: c.p.passMark,
-    scenario: variant?.scenario ?? null, needsVariant, best, canRaise: !best.passed, current: c.item.id === c.p.position,
+    scenario: variant?.scenario ?? null, needsVariant, best, canRaise: !best?.passed, current: c.item.id === c.p.position,
     threads: listThreads(eid).filter((t) => t.itemId === c.item.id && t.stepId === step.id && t.mode === 'grade').map((t) => ({
       id: t.id, messages: threadMessages(eid, t.id).map((m) => ({ role: m.role, text: m.text, at: m.at })),
     })),

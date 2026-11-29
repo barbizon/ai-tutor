@@ -67,6 +67,13 @@ function playerPane(h, initial) {
     if (s) { state = s; h.onState(state); h.refreshDetail(); }
     render();
   }
+  async function skip() {
+    if (busy) return;
+    const s = await post('skip');
+    if (s?.advancedFrom) return h.reload();
+    if (s) { state = s; h.onState(state); h.refreshDetail(); }
+    render();
+  }
   async function knowTerm(term) {
     if (busy) return;
     const s = await post('known', { term });
@@ -300,6 +307,8 @@ function playerPane(h, initial) {
       const cls = state.canNext ? '' : 'primary';
       if (state.needsVariant) row.append(btn('Get a new scenario', newVariant, cls));
       else row.append(btn(res ? 'Write a new answer' : 'Write answer', writeAnswer, cls));
+      // a gated assessment never traps the learner: move on now, pass it later from My courses
+      if (c.gate && !state.canNext) row.append(btn('Skip for now', skip, '', busy));
     }
     if (c.type === 'explain' && c.term) row.append(btn('I know this', () => knowTerm(c.term)));
     const explained = state.threads.some((t) => t.stepId === c.id && t.mode === 'explain');
