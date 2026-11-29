@@ -136,7 +136,7 @@ async function showConsole(id, startItem = null) {
   let streaming = false;
 
   const scroll = el('div', { class: 'scroll' });
-  const input = el('textarea', { rows: 1, placeholder: ps ? 'Ask about this step…' : 'Type your answer. Enter sends, Shift+Enter adds a line.' });
+  const input = el('textarea', { rows: 1, placeholder: ps ? 'Ask about this step… (Ctrl+Enter sends)' : 'Type your answer. Enter adds a line, Ctrl+Enter sends.' });
   const draftKey = `ai-tutor.draft.${id}`;
   const expandBtn = el('button', { class: 'expand-btn', title: 'Open a larger editor', ariaLabel: 'Open a larger editor', onclick: () => openEditor() }, '⤢');
   let syncEditor = () => {};
@@ -506,13 +506,19 @@ async function showConsole(id, startItem = null) {
     }
   }
 
-  input.addEventListener('keydown', (ev) => {
-    if (ev.key !== 'Enter' || ev.shiftKey || streaming) return;
-    ev.preventDefault();
+  const submitBar = () => {
+    if (streaming) return;
     if (ps) { if (!pane.canAsk()) return; const text = takeText(); if (text !== null) pane.ask(text); return; }
     const text = takeText();
     if (text !== null) sendTurn(text);
+  };
+  // Enter adds a line; Ctrl/Cmd+Enter (or the Send button) sends
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' || !(ev.ctrlKey || ev.metaKey)) return;
+    ev.preventDefault();
+    submitBar();
   });
+  const barSend = () => el('button', { class: 'primary', title: 'Ctrl+Enter', onclick: submitBar }, 'Send');
   input.addEventListener('input', () => { autosize(); saveDraft(); });
   input.value = loadDraft();
 
@@ -528,10 +534,10 @@ async function showConsole(id, startItem = null) {
       reload: () => showConsole(id),
     }, ps);
     chat.append(scroll, el('div', { class: 'inputbar' }, input,
-      el('button', { class: 'expand-btn', title: 'Open a larger editor', ariaLabel: 'Open a larger editor', onclick: () => openEditor({ onSend: pane.ask }) }, '⤢')));
+      el('button', { class: 'expand-btn', title: 'Open a larger editor', ariaLabel: 'Open a larger editor', onclick: () => openEditor({ onSend: pane.ask }) }, '⤢'), barSend()));
   } else {
     for (const m of detail.messages) scroll.append(messageEl(m));
-    chat.append(scroll, el('div', { class: 'inputbar' }, input, expandBtn));
+    chat.append(scroll, el('div', { class: 'inputbar' }, input, expandBtn, barSend()));
   }
   app.replaceChildren(layout(side,
     el('div', { class: 'console' }, top, el('div', { class: 'main' }, chat, record))));

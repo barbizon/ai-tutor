@@ -248,18 +248,23 @@ async function showBuild(courses, bid) {
   let scroll, input, outlineAside;
   function renderChat() {
     scroll = el('div', { class: 'scroll bld-scroll' });
-    input = el('textarea', { rows: 1, placeholder: 'Your answer. Enter sends, Shift+Enter adds a line.' });
+    input = el('textarea', { rows: 1, placeholder: 'Your answer. Enter adds a line, Ctrl+Enter sends.' });
     for (const m of data.messages) scroll.append(messageEl(m));
-    const bar = el('div', { class: 'inputbar' }, input);
     const autosize = () => { input.style.height = 'auto'; input.style.height = input.scrollHeight + 2 + 'px'; };
-    input.addEventListener('input', autosize);
-    input.addEventListener('keydown', (ev) => {
-      if (ev.key !== 'Enter' || ev.shiftKey || streaming) return;
-      ev.preventDefault();
+    const submit = () => {
+      if (streaming) return;
       const text = input.value.trim();
       if (!text) return;
       input.value = ''; autosize();
       sendTurn(text);
+    };
+    const bar = el('div', { class: 'inputbar' }, input, el('button', { class: 'primary', title: 'Ctrl+Enter', onclick: submit }, 'Send'));
+    input.addEventListener('input', autosize);
+    // Enter adds a line; Ctrl/Cmd+Enter (or Send) sends
+    input.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' || !(ev.ctrlKey || ev.metaKey)) return;
+      ev.preventDefault();
+      submit();
     });
     pickInto = (text) => {
       const fill = text.match(/^(.*?)\s*(…|\.\.\.)$/);

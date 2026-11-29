@@ -177,12 +177,12 @@ function playerPane(h, initial) {
     return { row: el('div', { class: 'row-input' }, input, btn(label, go, 'primary')), input };
   }
 
-  // multi-line reply inside a thread: Enter sends, Shift+Enter adds a line, ⤢ opens the notepad.
+  // multi-line reply inside a thread: Enter adds a line, Ctrl/Cmd+Enter sends, ⤢ opens the notepad.
   // The draft is kept per thread (same key as the notepad), so re-renders and leaving don't lose it.
   function replyRow(t, lastTutor) {
     const key = `ai-tutor.draft.${h.id}.thread.${t.id}`;
     const send = (v) => { try { localStorage.removeItem(key); } catch { /* no storage */ } stream(`thread/${t.id}`, { message: v }, { tid: t.id, mode: t.mode, learner: v }); };
-    const area = el('textarea', { rows: 1, placeholder: 'Reply to the tutor. Enter sends, Shift+Enter adds a line.', maxLength: 8000 });
+    const area = el('textarea', { rows: 1, placeholder: 'Reply to the tutor. Enter adds a line, Ctrl+Enter sends.', maxLength: 8000 });
     try { area.value = localStorage.getItem(key) || ''; } catch { /* no storage */ }
     const fit = () => { area.style.height = 'auto'; area.style.height = area.scrollHeight + 2 + 'px'; };
     area.addEventListener('input', () => {
@@ -190,7 +190,7 @@ function playerPane(h, initial) {
       try { if (area.value) localStorage.setItem(key, area.value); else localStorage.removeItem(key); } catch { /* no storage */ }
     });
     const go = () => { const v = area.value.trim(); if (v) { area.value = ''; send(v); } };
-    area.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); go(); } });
+    area.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); go(); } });
     area.disabled = busy;
     const expand = el('button', { class: 'expand-btn', title: 'Open a larger editor', ariaLabel: 'Open a larger editor', disabled: busy,
       onclick: () => h.openEditor({ question: lastTutor ? mdBlock(splitChoices(lastTutor.text).text) : null, label: 'Tutor asked', draft: `thread.${t.id}`, onSend: send }) }, '⤢');
