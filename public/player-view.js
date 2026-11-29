@@ -17,7 +17,7 @@ const TYPE_LABELS = { explain: 'Explanation', example: 'Example', choice: 'Quest
 const PLAYER_TOOLS = { record_grade: 'grade recorded', publish_rubric: 'grading criteria shown', park_question: 'saved for later', log_correction: 'correction noted for the author' };
 
 function mdBlock(text, cls = 'tutor') {
-  return el('div', { class: cls, innerHTML: marked.parse(text || '') });
+  return autoDir(el('div', { class: cls, innerHTML: marked.parse(text || '') }));
 }
 
 // the one-line summary shown for a finished step
@@ -256,7 +256,7 @@ function playerPane(h, initial) {
     const parts = [];
     if (c.type === 'explain' || c.type === 'example') {
       parts.push(el('div', { class: 'step-tags' }, chip(TYPE_LABELS[c.type]), c.term && chip(c.term, 'term')));
-      if (c.title) parts.push(el('h2', { class: 'step-title' }, c.title));
+      if (c.title) parts.push(el('h2', { class: 'step-title', dir: 'auto' }, c.title));
       parts.push(mdBlock(c.body));
     } else if (c.type === 'choice') {
       parts.push(el('div', { class: 'step-tags' }, chip('Question')));
@@ -266,7 +266,7 @@ function playerPane(h, initial) {
         let cls = 'option';
         if (res) { if (o.key === c.answer) cls += ' right'; else if (o.key === res.answer) cls += ' wrong'; }
         return el('button', { class: cls, disabled: busy || !!res, onclick: () => check(o.key) },
-          el('span', { class: 'okey' }, o.key), el('span', {}, o.text));
+          el('span', { class: 'okey' }, o.key), el('span', { dir: 'auto' }, o.text));
       })));
       if (res) parts.push(verdict(res.correct, c.why));
     } else if (c.type === 'short') {
@@ -274,7 +274,7 @@ function playerPane(h, initial) {
       parts.push(mdBlock(c.question));
       const res = state.steps[state.index].result;
       if (res) {
-        parts.push(el('div', { class: 'line learner bubble' }, '> ' + res.answer));
+        parts.push(el('div', { class: 'line learner bubble', dir: 'auto' }, '> ' + res.answer));
         parts.push(verdict(res.correct, c.why));
       } else {
         const { row } = inputRow('Your answer', (v) => check(v), 'Check');
@@ -378,7 +378,7 @@ function playerPane(h, initial) {
       return [row, el('div', { class: 'done-answer' }, mdBlock(v.question),
         el('div', { class: 'done-options' }, ...v.options.map((o) => el('div', {
           class: 'done-option' + (o.key === v.answer ? ' right' : o.key === answer ? ' wrong' : ''),
-        }, el('span', { class: 'okey' }, o.key), el('span', {}, o.text),
+        }, el('span', { class: 'okey' }, o.key), el('span', { dir: 'auto' }, o.text),
           o.key === answer && el('span', { class: 'muted' }, ' · your answer')))),
         v.why && mdBlock(v.why))];
     }
@@ -389,10 +389,10 @@ function playerPane(h, initial) {
     if (!answer) return [row, el('div', { class: 'done-answer' }, mdBlock(v.task))];
     return [row, el('div', { class: 'done-answer' },
       latest && el('div', { class: 'answer-label' }, 'Your latest version (written in the chat, not graded)'),
-      latest && el('pre', { class: 'answer-text' }, latest),
+      latest && el('pre', { class: 'answer-text', dir: 'auto' }, latest),
       latest && el('div', { class: 'step-actions' }, copyBtn(latest)),
       el('div', { class: 'answer-label' }, `The answer that got ${s.result.total}/100`),
-      el('pre', { class: 'answer-text' }, answer),
+      el('pre', { class: 'answer-text', dir: 'auto' }, answer),
       el('div', { class: 'step-actions' }, copyBtn(answer)))];
   }
 

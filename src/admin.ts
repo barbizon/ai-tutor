@@ -1,5 +1,5 @@
 import { listEnrollments } from './enrollment.ts';
-import { adminsOf, businessOf, formatCode, listBusinesses } from './business.ts';
+import { adminsOf, businessOf, formatCode, listBusinesses, teamLanguage } from './business.ts';
 import { canAuthor, effectivePerms } from './access.ts';
 import type { Business } from './business.ts';
 import { teamCredits, userCredits } from './credits.ts';
@@ -25,7 +25,7 @@ export const companiesJson = () => listBusinesses().map((b) => companyJson(b));
 
 export function companyJson(b: Business) {
   return {
-    id: b.id, name: b.name, members: b.members.length, admins: adminsOf(b).map((id) => getUser(id)?.name ?? ''),
+    id: b.id, name: b.name, language: teamLanguage(b), members: b.members.length, admins: adminsOf(b).map((id) => getUser(id)?.name ?? ''),
     inviteCode: formatCode(b.inviteCode), createdAt: b.createdAt, credits: teamCredits(b.id).balance,
   };
 }

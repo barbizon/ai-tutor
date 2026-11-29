@@ -2,12 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'yaml';
 import { coursesDir } from './paths.ts';
+import { DEFAULT_LANGUAGE, isLanguage } from './languages.ts';
+import type { Language } from './languages.ts';
 
 export type RubricSplit = Record<string, number>;
 export type Item = { id: string; kind: 'lesson' | 'exam'; title: string; moduleId: string;
                      file: string; gated: boolean; rubricSplit?: RubricSplit };
 export type Style = 'practical' | 'deep';
-export type Course = { id: string; title: string; description: string; audience: string; category: string;
+export type Course = { id: string; title: string; description: string; audience: string; category: string; language: Language;
                        style: Style; defaultPassMark: number; dir: string; icon: string; color: string;
                        modules: { id: string; title: string; file: string }[];
                        items: Item[] };
@@ -30,6 +32,7 @@ export function loadCourse(id: string, root: string = coursesDir()): Course {
   const raw = parse(fs.readFileSync(manifest, 'utf8'));
   if (!raw || raw.id !== id || !Array.isArray(raw.modules)) throw new Error(`invalid course.yaml in ${id}`);
   if (raw.style !== undefined && raw.style !== 'practical' && raw.style !== 'deep') throw new Error(`invalid style in ${id}`);
+  if (raw.language !== undefined && !isLanguage(raw.language)) throw new Error(`invalid language in ${id}`);
   const modules: Course['modules'] = [];
   const items: Item[] = [];
   for (const m of raw.modules as RawModule[]) {
@@ -44,6 +47,7 @@ export function loadCourse(id: string, root: string = coursesDir()): Course {
   }
   return {
     id, title: raw.title, description: raw.description ?? '', audience: raw.audience ?? '', category: raw.category ?? '',
+    language: raw.language ?? DEFAULT_LANGUAGE,
     style: raw.style ?? 'deep',
     defaultPassMark: raw.defaultPassMark ?? 80, dir,
     icon: raw.icon ?? '📘', color: raw.color ?? colorFor(id), modules, items,

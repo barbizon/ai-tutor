@@ -119,7 +119,7 @@ async function showCourse(courses, courseId) {
       el('h1', {}, syllabus.title),
       c.owner && el('p', { class: 'hero-by' }, `by ${c.mine ? 'you' : c.owner.name}`),
       el('div', { class: 'chips' }, c.approval && chip(approvalText(c.approval), c.approval.status === 'pending' ? 'wait' : 'bad'), currentBusiness?.assigned.some((a) => a.courseId === c.id) && chip(`Assigned by ${currentBusiness.name}`),
-        syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
+        languageChip(syllabus.language), syllabus.category && chip(syllabus.category, 'cat'), chip(syllabus.style === 'deep' ? 'Deep' : 'Practical'),
         chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), estimateChip(syllabus), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
       run && el('div', { class: 'hero-rate' }, 'Your rating ', starPicker(syllabus.rating.mine, async (n) => { await api(`/courses/${c.id}/rating`, 'POST', { stars: n }); route(); })),
       c.archived && el('p', { class: 'hero-note' }, icon('archive', 16), ' This course is archived. Nobody new can start it.'),

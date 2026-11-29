@@ -648,6 +648,11 @@ label textarea { resize: vertical; line-height: 1.5; }
 
 .chip.cat { background: var(--track); color: var(--text); }
 .card[hidden] { display: none; }
+.chip.lang { background: var(--track); color: var(--muted); letter-spacing: .04em; }
+.chip[hidden], .empty[hidden] { display: none; }
+.pick-row[hidden] { display: none; }
+.lang-bar { margin: -8px 0 12px; }
+.lang-bar select, .profile-panel .lang-select { width: auto; }
 .cat-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 20px; }
 .cat-chip { padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 13px; font-weight: 500; line-height: 28px; cursor: pointer; }
 .cat-chip:hover { border-color: var(--accent); color: var(--accent-strong); }

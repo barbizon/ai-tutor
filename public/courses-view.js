@@ -247,6 +247,7 @@ async function showMy(courses, reload) {
 }
 
 const CATEGORY_KEY = 'ai-tutor.category-filter';
+const LANGUAGE_KEY = 'ai-tutor.language-filter';
 
 // the steps-job link of a course (or the offer to add the missing steps); null when there is nothing to do
 // "by <name>" under a course title; "by you" for the learner's own courses
@@ -268,26 +269,38 @@ async function showAll(courses, reload) {
   let stepJobs = [];
   try { stepJobs = (await api('/builds')).filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'); } catch { /* the cards still render */ }
   const grid = el('div', { class: 'grid' });
-  const categories = [...new Set(courses.filter(inCatalog).map((c) => c.category).filter(Boolean))].sort();
+  // the language pick is remembered per browser; the first time it is the user's course language
+  let lang = currentUser.courseLanguage;
+  try { const saved = localStorage.getItem(LANGUAGE_KEY); if (saved === 'all' || COURSE_LANGUAGES.some(([c]) => c === saved)) lang = saved; } catch { /* no storage */ }
   let selected = '';
   try { selected = localStorage.getItem(CATEGORY_KEY) ?? ''; } catch { /* no storage */ }
-  if (!categories.includes(selected)) selected = '';
   const filters = el('div', { class: 'cat-filter' });
+  const noneNote = empty('book', 'No courses in this language', 'Pick another language above.');
+  // shows the cards of the chosen language; the category chips list the categories of those cards
   const draw = () => {
-    for (const card of grid.children) card.hidden = selected !== '' && card.dataset.category !== selected;
-    for (const b of filters.children) b.classList.toggle('active', (b.dataset.value ?? '') === selected);
-  };
-  if (categories.length >= 2) {
-    for (const name of ['', ...categories]) {
-      const b = el('button', { class: 'cat-chip', onclick: () => {
+    const inLang = (c) => lang === 'all' || c.language === lang;
+    const categories = [...new Set(courses.filter((c) => inCatalog(c) && inLang(c)).map((c) => c.category).filter(Boolean))].sort();
+    if (!categories.includes(selected)) selected = '';
+    for (const card of grid.children) {
+      card.hidden = (lang !== 'all' && card.dataset.language !== lang) || (selected !== '' && card.dataset.category !== selected);
+      const badge = card.querySelector('.chip.lang');
+      badge.hidden = lang !== 'all' && card.dataset.language === currentUser.courseLanguage;
+    }
+    noneNote.hidden = !courses.some(inCatalog) || courses.some((c) => inCatalog(c) && inLang(c));
+    filters.replaceChildren(...(categories.length >= 2 ? ['', ...categories] : []).map((name) => {
+      const b = el('button', { class: 'cat-chip' + (name === selected ? ' active' : ''), onclick: () => {
         selected = name;
         try { localStorage.setItem(CATEGORY_KEY, name); } catch { /* no storage */ }
         draw();
       } }, name || 'All');
-      b.dataset.value = name;
-      filters.append(b);
-    }
-  }
+      return b;
+    }));
+  };
+  const picker = languagePicker(lang, (v) => {
+    lang = v;
+    try { localStorage.setItem(LANGUAGE_KEY, v); } catch { /* no storage */ }
+    draw();
+  });
   for (const c of courses.filter(inCatalog)) {
     const live = liveRuns(c), binned = binRuns(c);
     let badge = null, actions = [el('button', { class: 'primary', onclick: () => showSetup(c) }, 'Start course')];
@@ -305,15 +318,16 @@ async function showAll(courses, reload) {
     grid.append(card(c, {
       badge,
       body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
-        el('div', { class: 'chips' }, c.approval && chip(approvalText(c.approval), c.approval.status === 'pending' ? 'wait' : 'bad'), c.team && chip('Team course', 'role'), c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), estimateChip(c), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
+        el('div', { class: 'chips' }, c.approval && chip(approvalText(c.approval), c.approval.status === 'pending' ? 'wait' : 'bad'), c.team && chip('Team course', 'role'), languageChip(c.language), c.category && chip(c.category, 'cat'), chip(c.style === 'deep' ? 'Deep' : 'Practical'), chip(`${c.itemCount} lessons`), chip(`Pass mark ${c.defaultPassMark}`), estimateChip(c), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
       actions, link: true,
     }));
     grid.lastChild.dataset.category = c.category;
+    grid.lastChild.dataset.language = c.language;
   }
   draw();
   return [header('All courses', 'Everything you can learn here.'),
-    categories.length >= 2 ? filters : '',
-    courses.some(inCatalog) ? grid :  empty('book', 'No courses yet', 'Courses created in the Course builder will show up here.')];
+    courses.some(inCatalog) ? el('div', { class: 'lang-bar' }, picker) : '', filters,
+    courses.some(inCatalog) ? el('div', {}, grid, noneNote) :  empty('book', 'No courses yet', 'Courses created in the Course builder will show up here.')];
 }
 
 async function showBin(courses, reload) {
@@ -342,7 +356,7 @@ async function showArchived(courses, reload) {
     grid.append(card(c, {
       badge: el('span', { class: 'ribbon bin' }, 'Archived'),
       body: [el('p', { class: 'desc' }, c.description), ownerLine(c),
-        el('div', { class: 'chips' }, c.category && chip(c.category, 'cat'), chip(`${c.itemCount} lessons`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
+        el('div', { class: 'chips' }, languageChip(c.language, true), c.category && chip(c.category, 'cat'), chip(`${c.itemCount} lessons`), c.rating.count > 0 && chip(ratingText(c.rating), 'rating-chip'))],
       actions: [el('button', { class: 'primary', onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); reload(); } }, 'Unarchive'),
         iconBtn(ICONS.book, 'Syllabus', () => { location.hash = `#/course/${c.id}`; }),
         iconBtn(ICONS.insights, 'Course insights', () => { location.hash = `#/insights/${c.id}`; })],
@@ -479,7 +493,7 @@ async function showStart(courses, courseId, runId) {
   } }, run ? 'Save and continue' : 'Start course');
   const card = el('section', { class: 'start-card' },
     el('div', { class: 'start-icon' }, course.icon),
-    el('p', { class: 'muted start-course' }, course.title),
+    el('p', { class: 'muted start-course' }, course.title, ' ', languageChip(course.language)),
     el('h1', {}, 'What score do you need to pass a lesson?'),
     value, slider,
     el('div', { class: 'start-scale muted' }, el('span', {}, '50%'), el('span', {}, '100%')),

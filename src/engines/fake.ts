@@ -32,7 +32,7 @@ const fakeLessons = (description: string) => {
 };
 
 const fakeOutline = (title: string, description: string): Outline => ({
-  id: 'x', title, description: 'A fake course.', audience: 'Everyone', category: '', style: 'practical', defaultPassMark: 80, icon: '📘', color: '#336699',
+  id: 'x', title, description: 'A fake course.', audience: 'Everyone', category: '', language: 'en', style: 'practical', defaultPassMark: 80, icon: '📘', color: '#336699',
   modules: [{ id: 'm1', title: 'Module one', goal: 'Learn the basics', lessons: fakeLessons(description),
   exam: { id: 'x1', title: 'Exam one', rubricSplit: { a: 50, b: 50 } } }],
 });
@@ -50,7 +50,7 @@ function fakeWriteUnit(bid: string, unit: string, how: 'bad' | 'fixing' | 'plain
     const o = b.outline!;
     const file = (m: string, name: string) => `modules/${m}/${name}`;
     writeFile(bid, { path: 'course.yaml', content: stringify({
-      id: b.courseId, title: o.title, description: o.description, audience: o.audience, category: o.category, style: o.style, defaultPassMark: o.defaultPassMark,
+      id: b.courseId, title: o.title, description: o.description, audience: o.audience, category: o.category, language: o.language, style: o.style, defaultPassMark: o.defaultPassMark,
       icon: o.icon, color: o.color,
       modules: o.modules.map((m) => ({ id: m.id, title: m.title, file: file(m.id, 'module.md'),
         lessons: m.lessons.map((l) => ({ id: l.id, title: l.title, file: file(m.id, `${l.id}.md`), gate: l.gate })),

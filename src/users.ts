@@ -5,7 +5,9 @@ import { dataDir } from './paths.ts';
 import { listCourses } from './courses.ts';
 import { deleteEnrollment, listEnrollments, saveProgress } from './enrollment.ts';
 import { listBuilds, saveBuild } from './builds.ts';
-import { businessOf, dropFromBusiness } from './business.ts';
+import { businessOf, dropFromBusiness, teamLanguage } from './business.ts';
+import { DEFAULT_LANGUAGE, isLanguage } from './languages.ts';
+import type { Language } from './languages.ts';
 
 // Permissions combine. Learner is platform-wide; the team ones mean the user's own team and are ignored while they have none.
 // admin stands alone: it overrides the rest.
@@ -16,7 +18,8 @@ export type Perms = { [P in Perm]?: true };
 
 // Simple users, not authentication: a name + email kept in a cookie, so every learner's runs stay their own.
 export type User = { id: string; name: string; email: string; createdAt: string; perms: Perms; admin?: true; blocked?: true; courseLimit?: number; createLimit?: number;
-  plan?: string };      // 'Free start' or the name of the plan chosen at sign-up or last approved
+  plan?: string;        // 'Free start' or the name of the plan chosen at sign-up or last approved
+  courseLanguage?: Language };    // which courses the catalog shows; set on first read (see courseLanguageOf)
 
 export class UserError extends Error {
   status: number;
@@ -87,6 +90,21 @@ const saveUsers = (users: User[]) => writeJson(usersFile(), users);
 
 export function setUserPlan(userId: string, plan: string): void {
   saveUsers(listUsers().map((u) => u.id === userId ? { ...u, plan } : u));
+}
+
+// The user's course language. Unset: the team's, else the browser's when it is one of ours, else English; saved on the first read
+// so a later change of team or browser does not move it. `acceptLanguage` is the Accept-Language header (its first tag is navigator.language).
+export function courseLanguageOf(u: User, acceptLanguage?: string): Language {
+  if (u.courseLanguage) return u.courseLanguage;
+  const team = businessOf(u.id);
+  const browser = (acceptLanguage ?? '').split(',')[0].trim().slice(0, 2).toLowerCase();
+  const lang = team ? teamLanguage(team) : isLanguage(browser) ? browser : DEFAULT_LANGUAGE;
+  setCourseLanguage(u.id, lang);
+  return lang;
+}
+
+export function setCourseLanguage(userId: string, courseLanguage: Language): void {
+  saveUsers(listUsers().map((u) => u.id === userId ? { ...u, courseLanguage } : u));
 }
 
 // server start: an install without an admin (made before admins existed) gets its earliest user as admin

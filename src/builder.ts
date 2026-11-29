@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ROOT, coursesDir, dataDir } from './paths.ts';
 import { loadCourse } from './courses.ts';
 import type { Course } from './courses.ts';
+import { englishName } from './languages.ts';
 import type { Message } from './enrollment.ts';
 import { BUILDER_TOOL_NAMES } from './builder-tools.ts';
 import {
@@ -108,7 +109,7 @@ Learners' real runs showed the problems below. Rewrite the lesson file \`${item.
   }
   if (unitId === 'course') {
     return `## Your task now: unit "course"
-Write course.yaml (from the outline exactly: ids, titles, category, style, pass mark, icon, color, every module, lesson and exam with its file path and rubricSplit),
+Write course.yaml (from the outline exactly: ids, titles, category, language, style, pass mark, icon, color, every module, lesson and exam with its file path and rubricSplit),
 tutor.md, placement.md (only for style deep), the module.md of every module and the exam.md of every exam. Do not write lesson files.
 Then call \`validate\`; errors about lesson files not yet written are expected, fix all others.`;
   }
@@ -124,7 +125,7 @@ const FIX_TASK = '## Your task now: fix\nThe message lists the validator errors 
 // the system prompt of every unit and fix call of a build: static parts only
 export function buildSystemPrompt(b: Build, mode: Mode): string {
   const head = [text('platform/builder-rules.md'),
-    `## This build\n${mode === 'interview' ? 'Mode: interview\n' : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nDescription: ${b.description}`];
+    `## This build\n${mode === 'interview' ? 'Mode: interview\n' : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nLanguage: ${englishName(b.language)} (${b.language})\nDescription: ${b.description}`];
   if (mode === 'interview') return [...head, INTERVIEW].join('\n\n');
   const notes = path.join(buildDir(b.id), 'research.md');
   return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`, qualityExample(),
@@ -346,7 +347,7 @@ export function publishBuild(bid: string): { courseId: string } | { errors: stri
 // a build whose draft is a copy of the course and whose units are the lessons without a steps file
 export function startFillSteps(courseId: string, model: string, userId: string): Build {
   const course = loadCourse(courseId);
-  const b = createBuild({ kind: 'fill-steps', title: course.title, description: `Add the missing steps files to ${course.title}`, category: course.category, model, courseId, userId });
+  const b = createBuild({ kind: 'fill-steps', title: course.title, description: `Add the missing steps files to ${course.title}`, category: course.category, language: course.language, model, courseId, userId });
   fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
   b.units = course.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(course, i))).map((i): Unit => ({ id: i.id, status: 'todo' }));
   b.phase = 'generating';
@@ -359,7 +360,7 @@ export function startFillSteps(courseId: string, model: string, userId: string):
 export function startRevise(courseId: string, itemId: string, model: string, userId: string): Build {
   const course = loadCourse(courseId);
   const item = course.items.find((i) => i.id === itemId)!;
-  const b = createBuild({ kind: 'revise', title: `${course.title} — ${item.title}`, description: `Improve lesson ${item.title} from learner insights`, category: course.category, model, courseId, itemId, userId });
+  const b = createBuild({ kind: 'revise', title: `${course.title} — ${item.title}`, description: `Improve lesson ${item.title} from learner insights`, category: course.category, language: course.language, model, courseId, itemId, userId });
   fs.cpSync(course.dir, path.join(draftRoot(b.id), courseId), { recursive: true });
   const lesson = lessonInsights(courseId, itemId);
   const said = commentsOf(courseId).filter((c) => c.itemId === itemId)

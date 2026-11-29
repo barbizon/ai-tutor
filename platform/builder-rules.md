@@ -16,6 +16,16 @@ A validator checks your files; a course with validator errors cannot be publishe
 - The build's `Category` names the field the course belongs to. When facts are missing, use it to frame research queries
   (search within that field, prefer its authoritative sources), and to pick examples and vocabulary.
 
+## Language
+- The build's `Language` is the language of the course. Write every learner-facing text in it: lessons, steps, questions, options,
+  `why`, tasks, rubric names and guidance, scenarios, notes, tutor.md, placement, module and exam files, outline titles and goals.
+- Ids, file names, YAML keys and the format's section headings (`## Key terms`, `## Practice`, the four Practice line labels:
+  Deliverable, Format and size, Format example, Judged on) stay in English: the app reads them.
+- Research with sources in that language where they exist. Examples fit that audience (currency, names, places).
+- A short-answer `accept` list holds the answers in the course language.
+- Write `language: <code>` in course.yaml, the build's code.
+- In the interview, talk to the owner in the language they write in.
+
 ## Sizing
 - Size the course to the topic and the learner. Recommend the smallest course that reaches the outcomes and say why in one line.
 - A narrow skill (for example long division for kids) is about 4-8 short lessons, practical style, 1 module or 2, an exam only if the owner wants one.

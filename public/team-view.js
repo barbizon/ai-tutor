@@ -32,8 +32,21 @@ function showProfile() {
   return [header(currentUser.name, currentUser.email),
     el('section', { class: 'panel profile-panel' }, el('h2', {}, 'Appearance'),
       el('p', { class: 'muted' }, 'Light or dark screens. Saved in this browser.'), choice),
+    el('section', { class: 'panel profile-panel' }, el('h2', {}, 'Course language'),
+      el('p', { class: 'muted' }, 'All courses shows the courses in this language.'), courseLanguageSelect()),
     el('section', { class: 'panel profile-panel' }, el('h2', {}, 'Plan'), el('p', {}, planText())),
     el('section', { class: 'panel profile-panel profile-team' }, ...teamSection())];
+}
+
+// the learner's course language: saved at once
+function courseLanguageSelect() {
+  const s = el('select', { class: 'lang-select', onchange: async () => {
+    try { await api('/profile/language', 'POST', { language: s.value }); currentUser.courseLanguage = s.value; }
+    catch (x) { s.value = currentUser.courseLanguage; notice('That did not work', x.message); }
+  } }, ...COURSE_LANGUAGES.map(([code, name]) => el('option', { value: code }, name)));
+  s.setAttribute('aria-label', 'Course language');
+  s.value = currentUser.courseLanguage;
+  return s;
 }
 
 // "Plan: Plus (waiting for the admin)" while a request of the user's own wallet is open, else the plan on the account
@@ -91,10 +104,16 @@ function assignDialog(allCourses, assigned, reload) {
   const err = el('div', { class: 'error' });
   const list = el('div', { class: 'pick-list' }, ...courses.map((c) => {
     const box = el('input', { type: 'checkbox', checked: picked.has(c.id), onchange: () => { box.checked ? picked.add(c.id) : picked.delete(c.id); } });
-    return el('label', { class: 'pick-row' }, box, el('span', { class: 'pick-icon' }, c.icon), el('span', { class: 'pick-text' }, el('strong', {}, c.title), el('span', { class: 'muted' }, c.category || `${c.itemCount} lessons`)));
+    const row = el('label', { class: 'pick-row' }, box, el('span', { class: 'pick-icon' }, c.icon), el('span', { class: 'pick-text' }, el('strong', {}, c.title, ' ', languageChip(c.language, true)), el('span', { class: 'muted' }, c.category || `${c.itemCount} lessons`)));
+    row.dataset.language = c.language;
+    return row;
   }));
+  // only the courses in the chosen language are listed; ticks of hidden ones are kept
+  const showLanguage = (lang) => { for (const row of list.children) row.hidden = lang !== 'all' && row.dataset.language !== lang; };
+  const picker = languagePicker(currentUser.courseLanguage, showLanguage);
+  showLanguage(currentUser.courseLanguage);
   const close = openModal(el('div', { class: 'assign' },
-    el('h2', {}, 'Assign courses'), el('p', { class: 'muted' }, 'Members see these at the top of My courses.'), courses.length ? list : el('p', { class: 'muted' }, 'Your team has no courses yet. A Team author creates them in the Course builder.'), err,
+    el('h2', {}, 'Assign courses'), el('p', { class: 'muted' }, 'Members see these at the top of My courses.'), courses.length ? el('div', {}, picker, list) : el('p', { class: 'muted' }, 'Your team has no courses yet. A Team author creates them in the Course builder.'), err,
     el('div', { class: 'modal-actions' }, el('button', { onclick: () => close() }, 'Cancel'),
       el('button', { class: 'primary', onclick: async () => {
         try { await api('/business/assigned', 'PUT', { courseIds: [...picked] }); close(); reload(); } catch (x) { err.textContent = x.message; }
@@ -188,6 +207,14 @@ async function showTeamHome(courses, ctx) {
     el('div', {}, el('span', { class: 'stat-label' }, 'Invite code'), el('div', { class: 'invite-code' }, b.inviteCode)),
     el('p', { class: 'muted invite-hint' }, 'Share this code. New members enter it on the sign-in page or in the menu under their name.'),
     el('div', { class: 'invite-actions' }, copy, fresh));
+  // the team's default course language: members who have not picked one see courses in it
+  const language = el('select', { class: 'lang-select', disabled: ctx.admin, onchange: async () => {
+    try { await api('/business/language', 'POST', { language: language.value }); } catch (x) { notice('That did not work', x.message); reload(); }
+  } }, ...COURSE_LANGUAGES.map(([code, name]) => el('option', { value: code }, name)));
+  language.setAttribute('aria-label', 'Course language');
+  language.value = b.language ?? 'en';
+  const languagePanel = el('section', { class: 'panel course-language' }, el('h2', {}, 'Course language'),
+    el('p', { class: 'muted' }, 'The language of the courses new members see in All courses. Each member can change theirs.'), language);
   const tiles = el('div', { class: 'stats' },
     statTile('Members', String(s.members)), statTile('Active this week', String(s.activeThisWeek)),
     statTile('Average progress', s.averageProgress === null ? '—' : s.averageProgress + '%', 'members with a course'),
@@ -208,7 +235,7 @@ async function showTeamHome(courses, ctx) {
   const table = el('table', { class: 'team-table' },
     el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
     el('tbody', {}, ...team.members.flatMap((m) => memberRow(m, team, reload, ctx))));
-  return [ctx.admin && el('a', { class: 'back-link', href: '#/teams' }, '← Teams'), header(b.name, ctx.admin ? 'This team’s progress.' : 'Your team’s progress.'), invite, tiles, approve, asked, assigned,
+  return [ctx.admin && el('a', { class: 'back-link', href: '#/teams' }, '← Teams'), header(b.name, ctx.admin ? 'This team’s progress.' : 'Your team’s progress.'), invite, languagePanel, tiles, approve, asked, assigned,
     el('section', { class: 'panel table-panel' }, el('div', { class: 'panel-head' }, el('h2', {}, 'Members')), el('div', { class: 'table-scroll' }, table))];
 }
 

@@ -26,8 +26,9 @@ import { courseInsights } from './insights.ts';
 import { ensureEstimates, estimateFields } from './estimates.ts';
 import { creditsByCourse, creditsPerRunByCourse } from './spend.ts';
 import { readPeriods } from './study-time.ts';import { addComment, ratingOf, setRating } from './feedback.ts';
-import { COOKIE, PERMS, archivedCourses, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
-import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms } from './business.ts';
+import { COOKIE, PERMS, archivedCourses, courseLanguageOf, setCourseLanguage, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
+import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms, setTeamLanguage, teamLanguage } from './business.ts';
+import { isLanguage } from './languages.ts';
 import { canApprove, canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, resubmitCourse, submitCourse, visibility } from './access.ts';
 import { approvals, clearApproval, markRejected, pendingJson } from './approvals.ts';
 import { AVERAGES, LIST_RATES, MODELS, RATE_KINDS, getSettings, planPrice, saveSettings } from './settings.ts';
@@ -159,7 +160,7 @@ function listJson(user: User) {
     archived: !!archived[c.id], visible: visible(c.id), team: teams[c.id] ? { id: teams[c.id], name: getBusiness(teams[c.id])?.name ?? '' } : null,
     owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: canManage(user, c.id),
     ...(waiting[c.id] ? { approval: { status: waiting[c.id].status, ...(waiting[c.id].reason ? { reason: waiting[c.id].reason } : {}) }, canApprove: canApprove(user, c.id) } : {}),
-    id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
+    id: c.id, title: c.title, description: c.description, audience: c.audience, category: c.category, language: c.language, defaultPassMark: c.defaultPassMark, itemCount: c.items.length,
     style: c.style, icon: c.icon, color: c.color, ...estimateFields(c.id, perRun),
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
     runs: runsOf(c.id, user.id).map((p) => runJson(c, p)),
@@ -300,10 +301,11 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const over = checkCreateLimit(user);
     if (over) return refuse(res, over);
     needCredits(user.id);
-    const { title, description, category } = await readJson(req);
+    const { title, description, category, language } = await readJson(req);
     for (const v of [title, description, category]) if (typeof v !== 'string' || !v.trim()) throw new HttpError(400, 'Enter a title, a description and a category.');
     if (category.trim().length > 60) throw new HttpError(400, 'The category can be at most 60 characters.');
-    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), model: getSettings().builderModel, userId: user.id }));
+    if (language !== undefined && !isLanguage(language)) throw new HttpError(400, 'Choose a course language.');
+    return send(res, 200, createBuild({ kind: 'new', title: title.trim(), description: description.trim(), category: category.trim(), language: language ?? courseLanguageOf(user), model: getSettings().builderModel, userId: user.id }));
   }
   if (req.method === 'POST' && bid === 'fill-steps' && parts.length === 3) {
     const { courseId } = await readJson(req);
@@ -402,7 +404,7 @@ function claimCourse(courseId: string, user: User): void {
 }
 
 const BLOCKED = { error: 'blocked' };
-const userJson = (u: User) => ({ id: u.id, name: u.name, email: u.email, perms: effectivePerms(u), canAuthor: canAuthor(u), ...(u.admin ? { admin: true } : {}), ...(u.plan ? { plan: u.plan } : {}), credits: creditsJson(u) });
+const userJson = (u: User, acceptLanguage?: string) => ({ id: u.id, name: u.name, email: u.email, courseLanguage: courseLanguageOf(u, acceptLanguage), perms: effectivePerms(u), canAuthor: canAuthor(u), ...(u.admin ? { admin: true } : {}), ...(u.plan ? { plan: u.plan } : {}), credits: creditsJson(u) });
 
 // sign in (or sign up) by email, the session cookie is just the user id
 async function handleSession(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
@@ -423,7 +425,7 @@ async function handleSession(req: http.IncomingMessage, res: http.ServerResponse
     if (code) joinBusiness(code, user.id);
     if (isNew) startPlan(user, planId, !!code);        // returning users keep what they have: the choice is ignored
     res.setHeader('set-cookie', `${COOKIE}=${user.id}; Path=/; SameSite=Lax; Max-Age=31536000; HttpOnly`);
-    return send(res, 200, userJson(getUser(user.id)!));
+    return send(res, 200, userJson(getUser(user.id)!, req.headers['accept-language']));
   }
   if (req.method === 'DELETE') {
     res.setHeader('set-cookie', `${COOKIE}=; Path=/; SameSite=Lax; Max-Age=0; HttpOnly`);
@@ -432,7 +434,7 @@ async function handleSession(req: http.IncomingMessage, res: http.ServerResponse
   const user = userFromCookie(req.headers.cookie);
   if (!user) return send(res, 401, { error: 'no-user' });
   if (user.blocked) return send(res, 403, BLOCKED);
-  return send(res, 200, userJson(user));
+  return send(res, 200, userJson(user, req.headers['accept-language']));
 }
 
 function businessJson(userId: string) {
@@ -444,7 +446,7 @@ function businessJson(userId: string) {
   const visible = visibility(u);
   // nobody new starts an archived course, and a course the member cannot see is not theirs to start
   const assigned = assignedJson(b).filter((a) => (!archived[a.courseId] || runsOf(a.courseId, userId).length) && (visible(a.courseId) || runsOf(a.courseId, userId).length));
-  return { id: b.id, name: b.name, role: admin ? 'admin' : 'member', ...(admin ? { inviteCode: formatCode(b.inviteCode) } : {}), assigned };
+  return { id: b.id, name: b.name, language: teamLanguage(b), role: admin ? 'admin' : 'member', ...(admin ? { inviteCode: formatCode(b.inviteCode) } : {}), assigned };
 }
 
 async function handleBusiness(req: http.IncomingMessage, res: http.ServerResponse, parts: string[], user: User): Promise<void> {
@@ -476,6 +478,12 @@ async function handleBusiness(req: http.IncomingMessage, res: http.ServerRespons
   if (sub === 'credit-requests') {
     if (parts.length === 3 && method === 'GET') return send(res, 200, memberRequestsJson(b.id));
     if (parts.length === 5 && method === 'POST' && action === 'decline') { declineMemberRequest(b.id, uid); return send(res, 200, memberRequestsJson(b.id)); }
+  }
+  if (sub === 'language' && parts.length === 3 && method === 'POST') {
+    const { language } = await readJson(req);
+    if (!isLanguage(language)) throw new HttpError(400, 'Choose a course language.');
+    setTeamLanguage(b, language);
+    return send(res, 200, businessJson(user.id));
   }
   if (sub === 'invite' && uid === 'reset' && method === 'POST') { resetCode(b); return send(res, 200, businessJson(user.id)); }
   if (sub === 'assigned' && method === 'PUT') {
@@ -640,14 +648,17 @@ function deleteCourse(course: Course): void {
 }
 
 // the main page before sign-in: the two public courses added last (course.yaml creation time), archived and team ones left out
-export function latestCourses(n = 2) {
+// `lang`: the viewer's browser language; courses in it, or English when there is none in it
+export function latestCourses(n = 2, lang?: string) {
   const archived = archivedCourses();
   const teams = courseTeams();
   const waiting = approvals();
-  return listCourses().filter((c) => !archived[c.id] && !teams[c.id] && !waiting[c.id])
+  const open = listCourses().filter((c) => !archived[c.id] && !teams[c.id] && !waiting[c.id]);
+  const want = isLanguage(lang) && open.some((c) => c.language === lang) ? lang : 'en';
+  return open.filter((c) => c.language === want)
     .map((c) => ({ c, at: fs.statSync(path.join(c.dir, 'course.yaml')).birthtimeMs }))
     .sort((a, b) => b.at - a.at).slice(0, n)
-    .map(({ c }) => ({ id: c.id, title: c.title, icon: c.icon, color: c.color, category: c.category || null,
+    .map(({ c }) => ({ id: c.id, title: c.title, icon: c.icon, color: c.color, category: c.category || null, language: c.language,
       description: c.description.length > 140 ? c.description.slice(0, 137).trimEnd() + '…' : c.description,
       lessons: c.items.filter((i) => i.kind === 'lesson').length, ...estimateFields(c.id) }));
 }
@@ -656,7 +667,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
   const parts = url.pathname.split('/').filter(Boolean);          // ['api', 'courses'|'enrollments'|'dashboard', id?, action?]
   const [, kind, id, action] = parts;
   if (kind === 'session') return handleSession(req, res);
-  if (kind === 'latest-courses' && req.method === 'GET') return send(res, 200, latestCourses());
+  if (kind === 'latest-courses' && req.method === 'GET') return send(res, 200, latestCourses(2, url.searchParams.get('lang') ?? undefined));
   // the main page before sign-in: the plans and the free credits a new user starts with
   if (kind === 'public-plans' && req.method === 'GET') {
     const st = getSettings();
@@ -715,6 +726,13 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (over) return refuse(res, over);
     const p = importProgress(await readJson(req), course.id, user.id);
     return send(res, 200, { id: p.id, runNumber: runNumber(p) });
+  }
+  // the learner's own course language (Profile page)
+  if (kind === 'profile' && id === 'language' && parts.length === 3 && req.method === 'POST') {
+    const { language } = await readJson(req);
+    if (!isLanguage(language)) throw new HttpError(400, 'Choose a course language.');
+    setCourseLanguage(user.id, language);
+    return send(res, 200, { ok: true });
   }
   if (kind === 'credits' && parts.length === 2 && req.method === 'GET') return send(res, 200, creditsJson(user));
   if (kind === 'credits' && id === 'request' && parts.length === 3 && req.method === 'POST') {

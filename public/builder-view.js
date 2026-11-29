@@ -63,7 +63,7 @@ async function showBuilderList(courses) {
   for (const b of builds) {
     const row = el('article', { class: 'bld-row' },
       el('div', { class: 'bld-row-main' },
-        el('h3', {}, b.title, el('span', { class: 'chip kind' }, { new: 'New course', 'fill-steps': 'Write steps', revise: 'Improve lesson' }[b.kind]), b.category && chip(b.category, 'cat')),
+        el('h3', {}, b.title, el('span', { class: 'chip kind' }, { new: 'New course', 'fill-steps': 'Write steps', revise: 'Improve lesson' }[b.kind]), languageChip(b.language, true), b.category && chip(b.category, 'cat')),
         el('div', { class: 'muted bld-row-sub' }, `Updated ${timeAgo(b.updatedAt)} · ${b.model}`),
         b.progress.total ? unitsBar(b.progress) : ''),
       phaseChip(b.phase),
@@ -92,16 +92,20 @@ async function showNewCourse(courses) {
   category.setAttribute('list', 'category-options');
   const options = el('datalist', { id: 'category-options' },
     ...[...new Set(courses.map((c) => c.category).filter(Boolean))].sort().map((name) => el('option', { value: name })));
+  // fixed once the course is created; the default is the author's own course language
+  const language = el('select', {}, ...COURSE_LANGUAGES.map(([code, name]) => el('option', { value: code }, name)));
+  language.value = currentUser.courseLanguage;
   const desc = el('textarea', { rows: 10, placeholder: 'Who is it for, what should they be able to do afterwards, how deep, anything the course must cover or skip.' });
   const err = el('div', { class: 'error' });
   const start = el('button', { class: 'primary', onclick: async () => {
     err.textContent = '';
-    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value }); location.hash = `#/builder/${b.id}`; }
+    try { const b = await api('/builds', 'POST', { title: title.value, description: desc.value, category: category.value, language: language.value }); location.hash = `#/builder/${b.id}`; }
     catch (x) { err.textContent = x.message; }
   } }, 'Plan the course with AI');
   const form = el('section', { class: 'bld-form bld-form-wide' },
     el('label', {}, 'Title', title),
     el('label', {}, 'Category', category, options),
+    el('label', {}, 'Language', language),
     el('label', {}, 'Description', desc),
     el('ol', { class: 'bld-steps muted' },
       el('li', {}, 'The AI asks only the questions it still needs answered.'),
@@ -305,7 +309,7 @@ async function showBuild(courses, bid) {
     outlineAside.replaceChildren(
       el('div', { class: 'ol-head' },
         el('h3', {}, 'Outline'),
-        el('div', { class: 'chips' }, o.category && chip(o.category, 'cat'), chip(o.style === 'deep' ? 'Deep' : 'Practical'), chip(`Pass mark ${o.defaultPassMark}`),
+        el('div', { class: 'chips' }, languageChip(b0().language, true), o.category && chip(o.category, 'cat'), chip(o.style === 'deep' ? 'Deep' : 'Practical'), chip(`Pass mark ${o.defaultPassMark}`),
           chip(`${o.modules.reduce((n, m) => n + m.lessons.length, 0)} lessons`))),
       el('div', { class: 'ol-scroll' }, o.description && el('p', { class: 'ol-desc' }, o.description), ...mods),
       el('div', { class: 'ol-foot' },

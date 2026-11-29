@@ -3,6 +3,7 @@ import path from 'node:path';
 import { ROOT } from './paths.ts';
 import { readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
+import { englishName } from './languages.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
 import { knownTerms, lastNotes, listThreads, readAttempts, readCorrections, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
 import type { AttemptRecord, Progress, Thread } from './enrollment.ts';
@@ -26,6 +27,7 @@ function outline(course: Course, p: Progress): string {
   const currentModule = course.items[pos]?.moduleId;
   const lines = [`# Course outline: ${course.title} (style: ${course.style})`];
   if (course.category) lines.push(`Category: ${course.category}`);
+  lines.push(`Course language: ${englishName(course.language)}`);
   for (const m of course.modules) {
     const items = course.items.filter((x) => x.moduleId === m.id);
     if (m.id !== currentModule) {
@@ -196,7 +198,7 @@ export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, s
   return [
     ruleSections(['Tone', 'Offer choices', 'Grading', 'Corrections', 'Threads']),
     readCourseFile(course, 'tutor.md').trim(),
-    [`# This thread`, `Mode: ${thread.mode}`, ...(course.category ? [`Category: ${course.category}`] : []), `Lesson: ${item.id} ${item.title}`,
+    [`# This thread`, `Mode: ${thread.mode}`, ...(course.category ? [`Category: ${course.category}`] : []), `Course language: ${englishName(course.language)}`, `Lesson: ${item.id} ${item.title}`,
       ...(thread.assessmentId ? [`Assessment id: ${thread.assessmentId}`] : []),
       `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
     `# The step\n${stepBlock(step, variant, showKey)}`,
