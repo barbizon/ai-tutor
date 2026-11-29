@@ -14,10 +14,13 @@ type Point = { text: string; pct: number };
 const MAX_POINTS = 5;
 const STRONG_FROM = 70;      // a point under 70% is never listed as strong
 
-// rubric items by name across every graded attempt (corrections applied): points earned over points possible
+// rubric items by name across the latest grade of each task (corrections applied): points earned over points possible.
+// A task answered again counts with its newest grade, so raising a grade raises these points.
 function rubricPoints(attempts: AttemptRecord[]): Point[] {
+  const latest = new Map<string, ReturnType<typeof effectiveScores>[number]>();
+  for (const s of effectiveScores(attempts)) latest.set(s.stepId ? `${s.gateId}/${s.stepId}` : s.assessmentId, s);
   const totals = new Map<string, { earned: number; max: number }>();
-  for (const s of effectiveScores(attempts)) {
+  for (const s of latest.values()) {
     for (const i of s.result.items) {
       const t = totals.get(i.name) ?? { earned: 0, max: 0 };
       totals.set(i.name, { earned: t.earned + i.earned, max: t.max + i.max });

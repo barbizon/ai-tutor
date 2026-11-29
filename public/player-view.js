@@ -7,7 +7,6 @@ const NOTICES = {
   'gate-open': 'Pass the assessment first.',
   'already-answered': 'You already answered this one.',
   'already-passed': 'This step is already passed.',
-  'cannot-go-back': 'That task can no longer be answered again.',
   'variant-needed': 'Get a new scenario first.',
   'no-variant-needed': 'A new scenario is not needed.',
   'nothing-to-answer': 'There is nothing to answer here.',
@@ -22,13 +21,12 @@ function mdBlock(text, cls = 'tutor') {
 }
 
 // the one-line summary shown for a finished step
-function doneRow(s, onRetry) {
+function doneRow(s) {
   const r = s.result;
   let mark = '✓', cls = 'ok', note = '';
   if (s.type === 'choice' || s.type === 'short') { if (r && !r.correct) { mark = '✗'; cls = 'bad'; } note = r ? (r.correct ? 'correct' : 'wrong') : ''; }
   if (s.type === 'open' && r) { mark = r.passed ? '✓' : '✗'; cls = r.passed ? 'ok' : 'bad'; note = `${r.total}/100`; }
-  return el('div', { class: 'done-row' }, el('span', { class: cls }, mark), el('span', { class: 'done-title' }, s.title || TYPE_LABELS[s.type]), note && el('span', { class: 'done-note' }, note),
-    s.retry && onRetry && el('button', { class: 'link-btn', title: 'Go back to this task and send a new answer for a new grade', onclick: () => onRetry(s) }, 'Try again'));
+  return el('div', { class: 'done-row' }, el('span', { class: cls }, mark), el('span', { class: 'done-title' }, s.title || TYPE_LABELS[s.type]), note && el('span', { class: 'done-note' }, note));
 }
 
 // h: { id, scroll, getDetail, setBusy(bool), openEditor(opts), onState(state), reload(), refreshDetail() }
@@ -61,15 +59,6 @@ function playerPane(h, initial) {
     if (s?.advancedFrom) return h.reload();
     if (s) { state = s; h.onState(state); h.refreshDetail(); }
     render();
-  }
-  // back to an earlier task that never passed, then straight into the answer editor
-  async function retryStep(s) {
-    if (busy) return;
-    const st = await post('back', { stepId: s.id });
-    if (!st) return;
-    state = st; h.onState(state);
-    render();
-    writeAnswer();
   }
   async function knowTerm(term) {
     if (busy) return;
@@ -278,7 +267,7 @@ function playerPane(h, initial) {
         parts.push(row);
       }
     } else {
-      parts.push(el('div', { class: 'step-tags' }, chip(c.kind === 'assessment' ? 'Assessment' : 'Practice'), c.gate && chip('must pass', 'term')));
+      parts.push(el('div', { class: 'step-tags' }, chip(c.kind === 'assessment' ? 'Assessment' : 'Practice'), chip('must pass', 'term')));
       parts.push(mdBlock(c.task));
       if (state.variant) parts.push(el('div', { class: 'scenario' }, el('strong', {}, 'Scenario'), mdBlock(state.variant.scenario)));
       else if (state.needsVariant) parts.push(el('div', { class: 'scenario' }, 'The written scenarios are used up. The tutor writes a new one for your next attempt.'));
@@ -298,12 +287,10 @@ function playerPane(h, initial) {
     const row = el('div', { class: 'step-actions' });
     const last = state.index === state.steps.length - 1;
     if (state.canNext) row.append(btn(last ? 'Finish lesson' : 'Next', next, 'primary'));
-    const res = state.steps[state.index].result;
-    // an open step can be answered again until it passes, practice included
-    if (c.type === 'open' && !res?.passed) {
-      const cls = state.canNext ? '' : 'primary';
-      if (state.needsVariant) row.append(btn('Get a new scenario', newVariant, cls));
-      else row.append(btn(res ? 'Write a new answer' : 'Write answer', writeAnswer, cls));
+    // an open step, practice or assessment: try, retry until it passes, then Next
+    if (c.type === 'open' && !state.canNext) {
+      if (state.needsVariant) row.append(btn('Get a new scenario', newVariant, 'primary'));
+      else row.append(btn(state.steps[state.index].result ? 'Write a new answer' : 'Write answer', writeAnswer, 'primary'));
     }
     if (c.type === 'explain' && c.term) row.append(btn('I know this', () => knowTerm(c.term)));
     const explained = state.threads.some((t) => t.stepId === c.id && t.mode === 'explain');
@@ -334,7 +321,7 @@ function playerPane(h, initial) {
       return;
     }
     const done = state.steps.slice(0, state.index);
-    if (done.length) kids.push(el('div', { class: 'done-list' }, ...done.map((s) => doneRow(s, busy ? null : retryStep))));
+    if (done.length) kids.push(el('div', { class: 'done-list' }, ...done.map(doneRow)));
     const c = state.current;
     const card = el('section', { class: 'step-card', id: `step-${c.id}` }, ...stepBody(c));
     const threads = state.threads.filter((t) => t.stepId === c.id && t.mode !== 'variant');
@@ -355,6 +342,6 @@ function playerPane(h, initial) {
   return {
     render, canAsk,
     ask: askBar,
-    openAnswerEditor: () => { if (state.current?.type === 'open' && !state.steps[state.index].result?.passed && !state.needsVariant && !busy) writeAnswer(); },
+    openAnswerEditor: () => { if (state.current?.type === 'open' && !state.canNext && !state.needsVariant && !busy) writeAnswer(); },
   };
 }

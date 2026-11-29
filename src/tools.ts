@@ -20,7 +20,7 @@ const ok = (text: string): ToolResult => ({ ok: true, text });
 const no = (text: string): ToolResult => ({ ok: false, text });
 
 type Rubric = Extract<AttemptRecord, { type: 'rubric' }>;
-type Scored = { assessmentId: string; gateId: string; kind: 'practice' | 'assessment'; result: Result };
+type Scored = { assessmentId: string; gateId: string; stepId?: string; kind: 'practice' | 'assessment'; result: Result };
 
 // Latest correction, else grade, for every graded assessment, in grading order.
 export function effectiveScores(attempts: AttemptRecord[]): Scored[] {
@@ -33,7 +33,7 @@ export function effectiveScores(attempts: AttemptRecord[]): Scored[] {
   const out: Scored[] = [];
   for (const [id, result] of results) {
     const r = rubrics.get(id);
-    if (r) out.push({ assessmentId: id, gateId: r.gateId, kind: r.kind, result });
+    if (r) out.push({ assessmentId: id, gateId: r.gateId, stepId: r.stepId, kind: r.kind, result });
   }
   return out;
 }
