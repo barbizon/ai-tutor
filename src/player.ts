@@ -88,12 +88,21 @@ function bestGrade(grades: ReturnType<typeof openGrades>) {
   return { ...best, tries: grades.map((g) => g.total) };
 }
 
+// the answer a grade was given for: the learner's first message in that grade thread
+function gradedAnswer(eid: string, assessmentId: string): string | null {
+  const t = listThreads(eid).find((x) => x.mode === 'grade' && x.assessmentId === assessmentId);
+  return (t && threadMessages(eid, t.id).find((m) => m.role === 'learner')?.text) ?? null;
+}
+
 function stepResult(c: Ctx, step: Step) {
   if (step.type === 'choice' || step.type === 'short') {
     const r = lastStepRecord(c, step);
     return r && { correct: r.correct, answer: r.answer };
   }
-  if (step.type === 'open') return bestGrade(openGrades(c, step));
+  if (step.type === 'open') {
+    const best = bestGrade(openGrades(c, step));
+    return best && { ...best, answer: gradedAnswer(c.p.id, best.assessmentId) };
+  }
   return undefined;
 }
 

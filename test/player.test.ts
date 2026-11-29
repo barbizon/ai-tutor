@@ -118,7 +118,7 @@ test('a grade thread: the app publishes the rubric, the AI grades, the step is d
   const ev = await play(answer(ID, 'SCORE=80 my estimate'));
   assert.deepEqual(ev.filter((e) => e.type === 'thread'), [{ type: 'thread', id: 't1', mode: 'grade', stepId: 's6' }]);
   const s = state();
-  assert.deepEqual(s.steps[5].result, { assessmentId: 'l1-a1', total: 80, critical: false, passed: false, tries: [80] });
+  assert.deepEqual(s.steps[5].result, { assessmentId: 'l1-a1', total: 80, critical: false, passed: false, tries: [80], answer: 'SCORE=80 my estimate' });
   assert.equal(s.canNext, true);                         // practice: Next is open even below the pass mark
   assert.deepEqual(s.threads[0].messages.map((m: any) => m.role), ['learner', 'tutor']);
   assert.equal(s.threads[0].open, true);
@@ -160,11 +160,11 @@ test('every thread sees the lesson grades with deductions, and its own step\'s g
   const course = loadCourse('steps-demo');
   const steps = loadSteps(course, course.items[0])!;
   const ask = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[5], null);
-  assert.match(ask, /# Grades in this lesson\n- Step s6 \(this step\), ".*": latest 25\/100 \(graded attempt 1\)/);
+  assert.match(ask, /# Grades in this lesson\n- Step s6 \(this step\), ".*": best 25\/100 \(1 graded attempt\)/);
   assert.match(ask, /The answer that was graded:\n    SCORE=25 my first note/);
   await play(answer(ID, 'SCORE=96 revised'));
   const later = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't2')!, steps[5], null);
-  assert.match(later, /latest 96\/100 \(graded attempt 2\)/);
+  assert.match(later, /best 96\/100 \(2 graded attempts\)/);
   assert.match(later, /    SCORE=96 revised/);
 });
 

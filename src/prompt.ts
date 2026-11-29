@@ -154,28 +154,29 @@ function stepBlock(step: Step, variant: string | null, open = true): string {
 }
 
 // the latest grade of every graded open step in this lesson, with its deductions, so any thread can answer "why this score".
-// For the thread's own step it adds the answer that grade was given for.
+// Each comes with the answer it was given for, so the learner never has to paste earlier work again.
 function lessonGrades(eid: string, attempts: AttemptRecord[], itemId: string, stepId: string): string {
   const rubrics = attempts.filter((a): a is Extract<AttemptRecord, { type: 'rubric' }> => a.type === 'rubric' && a.gateId === itemId);
   const scores = new Map(effectiveScores(attempts).map((s) => [s.assessmentId, s]));
+  // per step: the best grade (the latest of equal ones) and how many graded attempts
   const latest = new Map<string, { scenario: string; id: string; tries: number }>();
   for (const r of rubrics) {
     if (!r.stepId || !scores.has(r.assessmentId)) continue;
-    latest.set(r.stepId, { scenario: r.scenario, id: r.assessmentId, tries: (latest.get(r.stepId)?.tries ?? 0) + 1 });
+    const had = latest.get(r.stepId);
+    const better = !had || scores.get(r.assessmentId)!.result.total >= scores.get(had.id)!.result.total;
+    latest.set(r.stepId, { scenario: better ? r.scenario : had!.scenario, id: better ? r.assessmentId : had!.id, tries: (had?.tries ?? 0) + 1 });
   }
   const out: string[] = [];
   for (const [sid, g] of latest) {
     const res = scores.get(g.id)!.result;
-    out.push(`- Step ${sid}${sid === stepId ? ' (this step)' : ''}, "${g.scenario}": latest ${res.total}/100 (graded attempt ${g.tries})`
+    out.push(`- Step ${sid}${sid === stepId ? ' (this step)' : ''}, "${g.scenario}": best ${res.total}/100 (${g.tries} graded attempt${g.tries === 1 ? '' : 's'})`
       + (res.critical ? ', critical misconception' : ''));
     for (const it of res.items) {
       out.push(`  - ${it.name} ${it.earned}/${it.max}${it.deductions?.length ? ': ' + it.deductions.map((d) => `${d.reason} (-${d.points})`).join('; ') : ''}`);
     }
-    if (sid === stepId) {
-      const t = listThreads(eid).find((x) => x.mode === 'grade' && x.assessmentId === g.id);
-      const answer = t && readMessages(eid).find((m) => m.threadId === t.id && m.role === 'learner');
-      if (answer) out.push(`  - The answer that was graded:\n${answer.text.split('\n').map((l) => '    ' + l).join('\n')}`);
-    }
+    const t = listThreads(eid).find((x) => x.mode === 'grade' && x.assessmentId === g.id);
+    const answer = t && readMessages(eid).find((m) => m.threadId === t.id && m.role === 'learner');
+    if (answer) out.push(`  - The answer that was graded:\n${answer.text.split('\n').map((l) => '    ' + l).join('\n')}`);
   }
   return out.join('\n');
 }

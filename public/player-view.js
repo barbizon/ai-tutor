@@ -42,7 +42,8 @@ function playerPane(h, initial) {
   let live = null;            // the thread being streamed: { tid, mode, learner, el }
   let notice = '';
   const away = new Set();     // threads the learner stepped out of with "Back to the lesson"
-  let finished = null;        // set when the lesson was completed by a stream: the card stays, a Continue button appears
+  let finished = null;
+  const shown = new Set();    // finished steps opened to show the learner's answer        // set when the lesson was completed by a stream: the card stays, a Continue button appears
   const scroll = h.scroll;
   scroll.classList.add('player');
 
@@ -329,7 +330,7 @@ function playerPane(h, initial) {
       return;
     }
     const done = state.steps.slice(0, state.index);
-    if (done.length) kids.push(el('div', { class: 'done-list' }, ...done.map((s) => doneRow(s, (x) => `#/task/${h.id}/${state.item.id}/${x.id}`))));
+    if (done.length) kids.push(el('div', { class: 'done-list' }, ...done.flatMap((s) => doneItem(s))));
     const c = state.current;
     const card = el('section', { class: 'step-card', id: `step-${c.id}` }, ...stepBody(c));
     const threads = state.threads.filter((t) => t.stepId === c.id && t.mode !== 'variant');
@@ -344,6 +345,23 @@ function playerPane(h, initial) {
     kids.push(card);
     scroll.replaceChildren(...kids);
     if (wasAtBottom) scroll.scrollTop = scroll.scrollHeight;
+  }
+
+  // a finished step opens to show what the learner answered (a task's answer can be copied for the next one)
+  function doneItem(s) {
+    const row = doneRow(s, (x) => `#/task/${h.id}/${state.item.id}/${x.id}`);
+    const answer = s.result?.answer;
+    if (!answer) return [row];
+    row.classList.add('openable');
+    row.title = shown.has(s.id) ? 'Hide your answer' : 'Show your answer';
+    row.onclick = (ev) => { if (ev.target.closest('a')) return; shown.has(s.id) ? shown.delete(s.id) : shown.add(s.id); render(); };
+    if (!shown.has(s.id)) return [row];
+    const copy = el('button', { class: 'copy-btn', onclick: async () => {
+      try { await navigator.clipboard.writeText(answer); copy.textContent = 'Copied'; } catch { copy.textContent = 'Select and copy'; }
+    } }, 'Copy');
+    return [row, el('div', { class: 'done-answer' },
+      s.type === 'open' ? el('pre', { class: 'answer-text' }, answer) : el('div', {}, 'Your answer: ', el('strong', {}, answer)),
+      s.type === 'open' && el('div', { class: 'step-actions' }, copy))];
   }
 
   render();
