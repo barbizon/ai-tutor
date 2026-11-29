@@ -145,7 +145,8 @@ function generatedScenario(eid: string, t: Thread): string | null {
   return m ? stripChoices(m.text).trim() : null;
 }
 
-// the scenario of the learner's next attempt at an open step: the written variants one per attempt, then AI-written ones
+// the scenario of the learner's next attempt at an open step: the written variants, then AI-written ones; only a graded
+// attempt uses a scenario up
 function variantFor(eid: string, c: Ctx, step: OpenStep): { variant: Variant | null; needsVariant: boolean } {
   const written = step.variants ?? [];
   if (!written.length) return { variant: null, needsVariant: false };
@@ -153,11 +154,17 @@ function variantFor(eid: string, c: Ctx, step: OpenStep): { variant: Variant | n
   const n = rubrics.length;
   // practice is fixed, not re-sat: a new answer keeps the scenario it was graded on
   if (!step.gate && n) return { variant: { id: 'same', scenario: rubrics.at(-1)!.scenario }, needsVariant: false };
-  if (n < written.length) return { variant: written[n], needsVariant: false };
+  const graded = new Set(c.attempts.flatMap((a) => a.type === 'grade' ? [a.assessmentId] : []));
+  // the last attempt was never graded (e.g. an answer written for another scenario): answer the same scenario again
+  const last = rubrics.at(-1);
+  if (last && !graded.has(last.assessmentId)) return { variant: { id: 'retry', scenario: last.scenario }, needsVariant: false };
+  const used = new Set(rubrics.filter((r) => graded.has(r.assessmentId)).map((r) => r.scenario));
   const generated = listThreads(eid).filter((t) => t.mode === 'variant' && t.itemId === c.item.id && t.stepId === step.id)
     .flatMap((t) => generatedScenario(eid, t) ?? []);
-  const scenario = generated[n - written.length];
-  return scenario ? { variant: { id: `generated-${n - written.length + 1}`, scenario, generated: true }, needsVariant: false }
+  const fresh = written.find((v) => !used.has(v.scenario));
+  if (fresh) return { variant: fresh, needsVariant: false };
+  const i = generated.findIndex((g) => !used.has(g));
+  return i >= 0 ? { variant: { id: `generated-${i + 1}`, scenario: generated[i], generated: true }, needsVariant: false }
     : { variant: null, needsVariant: true };
 }
 

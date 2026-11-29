@@ -231,12 +231,15 @@ test('park_question puts the question on the Later list', async () => {
 test('Review 3: failed twice with 2 variants, the third attempt uses an AI-written scenario, logged as generated-variant', async () => {
   await walkTo('s7');
   assert.equal(state().variant.id, 'v1');
+  // an answer the tutor does not grade (written for another scenario) does not use the scenario up
+  await play(answer(ID, 'NOGRADE wrong scenario'));
+  assert.equal(state().variant.scenario, 'A call centre with 50 calls/min arriving and 20 handled.');
   await play(answer(ID, 'SCORE=60 first'));
   assert.equal(state().variant.id, 'v2');
-  assert.equal(getRubricScenario(0), 'A call centre with 50 calls/min arriving and 20 handled.');
+  assert.equal(getRubricScenario(1), 'A call centre with 50 calls/min arriving and 20 handled.');
   reject(() => next(ID), 'step-not-done');
   await play(answer(ID, 'SCORE=60 second'));
-  assert.equal(getRubricScenario(1), 'A print queue with 30 jobs/min arriving and 5 printed.');
+  assert.equal(getRubricScenario(2), 'A print queue with 30 jobs/min arriving and 5 printed.');
   assert.deepEqual([state().variant, state().needsVariant], [null, true]);
   reject(() => answer(ID, 'third'), 'variant-needed');
 
@@ -250,7 +253,7 @@ test('Review 3: failed twice with 2 variants, the third attempt uses an AI-writt
   reject(() => newVariant(ID), 'no-variant-needed');
 
   const ev = await play(answer(ID, 'SCORE=95 third'));
-  assert.equal(getRubricScenario(2), gen.scenario);
+  assert.equal(getRubricScenario(3), gen.scenario);
   assert.ok(ev.some((e) => e.type === 'advanced' && e.from === 'l1' && e.to === 'l2'));
 });
 

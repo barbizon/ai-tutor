@@ -8,11 +8,11 @@ import { recordGrade } from '../tools.ts';
 import type { EngineRunner, TurnOptions } from './types.ts';
 
 // Stands in for the tutor's record_grade call in a grade thread: "SCORE=n" in the message sets the total (default 100),
-// "CRITICAL" marks a critical misconception. Deductions go on the rubric items in order, never beyond an item's maximum.
+// "CRITICAL" marks a critical misconception, "NOGRADE" records no grade (an answer the tutor refuses to grade). Deductions go on the rubric items in order, never beyond an item's maximum.
 function fakeGrade(o: TurnOptions): void {
   const id = o.systemPrompt.match(/^Assessment id: (\S+)/m)?.[1];
   const rubric = readAttempts(o.enrollmentId).find((a) => a.type === 'rubric' && a.assessmentId === id);
-  if (!id || rubric?.type !== 'rubric') return;
+  if (!id || rubric?.type !== 'rubric' || o.message.includes('NOGRADE')) return;
   let left = 100 - Number(o.message.match(/SCORE=(\d+)/)?.[1] ?? 100);
   const items = rubric.items.map((i) => {
     const points = Math.min(left, i.max);
