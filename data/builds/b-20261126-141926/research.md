@@ -1,8 +1,0 @@
-USPTO facts (checked 2026-11-26; verify fees on uspto.gov before filing):
-- Provisional fee 37 CFR 1.16(d): $325 undiscounted, $130 small, $65 micro (older $300/$120/$60 outdated). Fee-setting authority noted to run to Sept 16 2026, so fees may change.
-- Lasts 12 months, not extendable; becomes abandoned. Must file nonprovisional (or convert petition) within 12 months. Restoration 12-14 months via petition 37 CFR 1.78 with unintentional-delay statement + fee.
-- No claims, oath/declaration or IDS required (IDS not permitted). Cover sheet PTO/SB/16: provisional ID, inventors+residences, title, attorney info, correspondence address, govt interest.
-- Not examined. File via Patent Center (electronic) or mail.
-- Priority needs: filing date requires written description meeting 35 USC 112(a) + filing fee; nonprovisional must share >=1 inventor and reference provisional in ADS; claimed subject matter must be supported in provisional. Amendments generally not allowed.
-PCT (USPTO page): single international application, 150+ contracting states; does NOT grant patents; grant is by national/regional offices in national phase. Deadlines from general knowledge (confirm on WIPO time limits page when writing): PCT/foreign filing within 12 months of priority date (Paris Convention); national phase usually 30 months from priority (some offices 31+). PCT fees: check WIPO / USPTO PCT fees page, do not quote numbers without checking.
-Sources: https://www.uspto.gov/patents/basics/apply/provisional-application ; https://www.law.cornell.edu/cfr/text/37/1.16 ; https://www.uspto.gov/learning-and-resources/fees-and-payment/uspto-fee-schedule ; https://www.uspto.gov/patents/basics/international-protection/patent-cooperation-treaty
