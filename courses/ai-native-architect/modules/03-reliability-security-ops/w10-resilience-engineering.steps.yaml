@@ -31,7 +31,7 @@ steps:
 
       Pass a **deadline** down the call chain: "this whole request must finish by 12:00:03.5". Each layer uses the time that is left, so the inner call never waits longer than the outer caller will.
 
-      Pick a timeout from the dependency's normal latency (for example a bit above its p99), not from a guess like "60 s".
+      Pick a timeout from the dependency's normal latency (for example a bit above its p99, the latency that 99% of calls stay under), not from a guess like "60 s".
 
   - id: s4
     type: explain
@@ -207,22 +207,22 @@ steps:
     kind: practice
     title: Practice - slow seat-map service
     task: |
-      Scenario: a ticket-booking site calls an identity provider on login, a seat-map service on each page and a payment service at checkout. The seat-map service starts answering in 15 s.
+      Scenario: a ticket-booking site calls an identity provider on login, a seat-map service on each page and a payment service at checkout. The seat-map service starts answering in 15 s. Components needing recovery targets: booking database, seat-map cache, payment records.
 
       Deliverable: a redesign of this cascading-failure scenario, with RTO and RPO per component.
 
-      Format and size: (a) 4-6 lines naming the failure chain and the fixes (timeout, retry rule, breaker, bulkhead, fallback) in order of the request path; (b) a table with 3 rows: component | RTO | RPO | mechanism that meets it.
+      Format and size: (a) 4-6 lines naming the failure chain and the fixes (timeout, retry rule, breaker, bulkhead, fallback) in order of the request path; (b) a table with 3 rows: component | RTO | RPO | mechanism that meets it, with a line on how recovery is tested; (c) 2-3 lines: one tradeoff (what you gain, what you give up) and one concrete failure mode with its recovery.
 
       Format example (different topic): "Component: message database | RTO 15 min | RPO 1 min | replica promoted automatically + continuous log shipping".
 
-      Judged on: each fix prevents spread rather than hiding the failure; RTO and RPO are numeric and each has a mechanism.
+      Judged on: each fix prevents spread rather than hiding the failure; RTO and RPO are numeric and each has a mechanism; a tradeoff and a failure mode are given.
     rubric:
       - name: Failure chain and fixes
         max: 60
         guidance: Chain is traced step by step; timeout, bounded jittered retry rule, breaker, bulkhead and fallback are placed on the request path where they fit.
       - name: RTO and RPO
         max: 40
-        guidance: Numeric RTO and RPO per component, each with a mechanism and a restore test.
+        guidance: Numeric RTO and RPO per component, each with a mechanism and a restore test; one tradeoff and one concrete failure mode with its recovery.
     notes: |
       Practice only. If retry amplification is unclear, multiply attempts across layers. Do not demand a specific library.
 

@@ -200,15 +200,15 @@ steps:
     kind: practice
     title: Practice - invariants for a ticketing system
     task: |
-      Work on a ticketing platform with three services: Events, Seats and Payments.
+      Work on a ticketing platform with three services: Events, Seats and Payments. A seat must never be sold twice, and a customer must never be charged for a seat they did not get. Two data centers serve users, and the link between them sometimes fails. A background worker holds a lease to release expired seat holds.
 
       Deliverable: an invariant table for this three-service system with partition behavior.
 
-      Format and size: a table with 4-6 rows: invariant | which services it spans | consistency needed (strong or eventual, one line why) | mechanism (single-owner transaction, reservation, or saga) | what happens during a network partition.
+      Format and size: a table with 4-6 rows: invariant | which services it spans | consistency needed (strong or eventual, one line why) | mechanism (single-owner transaction, reservation, or saga) | what happens during a network partition. If you use a lock or lease, say how a fencing token or version check protects the external effect.
 
       Format example (different topic): "No seat sold twice | Booking only | strong | single database transaction | refuse sales if the leader is unreachable".
 
-      Judged on: each invariant has a justified consistency level and a stated partition behavior; strong consistency is used only where it matters.
+      Judged on: each invariant has a justified consistency level and a stated partition behavior; strong consistency is used only where it matters; a lease is protected by a fencing token or version check.
     rubric:
       - name: Invariants
         max: 40
@@ -218,7 +218,7 @@ steps:
         guidance: Strong only where it matters, each with a reason; the mechanism fits the cost and the failure mode.
       - name: Partition behavior
         max: 30
-        guidance: Each row says what is refused and what is served stale during a partition. CAP is applied only to the partition.
+        guidance: Each row says what is refused and what is served stale during a partition. CAP is applied only to the partition. A fencing token or version check protects the lease worker.
     notes: |
       Practice only, not gated. If CAP is garbled, ask: "what does your system do on a request while the nodes cannot talk to each other?" Equivalent designs are fine.
 
@@ -259,7 +259,7 @@ steps:
           Hotel booking platform with three services: Rooms (availability), Bookings, and Payments. Guests hold a room during checkout. Two data centers serve users, and the link between them sometimes fails. A room must never be double-booked, and a guest must never be charged for a booking that failed.
       - id: v2
         scenario: |
-          Shared-wallet app with three services: Wallets (balances), Transfers, and Notifications. Users move money between wallets and get a push message. A balance must never go negative, a transfer must apply exactly once in effect, and a background worker holds a lease to run the nightly interest job.
+          Shared-wallet app with three services: Wallets (balances), Transfers, and Notifications. Users move money between wallets and get a push message. A balance must never go negative, a transfer must apply exactly once in effect, and a background worker holds a lease to run the nightly interest job. Two data centers serve users, and the link between them sometimes fails.
     notes: |
       Tutor only. Do not read out.
 

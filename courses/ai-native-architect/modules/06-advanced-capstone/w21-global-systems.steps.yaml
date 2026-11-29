@@ -19,7 +19,7 @@ steps:
 
       Example, chat app: Europe serves everyone, a copy sits idle in the US.
 
-      It is simpler, because only one region writes. But failover takes time (that is your RTO), and with asynchronous replication recent writes may be lost (RPO above zero).
+      It is simpler, because only one region writes. Two numbers describe how well it recovers: **RTO** (recovery time objective: how long you are down) and **RPO** (recovery point objective: how much recent data you can lose). Failover takes time, so RTO is above zero; and with asynchronous replication (explained below) recent writes may be lost, so RPO is above zero.
 
   - id: s3
     type: explain
@@ -191,18 +191,18 @@ steps:
 
       Deliverable: a comparison of active-passive and active-active, ending in a recommendation.
 
-      Format and size: a table with 2 columns (one per option) and rows: topology, replication, failover steps, RTO, RPO, residency handling, cost; then a 3-line recommendation tied to the stated goals.
+      Format and size: a table with 2 columns (one per option) and rows: topology, replication, failover steps, RTO, RPO, residency handling, cost; then a 3-line recommendation tied to the stated goals; then 4-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
 
       Format example (different topic): "Row: failover steps | Option A: detect, fence the old primary, promote standby, switch DNS (about 10 min)".
 
-      Judged on: each row is concrete and numeric where possible; the recommendation follows from goals; split-brain is addressed.
+      Judged on: each row is concrete and numeric where possible; the recommendation follows from goals; split-brain is addressed; tradeoffs and the failure mode are defended.
     rubric:
       - name: Comparison rows
         max: 60
         guidance: Every row filled, concrete and numeric where possible; replication type matches the claimed RPO; residency covers backups and logs.
       - name: Recommendation and split-brain
         max: 40
-        guidance: Recommendation follows from the goals; failover includes fencing or a single writer; conflict strategy for active-active.
+        guidance: Recommendation follows from the goals; failover includes fencing or a single writer; conflict strategy for active-active; two tradeoffs and one failure mode with recovery.
     notes: |
       Practice only. If conflict handling is skipped, ask what happens when the same record is edited in two regions at once. Do not require specific cloud products.
 

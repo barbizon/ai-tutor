@@ -214,15 +214,15 @@ steps:
     kind: practice
     title: Practice - 10x estimate for a news site
     task: |
-      System: a news app with 400,000 daily users, 20 requests per user per day. Today's setup: 5 stateless web servers (300 req/s each), a cache, and one database that handles 400 reads/s and 100 writes/s (writes are comments, about 5% of users post 2 comments a day). Peak is 5x the average.
+      System: a news app with 400,000 daily users, 20 requests per user per day. Today's setup: 5 stateless web servers (300 req/s each), a cache that answers 80% of requests (the other 20% are database reads), and one database that handles 400 reads/s and 100 writes/s (writes are comments, about 5% of users post 2 comments a day). Peak is 5x the average.
 
       Deliverable: a 10x capacity estimate with an ordered bottleneck list.
 
-      Format and size: 3-4 stated assumptions (users, actions, peak factor, headroom), then a table of 3-5 rows ordered by which breaks first: component | current peak load | capacity | at 10x | scaling move | cost note.
+      Format and size: 3-4 stated assumptions (users, actions, peak factor, headroom), then a table of 3-5 rows ordered by which breaks first: component | current peak load | capacity | at 10x | scaling move | cost note. Then 2-3 lines: how backpressure or load shedding protects the system at overload and how autoscaling delay is handled.
 
       Format example (different topic): "Database writes | 400/s | cap 1,000 | 4,000 at 10x, exceeds | queue writes and batch | one extra node, moderate cost".
 
-      Judged on: arithmetic is correct from stated assumptions; bottlenecks are ordered; each move has a cost.
+      Judged on: arithmetic is correct from stated assumptions; bottlenecks are ordered; each move has a cost; backpressure or shedding is described.
     rubric:
       - name: Arithmetic and assumptions
         max: 50
@@ -231,7 +231,7 @@ steps:
         max: 50
         guidance: Rows are ordered by which breaks first, with a scaling move and a cost note for each; backpressure or shedding is mentioned.
     notes: |
-      Practice only, not gated. Quick arithmetic: 400,000 x 20 = 8M/day = about 93/s average, about 463/s at 5x peak, about 4,630/s at 10x. Web capacity 1,500 (975 at 65%), so web breaks at 10x; reads that miss the cache may hit the database at 400/s. Writes: 40,000 comments/day, small. Accept rounded numbers and different but reasonable cache-hit assumptions. If conversions are shaky, practice one: 10 million actions a day is about 115 per second.
+      Practice only, not gated. Quick arithmetic: 400,000 x 20 = 8M/day = about 93/s average, about 463/s at 5x peak, about 4,630/s at 10x. Web capacity 1,500 (975 at 65%), so web breaks at 10x. Database reads: 20% of 463 = about 93/s today, about 926/s at 10x versus 400 (260 at 65%), so reads break too. Writes: 40,000 comments/day = about 0.5/s average, small. Accept rounded numbers and different but reasonable cache-hit assumptions. If conversions are shaky, practice one: 10 million actions a day is about 115 per second.
 
   - id: s19
     type: open

@@ -171,18 +171,18 @@ steps:
       4. Cutover criteria met (for example 99.99% parity). Move one tenant, then 5%, 25%, 100%, with the flag as rollback.
       5. Stop writing the old tables, wait, then delete the old code and tables (the contract step).
 
-      Point out: each step ships alone and can be undone, except the last, which waits until the evidence is in. For two periods both systems run, so name who operates both.
+      Point out: each step ships alone and can be undone, except the last, which waits until the evidence is in. While both systems run, name who operates both.
 
   - id: s15
     type: open
     kind: practice
     title: Practice - plan a migration
     task: |
-      Your scenario: a tightly coupled legacy library app (one app, one database) where loans, fines and notifications share tables. Plan moving fines to a new service.
+      Your scenario: a tightly coupled legacy clinic app (one app, one database) where appointments, invoices and reminders share tables. Plan moving invoices to a new service.
 
       Deliverable: a migration plan from a tightly coupled legacy system.
 
-      Format and size: a table of 4-6 ordered slices: slice | compatibility approach | schema steps (expand-contract) | rollout (flag, canary %, tenant) | cutover criteria | rollback; above it 2 lines on why not a big-bang rewrite.
+      Format and size: a table of 4-6 ordered slices: slice | compatibility approach | schema steps (expand-contract) | rollout (flag, canary %, tenant) | cutover criteria | rollback; above it 2 lines on why not a big-bang rewrite; below it 2 lines: one tradeoff (what you gain, what you give up) and one failure mode with how you detect and recover from it.
 
       Format example (different topic): "Slice 1: renewals | facade routes to new service | add due_date_utc, dual write | 5% of members | fine parity 99.99% | flip flag back".
 
@@ -193,7 +193,7 @@ steps:
         guidance: Small ordered slices, a facade or compatibility approach so old and new run together, and the why-not-big-bang lines.
       - name: Schema, criteria and rollback
         max: 50
-        guidance: Expand-contract in the right order with verification; measurable criteria; a rollback per slice.
+        guidance: Expand-contract in the right order with verification; measurable criteria; a rollback per slice; one tradeoff and one failure mode with detection and recovery.
     notes: |
       Practice only. If the learner plans a rewrite, ask what the first thing is that reaches production and how it is undone.
 
@@ -221,7 +221,7 @@ steps:
         guidance: Correct order (add, write both, backfill with verification, switch reads, stop old, remove old); dual writes come with comparison and repair; shadow reads or equivalent.
       - name: Cutover and rollback
         max: 25
-        guidance: Measurable cutover criteria agreed in advance, a flag or canary or per-tenant rollout, a rollback at each slice.
+        guidance: Measurable cutover criteria agreed in advance, a flag or canary or per-tenant rollout, a rollback at each slice; the period when both systems run is handled (who operates both, how long).
       - name: Tradeoffs and failure mode
         max: 20
         guidance: Two tradeoffs defended with reasons (for example cost of running two systems vs safety); one concrete failure mode with detection and recovery.

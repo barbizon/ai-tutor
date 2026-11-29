@@ -111,7 +111,7 @@ steps:
       - silent security flaws (missing authorization check, unsanitized input)
       - over-broad changes
 
-      Also check that the tests were run by the system (CI), not just reported by the agent as passing.
+      Also check that the tests were run by the system (CI, the automated build server that runs the tests on every change), not just reported by the agent as passing.
 
   - id: s10
     type: example
@@ -124,6 +124,8 @@ steps:
       4. The agent implements. CI runs the tests, not the agent.
       5. Diff review: the agent checks `status == 'REFUNDED'` first and then writes. Two concurrent calls can both pass that check. The fix is a conditional update (an atomic claim). The tests only had the sequential duplicate, so the missing concurrent test would have let this merge.
       6. Approval gate: a human approves the merge, and any migration separately.
+
+      7. Tradeoffs and a failure mode: a tradeoff states what you gain and what you give up, for example "a human approves every merge: safer, but slower". A failure mode is one concrete thing that can go wrong with its recovery, for example "the agent's change passes tests but breaks concurrent calls: caught in diff review; add the missing test and keep it".
 
       Point out: passing tests did not prove the invariant. The review found a wrong-but-plausible check.
 
@@ -163,7 +165,7 @@ steps:
 
       Deliverable: a mini AI coding workflow for this one task.
 
-      Format and size: a task with a done condition (2-3 lines); 4-5 lines of agent instructions; 2 lines of sandbox rules; 3 acceptance criteria, at least one catching wrong-but-plausible code; 3-4 diff-review checks.
+      Format and size: a task with a done condition (2-3 lines); 4-5 lines of agent instructions; 2 lines of sandbox rules; 2-3 approval gates as lines (gate | who approves); 3 acceptance criteria, at least one catching wrong-but-plausible code; 3-4 diff-review checks.
 
       Format example (different topic): "Task template field: Done condition - 'tests X, Y pass and no files outside /src/form change'".
 
@@ -171,7 +173,7 @@ steps:
     rubric:
       - name: Task and instructions
         max: 40
-        guidance: Task is small with a checkable done condition; instructions state files in scope, test command and what not to touch.
+        guidance: Task is small with a checkable done condition; instructions state files in scope, test command and what not to touch; sandbox has no production credentials or data; approval gates sit before merge and other hard-to-undo steps, each with an approver.
       - name: Criteria and review
         max: 60
         guidance: Criteria are testable and include a wrong-but-plausible case (for example another user's data in the export, or CSV injection); review checks target AI failure patterns, not only style.

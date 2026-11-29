@@ -33,7 +33,7 @@ steps:
       - **At-least-once**: retry until acked. A message is never lost, but it can arrive twice.
       - **"Exactly-once"**: in practice this means at-least-once delivery plus a consumer that is safe to repeat. The network does not give it to you.
 
-      Most systems choose at-least-once. Then duplicates are your job, and the tools are idempotency, an inbox and a stable operation identity. You met idempotency in Week 1 and money movement in Week 2; here we use them.
+      Most systems choose at-least-once. Then duplicates are your job, and the tools are idempotency, an inbox and a stable operation identity (one fixed ID per real-world action, such as one payout to one seller for one week, reused on every retry). You met idempotency in Week 1 and money movement in Week 2; here we use them.
 
   - id: s4
     type: explain
@@ -125,7 +125,7 @@ steps:
       2. A duplicate request with the same key finds the row and returns the current state. It never creates a second charge.
       3. The server calls the provider, passing the same key if the provider supports idempotency keys.
       4. Provider answers: `SUCCEEDED` or `FAILED` is saved. A **timeout** is saved as `UNKNOWN`: not failed, not resent.
-      5. Crash after the provider charged but before we saved the answer: the row is still `PENDING`. A reconcile job looks up the status at the provider (or a webhook arrives) and moves it to `SUCCEEDED`.
+      5. Crash after the provider charged but before we saved the answer: the row is still `PENDING`. A reconcile job looks up the status at the provider (or a webhook arrives: a call the provider sends us when the status changes) and moves it to `SUCCEEDED`.
       6. The customer sees "We are confirming your payment. You will not be charged twice." until it is resolved.
 
       Point out: the key is saved before the external call; a timeout is unknown; the safe next action is always lookup, never a blind resend. A reference ID is not automatically an idempotency key: the provider must promise to dedupe on it.
@@ -202,7 +202,7 @@ steps:
 
       Deliverable: a payment workflow design and a cache design for the order-status endpoint.
 
-      Format and size: 1-2 pages: (a) a table of persisted payment states with the safe next action for each; (b) 4-6 lines for dedupe (key, store, expiry), retry policy (count, backoff) and reconciliation; (c) the customer message for an unresolved payment, 1-2 sentences; (d) the cache: what is cached, TTL, invalidation trigger, stampede protection and what happens when the cache is down, 4-6 lines.
+      Format and size: 1-2 pages: (a) a table of persisted payment states with the safe next action for each; (b) 4-6 lines for dedupe (key, store, expiry), retry policy (count, backoff with jitter), dead-letter path and reconciliation; (c) the customer message for an unresolved payment, 1-2 sentences; (d) the cache: what is cached, TTL, invalidation trigger, stampede protection and what happens when the cache is down, 4-6 lines.
 
       Format example (different topic): "State: REFUND_UNKNOWN | next safe action: look up status at the provider, never resend" or "Cache: book details | TTL 5 min | invalidate on edit | if cache down: serve from DB with a request limit".
 

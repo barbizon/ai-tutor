@@ -8,7 +8,7 @@ steps:
 
       Example, library: `GET /books/7` reads a book, `POST /loans` creates a loan.
 
-      Status codes carry the outcome: 200 OK, 201 Created, 404 Not Found, 409 Conflict. Large lists use pagination and filtering.
+      Status codes carry the outcome: 200 OK, 201 Created, 202 Accepted (received, work finishes later), 400 Bad Request (invalid input), 404 Not Found, 409 Conflict, 422 Unprocessable (understood but rejected). Large lists use pagination and filtering.
 
   - id: s2
     type: explain
@@ -172,6 +172,7 @@ steps:
     question: "Sending the order confirmation email: sync or async? (answer: sync or async)"
     accept:
       - { text: "async" }
+      - { text: "asynchronous" }
     why: |
       The customer does not need the email to continue, and it can arrive within a stated freshness (for example 60 s). Keeping it off the request path keeps the response fast.
 
@@ -184,7 +185,7 @@ steps:
 
       Deliverable: an API contract and an async notification flow for this order workflow.
 
-      Format and size: 1-2 pages: (a) 3-5 endpoints, each with method, path, request and response fields, and its error responses; (b) one versioning rule in a sentence; (c) the idempotency-key rule (who generates it, how long it is remembered, what a replay with a different body returns); (d) a numbered 5-8 step async notification flow; (e) every interaction tagged sync or async with a latency or freshness number.
+      Format and size: 1-2 pages: (a) 3-5 endpoints, each with method, path, request and response fields, and its error responses; (b) one versioning rule in a sentence; (c) the idempotency-key rule (who generates it, how long it is remembered, what a replay with a different body returns); (d) a numbered 5-8 step async notification flow; (e) every interaction tagged sync or async with a latency or freshness number, and the style used for it (REST, RPC, event or queue).
 
       Format example (different topic): "POST /loans | body {memberId, bookId} | 201 {loanId, dueDate} | 409 BOOK_ALREADY_LENT | sync, p95 < 300 ms".
 
@@ -209,7 +210,7 @@ steps:
 
       Deliverable: an API contract and an async notification flow for the workflow in your scenario, with two defended tradeoffs and one failure mode.
 
-      Format and size: 1-2 pages: (a) 3-5 endpoints, each with method, path, request and response fields, and its error responses; (b) one versioning rule in a sentence; (c) the idempotency-key rule (who generates it, how long it is remembered, what a replay with a different body returns); (d) a numbered 5-8 step async notification flow; (e) every interaction tagged sync or async with a latency or freshness number. Finish with 4-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
+      Format and size: 1-2 pages: (a) 3-5 endpoints, each with method, path, request and response fields, and its error responses; (b) one versioning rule in a sentence; (c) the idempotency-key rule (who generates it, how long it is remembered, what a replay with a different body returns); (d) a numbered 5-8 step async notification flow; (e) every interaction tagged sync or async with a latency or freshness number, and the style used for it (REST, RPC, event or queue). Finish with 4-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
 
       Format example (different topic): "POST /loans | body {memberId, bookId} | 201 {loanId, dueDate} | 409 BOOK_ALREADY_LENT | sync, p95 < 300 ms".
 

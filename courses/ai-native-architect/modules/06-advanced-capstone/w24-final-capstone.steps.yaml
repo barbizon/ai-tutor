@@ -79,9 +79,9 @@ steps:
       1. **Key requirements**: Must: a signer completes signing in under 3 clicks. Non-functional: p95 page load < 1 s; 99.9% availability; signed documents kept 10 years. Constraint: EU data residency, team of 5.
       2. **Three containers**: web app, API, and a worker that seals PDFs, plus a database and object store.
       3. **One flow with failure paths**: upload -> create envelope (saved) -> notify signer -> signer signs -> worker seals PDF. If the worker crashes, the job is retried; a duplicate seal is harmless because sealing is idempotent (valid-output check). Poison jobs go to a dead-letter queue.
-      4. **Tenant isolation**: every table has tenant_id; row-level security in the database enforces it, so a bug in the API cannot leak across tenants.
+      4. **Tenant isolation**: every table has tenant_id; row-level security (the database itself hides other tenants' rows from every query) enforces it, so a bug in the API cannot leak across tenants.
       5. **Three ADRs**: managed Postgres vs document store; queue vs synchronous sealing; row-level security vs schema per tenant. Each lists the alternatives and what was given up.
-      6. **Top risks**: legal validity of signatures (critical, plan: legal review before launch); tenant leak (mitigated by RLS and tests); sealing backlog at month-end.
+      6. **Top risks**: legal validity of signatures (critical, plan: legal review before launch); tenant leak (mitigated by row-level security and tests); sealing backlog at month-end.
 
       Point out: each choice names the requirement behind it, isolation is enforced at the data layer, and the critical risk has a plan.
 
@@ -166,18 +166,18 @@ steps:
 
       Deliverable: a draft capstone packet and a rehearsed opening.
 
-      Format and size: the packet as a short version of each item in the capstone specification (1-3 bullets or a small diagram each); a check against templates/design-review-checklist.md as a list of gaps; the 5-minute opening as 6-8 bullet lines; the three hardest questions you expect, each with a 2-line answer.
+      Format and size: the packet as a short version of each item in the capstone specification (1-3 bullets or a small diagram each); a check against the design review checklist (templates/design-review-checklist.md; ask the tutor to show it) as a list of gaps; the 5-minute opening as 6-8 bullet lines; the three hardest questions you expect, each with a 2-line answer. Then pick one changed constraint yourself (for example 10x load or a 30% budget cut) and write 4-6 lines re-deriving the affected numbers and decisions.
 
       Format example (different topic): "Opening: 1. Problem and users. 2. Three key decisions. 3. The riskiest assumption and how release 1 tests it".
 
-      Judged on: documents agree; decisions trace to requirements; critical risks are named with a plan.
+      Judged on: documents agree; decisions trace to requirements; critical risks are named with a plan; the changed constraint is re-derived with correct arithmetic.
     rubric:
       - name: Packet consistency and traceability
         max: 50
         guidance: Items cover the specification; no contradictions between diagram, data, API, SLOs and threat model; decisions link to requirements.
       - name: Risks and opening
         max: 50
-        guidance: Critical risks are named with a plan; the opening gives problem, key decisions and the riskiest assumption; hard questions have honest answers.
+        guidance: Critical risks are named with a plan; the opening gives problem, key decisions and the riskiest assumption; hard questions have honest answers; the self-chosen changed constraint is restated as a number with the first failure and the smallest fix.
     notes: |
       Practice only, not gated. Check for contradictions first. Do not require specific technologies. Offer the design-review checklist from templates/ if the learner has not used it.
 
@@ -191,7 +191,7 @@ steps:
 
       Deliverable: a draft capstone packet, a rehearsed opening, and a defense of one changed constraint.
 
-      Format and size: the packet as a short version of each item in the capstone specification (1-3 bullets each), including explicit quality targets with capacity, cost and SLOs, tenant isolation, AI risks and failure paths, 2-3 ADRs that compare real alternatives, and a phased roadmap whose release 1 tests the riskiest assumption. Then a list of gaps from templates/design-review-checklist.md. Then a 6-8 line opening. Then the constraint change given by the tutor: 6-10 lines re-deriving the affected numbers and decisions. Finish with 3-5 lines: two tradeoffs defended and one failure mode with recovery.
+      Format and size: the packet as a short version of each item in the capstone specification (1-3 bullets each), including explicit quality targets with capacity, cost and SLOs, tenant isolation, AI risks and failure paths, 3 ADRs that compare real alternatives, and a phased roadmap whose release 1 tests the riskiest assumption. Then a list of gaps from the design review checklist (templates/design-review-checklist.md; ask the tutor to show it). Then a 6-8 line opening. Then the changed constraint stated at the end of your scenario: 6-10 lines re-deriving the affected numbers and decisions. Finish with 3-5 lines: two tradeoffs defended and one failure mode with recovery.
 
       Format example (different topic): "ADR: queue vs synchronous call. Chose queue: survives worker crashes for the 2-minute SLO; gives up simplicity and adds up to 5 s latency."
 
@@ -215,10 +215,10 @@ steps:
     variants:
       - id: v1
         scenario: |
-          Healthcare scheduling platform for 200 clinics. Patients book and move appointments; an AI assistant suggests slots and answers questions from clinic policies. Average 20 bookings/s is wrong at peak: Monday 8 am reaches 150 bookings/s. Goals: p95 booking under 800 ms, 99.9% availability. Constraints: patient data stays in the EU, team of 6, budget 25,000 EUR per month. Tutor change to apply during the defense: a new rule requires that a clinic can delete all its patient data within 24 hours, including backups and AI logs.
+          Healthcare scheduling platform for 200 clinics. Patients book and move appointments; an AI assistant suggests slots and answers questions from clinic policies. Average load is 20 bookings/s, but Monday 8 am peaks at 150 bookings/s. Goals: p95 booking under 800 ms, 99.9% availability. Constraints: patient data stays in the EU, team of 6, budget 25,000 EUR per month. Changed constraint to defend (apply it after your packet): a new rule requires that a clinic can delete all its patient data within 24 hours, including backups and AI logs.
       - id: v2
         scenario: |
-          B2B contract-review product for 500 law firms. Users upload contracts; an AI model highlights risky clauses and answers questions with citations. Average 5 uploads/min, peak 60/min at quarter end; a contract takes about 90 s to analyze per worker. Goals: 95% analyzed within 5 minutes, one firm must never see another firm's documents. Constraints: team of 5, budget 15,000 EUR per month, no document may be sent to a model provider that trains on it. Tutor change to apply during the defense: load grows 10x and the budget is cut by 30%.
+          B2B contract-review product for 500 law firms. Users upload contracts; an AI model highlights risky clauses and answers questions with citations. Average 5 uploads/min, peak 60/min at quarter end; a contract takes about 90 s to analyze per worker. Goals: 95% analyzed within 5 minutes, one firm must never see another firm's documents. Constraints: team of 5, budget 15,000 EUR per month, no document may be sent to a model provider that trains on it. Changed constraint to defend (apply it after your packet): load grows 10x and the budget is cut by 30%.
     notes: |
       Tutor only. Do not read out.
 
@@ -230,4 +230,4 @@ steps:
 
       Critical misconceptions (fail the gate): any unresolved critical security, correctness or data-loss risk; no tenant isolation enforced at the data layer; AI components with no evaluation, permission or failure handling.
 
-      Introduce the changed constraint only after the packet is submitted. Retest with a different product, not the same scenario. Do not require specific vendors.
+      The changed constraint is written at the end of each scenario; the learner applies it after the packet. If they are in a thread, hold any hints about it until the packet is done. Retest with a different product, not the same scenario. Do not require specific vendors.

@@ -10,7 +10,7 @@ steps:
       - A **metric** is a number aggregated over time. Question: "how much, how often, how fast?"
       - A **trace** follows one request across services. Question: "where did the time or the error come from?"
 
-      A **correlation ID** ties them together: the same ID is attached to every log line, span and metric exemplar of one request.
+      A **correlation ID** ties them together: the same ID is attached to every log line and trace step of one request.
 
       Example, library: log "loan 7 failed"; metric "loans/min"; trace of one borrow through three services, all tagged req-123.
 
@@ -34,7 +34,7 @@ steps:
     body: |
       The **golden signals** are the four things to watch on any service:
 
-      1. **Latency**: how long requests take (look at p95 or p99, not the average).
+      1. **Latency**: how long requests take (look at p95 or p99, the time that 95% or 99% of requests stay under, not the average).
       2. **Traffic**: how much demand (requests per second).
       3. **Errors**: the share of requests that fail.
       4. **Saturation**: how full the service is (CPU, memory, connection pool, queue depth).
@@ -216,11 +216,11 @@ steps:
 
       Deliverable: a postmortem for this outage, built from the signals above.
 
-      Format and size: a one-page postmortem: summary (2 lines), impact (numbers; state any assumption), timeline (6-10 timestamped lines), root and contributing causes (3-5 bullets), 3-5 action items each with owner and date.
+      Format and size: a one-page postmortem: summary (2 lines), impact (numbers; state any assumption), timeline (6-10 timestamped lines), root and contributing causes (3-5 bullets), 3-5 action items each with owner and date. Then add 1 SLI and 1 SLO for the order flow with numbers and the error budget in minutes, and 1 alert with trigger, owner and runbook step.
 
       Format example (different topic): "10:02 - error rate alert fires; 10:09 - deploy rolled back; 10:11 - errors back to normal".
 
-      Judged on: timeline matches the signals; causes are system-level; actions are specific, owned and dated.
+      Judged on: timeline matches the signals; causes are system-level; actions are specific, owned and dated; the SLI, SLO and alert are measurable and owned.
     rubric:
       - name: Timeline and impact
         max: 40
@@ -230,7 +230,7 @@ steps:
         guidance: Root and contributing causes are system gaps (no canary, no load test, no saturation alert), not a person; evidence links each cause.
       - name: Actions
         max: 30
-        guidance: Actions are specific, each has an owner and a date, and they cover detection, prevention and rollback.
+        guidance: Actions are specific, each has an owner and a date, and they cover detection, prevention and rollback. The SLI is a measurable ratio, the SLO has a number and window with correct budget arithmetic, and the alert has a trigger, owner and runbook step.
     notes: |
       Practice only, not gated. If the learner names the engineer or ends at "bad deploy", ask why the system let it through. The alert fired 26 minutes after the deploy; a good answer notes that detection gap. Accept equivalent actions.
 
@@ -273,7 +273,7 @@ steps:
       Tutor only. Do not read out. Release signals one at a time, like a real investigation; do not hand over the cause.
 
       Strong answer, both variants: SLI is a ratio with a source (v1: successful bookings / all booking attempts; v2: messages delivered under 1 s / all messages). Budget arithmetic: 99.5% of 30 days = 216 minutes; 99.9% = 43.2 minutes. Mitigation by rollback comes before root cause. Causes are system-level: v1 no load test or canary for a job that locks a hot table, no lock-wait alert, alert fired after the deploy and the rollback took 17 minutes; v2 no slow-burn alert (a 2x to 6x burn rate over hours would have paged on day 1), no memory-growth or saturation alert, restarts masked the leak, no canary soak test.
-      Impact arithmetic is open to assumptions: v1 about 45 min x 4,000 x 15% is up to 27,000 failed bookings at most, state the assumption that errors lasted the whole sale; v2 1.5% of about 12M messages a day by day 3. Accept any consistent assumptions if stated.
+      Impact arithmetic is open to assumptions: v1 errors ran from 12:00 to 12:24 (24 min): 24 x 4,000 x 15% = about 14,400 failed bookings, assuming the rate was steady; v2 1.5% of about 12M messages a day by day 3. Accept any consistent assumptions if stated.
 
       Critical misconceptions (fail the gate):
       - shipping a risky change with no rollback path or a rollback that was never tested;

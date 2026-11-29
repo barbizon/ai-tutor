@@ -137,7 +137,7 @@ steps:
       - { key: C, text: "Security risk | high | high | scan | - | open" }
     answer: B
     why: |
-      B names a specific risk, rates it, gives a concrete mitigation and a person as owner. A is vague and has no owner of a person. C has no owner and relies on a scan alone.
+      B names a specific risk, rates it, gives a concrete mitigation and a person as owner. A is vague, with no concrete mitigation and no named person as owner. C has no owner and relies on a scan alone.
     reason: false
 
   - id: s13
@@ -149,7 +149,7 @@ steps:
       1. Read for invariants. Invariant: a customer is charged at most once per payment.
       2. Finding 1 (high): each retry builds a new request with no idempotency key. If the first call timed out but succeeded, the retry charges again. Test: an integration test where the provider succeeds but the response times out, then the retry runs; assert one charge.
       3. Finding 2 (high): the job is claimed by read-then-write, so two instances can claim it. Test: a property or concurrency test that runs two workers over many generated jobs and asserts each job is processed once.
-      4. Finding 3 (medium): unbounded retries with no backoff. Test: a failure-injection test checking a retry limit and a dead-letter path.
+      4. Finding 3 (medium): unbounded retries with no backoff (no growing wait between tries). Test: a failure-injection test (it makes the provider fail on purpose) checking a retry limit and a dead-letter path (a place where jobs that keep failing are parked for a human).
       5. Harmless oddity: odd variable naming. That is style, not a flaw; do not list it as a finding.
       6. Risk register rows: duplicate charge | medium | high | idempotency key + conditional claim | payments lead | open. Also add a kill switch for auto-retry and monitoring of duplicate-charge rate.
 
@@ -164,11 +164,11 @@ steps:
 
       Deliverable: an audit of this sample with a short risk register.
 
-      Format and size: a findings table of 3-5 rows (finding | severity | component | test or eval that would catch it), then a risk register of 2-3 rows (risk | likelihood | impact | mitigation | owner).
+      Format and size: a findings table of 3-5 rows (finding | severity | component | test or eval that would catch it), then a risk register of 2-3 rows (risk | likelihood | impact | mitigation | owner); then 2-3 lines on monitoring and human oversight (what is watched, who approves, the kill switch).
 
       Format example (different topic): "Retry reuses no idempotency key | high | retry.go:42 | integration test calling twice".
 
-      Judged on: findings are real and graded by severity; each names the test that catches it; the register has owners.
+      Judged on: findings are real and graded by severity; each names the test that catches it; the register has owners; monitoring and oversight are defined.
     rubric:
       - name: Findings and severity
         max: 50
@@ -178,7 +178,7 @@ steps:
         guidance: Each finding names a concrete test (integration or concurrency test, failure injection, secret scan).
       - name: Register
         max: 25
-        guidance: Rows have likelihood, impact, mitigation and a named owner.
+        guidance: Rows have likelihood, impact, mitigation and a named owner; the 2-3 lines say what is monitored, who approves, and how the kill switch works.
     notes: |
       Practice only, not gated. Do not penalize missing tool names. If the learner says the unit tests passing is enough, ask what the second worker does.
 

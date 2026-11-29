@@ -140,6 +140,8 @@ steps:
 
       "It feels good" is not a success criterion. Good criteria are numbers on the test set (accuracy, harmful output rate, refusal rate) plus limits on latency and cost per task. Because output varies, run the set again whenever you change the prompt or the model version.
 
+      Latency is often given as **p95**: 95% of requests finish faster than this time. "p95 under 5 s" means only 1 request in 20 may be slower.
+
   - id: s13
     type: choice
     title: Check - a measurable criterion
@@ -164,6 +166,8 @@ steps:
       4. **Output schema**: `{"draft": string, "tone": "neutral|apologetic", "needs_human_review": boolean, "sources": [string]}`. Invalid output is retried once, then the ticket goes to the human queue.
       5. **Metrics** on 300 labeled tickets: accepted without edit rate 70%, harmful output rate 0 in 300, p95 latency under 5 s, cost under 0.02 per draft.
 
+      6. **Tradeoffs and a failure mode**: a tradeoff states what you gain and what you give up, for example "human approval of every draft: safer, but slower and costs agent time". A failure mode is one concrete thing that can go wrong with its recovery, for example "the model invents an order status: the draft cites the tool result, so the reviewer can check it; wrong drafts are logged and added to the test set".
+
       Point out: where a human sits, what code validates, which permissions were left out, and that every metric is a number on a test set.
 
   - id: s15
@@ -175,21 +179,24 @@ steps:
 
       Deliverable: a specification of this AI feature.
 
-      Format and size: 1 page: purpose (2 lines); a never-do list (3-5 items); tool permissions as a table: tool | allowed arguments | needs human approval?; the output schema (field names and types); 3-4 success metrics each with a target on a labeled test set.
+      Format and size: 1 page: purpose (2 lines); a never-do list (3-5 items); tool permissions as a table: tool | allowed arguments | needs human approval?; the output schema (field names and types); 3-4 success metrics each with a target on a labeled test set, including cost or latency. Then 4-6 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode with its recovery.
 
       Format example (different topic): "Never: send an email without human approval. Tool: get_weather(city) | read-only | no approval. Metric: accuracy 92% on 200 labeled emails".
 
-      Judged on: boundaries are explicit, outputs are validated, and success is a measured number.
+      Judged on: boundaries are explicit, outputs are validated, success is a measured number, and tradeoffs and failure are defended.
     rubric:
       - name: Boundaries
-        max: 40
+        max: 30
         guidance: Clear purpose, a never-do list, tools limited to what the task needs, human approval where harm or money is possible.
       - name: Validated output
-        max: 30
+        max: 25
         guidance: A schema with field names and types and a failure path (reject, repair, human queue).
       - name: Measurable success
-        max: 30
+        max: 25
         guidance: 3-4 metrics with targets on a labeled test set, including latency or cost.
+      - name: Tradeoffs and failure mode
+        max: 20
+        guidance: Two tradeoffs with what is gained and given up; one concrete failure mode with its recovery.
     notes: |
       Practice only, not gated. Watch for a model that writes totals straight into accounting with no check. Keep vendor details out.
 

@@ -33,7 +33,7 @@ steps:
       - { key: C, text: "Either one; the choice has no effect on how you find a stuck refund." }
     answer: B
     why: |
-      Many steps, branches, timeouts and compensation are the signs of orchestration. With choreography, an operator would have to piece together events from many services to see where one refund is stuck. C is wrong: it changes this a lot.
+      Many steps, branches, timeouts and compensation are the signs of orchestration. With choreography, an operator would have to piece together events from many services to see where one refund is stuck. A is wrong because loose coupling does not help with branches, timeouts and compensation. C is wrong because the style changes a lot about how you find a stuck refund.
     reason: true
 
   - id: s4
@@ -57,6 +57,8 @@ steps:
       Example: "Charge card | input order ID | timeout 10 s | retry 3 with the same key | compensation: refund".
 
       The "same key" matters. A retry of a side-effecting step needs a stable operation ID (for example order ID + step name), so the provider can see it is the same request and not charge again. Also note: if a call times out, the outcome is *unknown*, not failed. Look it up by key, or replay with the same key, or escalate to a person.
+
+      Two more rules keep a step from running twice. **Atomic claim**: a worker marks the step "mine" in one indivisible database update, so two workers cannot both take it. **Lease with an ownership token**: the claim expires after a set time and carries a unique token, so if a worker crashes another can take over, and a slow old worker cannot overwrite the new owner's result.
 
   - id: s6
     type: choice
@@ -102,8 +104,10 @@ steps:
       Steps: reserve flight, reserve hotel, charge, issue tickets. An orchestrator keeps durable state per booking.
       1. Reserve flight (key = booking ID + "flight"). State saved: FLIGHT_HELD. Compensation: cancel hold.
       2. Reserve hotel (key = booking ID + "hotel"). State: HOTEL_HELD. Compensation: cancel hold.
-      3. Charge (key = booking ID + "charge"). Last, because it cannot be cleanly undone. Compensation: refund.
+      3. Charge (key = booking ID + "charge"). Placed after both holds, because it is the step that is hard to undo. Compensation: refund. Tickets are issued only once payment is confirmed.
       4. Issue tickets. If it fails, retry with the same key; after 3 tries, start compensation.
+
+      States table (state: next safe action after a crash): FLIGHT_HELD: reserve the hotel. HOTEL_HELD: charge, using the same key (a lookup shows whether it already went through). CHARGED: issue tickets. COMPENSATION_FAILED: nothing automatic, a person decides.
 
       Now the hotel hold succeeds, but the charge is declined. The orchestrator cancels the hotel, then the flight, in reverse order. Say the hotel cancel call fails: it is retried (idempotent). After the retries run out, the booking moves to COMPENSATION_FAILED and appears in the manual repair queue with a deadline. A stuck-workflow alert fires, and an operator sees the timeline and decides what to do.
 
@@ -132,7 +136,7 @@ steps:
       - { key: C, text: "Return an error so the provider stops sending." }
     answer: B
     why: |
-      A valid signature proves the sender, not that the event is new. Delivery is at-least-once, so you need replay safety. Re-running (A) could issue tickets twice. An error (C) makes the provider retry more.
+      A valid signature proves the sender, not that the event is new. Providers deliver at least once, so the same event can arrive twice, and you need replay safety. Re-running (A) could issue tickets twice. An error (C) makes the provider retry more.
     reason: false
 
   - id: s12
@@ -144,18 +148,18 @@ steps:
 
       Deliverable: a multi-step workflow design.
 
-      Format and size: 1-2 pages: a states table with each state's next safe action; a step table for 4-6 steps (input, timeout, retry rule with key, idempotent or not, compensation); 4-6 lines on crash recovery and on what happens when a compensation fails; 2-3 monitoring alerts; one line: orchestrated or choreographed and why.
+      Format and size: 1-2 pages: a states table with each state's next safe action; a step table for 4-6 steps (input, output, timeout, retry rule with key, idempotent or not, compensation); 4-6 lines on crash recovery, unknown outcomes, and what happens when a compensation fails; 2-3 monitoring alerts; one line: orchestrated or choreographed and why. Then 3-5 lines defending two tradeoffs and explaining one failure mode with its recovery.
 
       Format example (different topic): "Step: reserve hotel | timeout 5 s | retry 3, key = booking ID | compensation: cancel (idempotent) | on failure: manual repair queue".
 
-      Judged on: every step has a contract; recovery knows the next safe action; compensation failure is handled.
+      Judged on: every step has a contract; recovery knows the next safe action; compensation failure is handled; stuck workflows can be found and repaired.
     rubric:
       - name: Step contracts
         max: 50
         guidance: Each step has input, timeout, retry rule with a stable key, idempotency and compensation. Irreversible step placed last.
       - name: Recovery and failure handling
         max: 50
-        guidance: Durable states with a next safe action, crash recovery, compensation failure path to a manual queue, alerts for stuck instances.
+        guidance: Durable states with a next safe action, crash recovery, unknown outcomes handled by lookup or same-key replay, compensation failure path to a manual queue, alerts for stuck instances; two tradeoffs and one failure mode with recovery.
     notes: |
       Practice only, not gated. If the learner puts all logic in events, ask how an operator would see where one order is stuck. Accept equivalent mechanisms. Do not require specific engine names.
 

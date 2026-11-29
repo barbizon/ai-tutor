@@ -8,7 +8,7 @@ steps:
 
       Example, library: "ADR-3: keep Lending and Reports in one app for now".
 
-      Someone who was not in the room should be able to act on it and to challenge it. A conclusion with no options and no reasons is not an ADR, it is a announcement. Lead with the decision, then give the reasons and the tradeoffs you accept.
+      Someone who was not in the room should be able to act on it and to challenge it. A conclusion with no options and no reasons is not an ADR, it is an announcement. Lead with the decision, then give the reasons and the tradeoffs you accept.
 
       Typical parts: title, status, date, context, constraints, options considered, decision, why, consequences, risks, revisit trigger.
 
@@ -192,9 +192,9 @@ steps:
     task: |
       Problem: a small clinic booking app (5 developers, 2,000 bookings a day, patient data must stay in one country) must send appointment reminders by SMS.
 
-      Deliverable: two ADRs for two plausible options on this problem.
+      Deliverable: two ADRs, each choosing a different plausible option for this problem.
 
-      Format and size: two ADRs of about half a page each, using templates/adr.md: title, context, 2-3 options, decision, why, consequences, key assumption, one revisit trigger.
+      Format and size: two ADRs of about half a page each, each with these parts: title, context, 2-3 options, decision, why, consequences, key assumption, one revisit trigger. The two ADRs choose different options for the same problem, so each key assumption is what must be true for that option to win.
 
       Format example (different topic): "Decision: keep Lending and Reports in one app. Why: 3 developers, load 5 req/s. Revisit when: two teams need independent deploys".
 
@@ -220,9 +220,9 @@ steps:
     task: |
       Work on the problem in your scenario.
 
-      Deliverable: two ADRs for two plausible options on the same problem, then a short defense.
+      Deliverable: two ADRs, each choosing a different plausible option for the same problem, then a short defense of the one you would pick.
 
-      Format and size: two ADRs of about half a page each, using templates/adr.md: title, context, 2-3 options, decision, why, consequences, key assumption, one revisit trigger. Then 4-6 lines: defend two tradeoffs (what you gain, what you give up) and explain one failure mode of your chosen option and how you recover.
+      Format and size: two ADRs of about half a page each, each with these parts: title, context, 2-3 options, decision, why, consequences, key assumption, one revisit trigger. The two ADRs choose different options for the same problem, so each key assumption is what must be true for that option to win. Then 4-6 lines: say which of the two you would actually choose, defend two tradeoffs of that choice (what you gain, what you give up) and explain one failure mode of it and how you recover.
 
       Format example (different topic): "Decision: keep Lending and Reports in one app. Why: 3 developers, load 5 req/s. Revisit when: two teams need independent deploys".
 

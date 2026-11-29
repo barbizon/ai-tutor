@@ -8,7 +8,7 @@ steps:
 
       Example: a reviewer opens with "we judge against the three agreed criteria: cost, on-call effort, data safety."
 
-      Before the meeting: everyone reads the design. Agree the criteria first (the checklist in `templates/design-review-checklist.md` is a good start). In the meeting: grade each finding by severity, so a data-loss risk is not argued at the same weight as a naming nit. At the end: write down the decision and who owns each action.
+      Before the meeting: everyone reads the design. Agree the criteria first (the course's design review checklist, `templates/design-review-checklist.md`, is a good start; ask the tutor to show it). In the meeting: grade each finding by severity, so a data-loss risk is not argued at the same weight as a naming nit. At the end: write down the decision and who owns each action.
 
   - id: s2
     type: choice
@@ -137,10 +137,11 @@ steps:
   - id: s12
     type: short
     title: Check - the key word
-    question: "In a conflict, you resolve it at the level of the underlying ___ (one word: goals or positions)?"
+    question: "Complete the sentence with one word, goals or positions: in a conflict, you resolve it at the level of the underlying ___."
     accept:
       - { text: goals }
       - { text: goal }
+      - { text: the goals }
     why: |
       Positions are demands that clash. Goals are the reasons behind them, and they are often compatible.
 
@@ -153,18 +154,18 @@ steps:
 
       Deliverable: review notes and a decision record from a mock design review you lead.
 
-      Format and size: half a page: an opening script (3-4 lines naming goals, criteria, decision owner); 2-3 findings with severity; the conflict as goals vs positions (3 lines); the decision record: decision, owner, pilot or revisit trigger, one line.
+      Format and size: half a page: an opening script (3-4 lines naming goals, criteria, decision owner); 2-3 findings with severity; the conflict as goals vs positions (3 lines); the decision record: decision, owner, pilot or revisit trigger, 1-2 lines. Then 3-5 lines of governance: one guardrail or paved road, its rationale, owner and exception path. Finish with 3-5 lines: two tradeoffs defended and one failure mode of your approach.
 
       Format example (different topic): "Opening: 'We have 30 minutes; we judge cost, speed, risk; Sam decides.' Decision: 4-week pilot of option A, revisit if on-call pages exceed 5/week".
 
-      Judged on: the review stays on criteria, the conflict is resolved at the goal level, and the outcome is recorded.
+      Judged on: the review stays on criteria with severity-graded findings, the conflict is resolved at the goal level, governance enables rather than mandates, and the outcome and reasons are recorded.
     rubric:
       - name: Review structure
         max: 50
         guidance: Opening names criteria, decider and time; findings have severity; plaintext tokens or critical loss is not waved through.
       - name: Conflict and record
         max: 50
-        guidance: Positions and goals are separated; a shared constraint or pilot is used; the decision record has an owner and a revisit trigger.
+        guidance: Positions and goals are separated; a shared constraint or pilot is used; the decision record has an owner and a revisit trigger; one guardrail or paved road with why, owner and exception path; two tradeoffs and one failure mode of the approach.
     notes: |
       Practice only. Play the stakeholders and escalate once. Check the learner does not side with the loudest voice. If they argue from authority, ask what evidence would convince a skeptic.
 

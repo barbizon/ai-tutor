@@ -199,7 +199,7 @@ steps:
       1. The API creates a video record (status UPLOADING) and hands the client a presigned URL, so the file goes straight to the object store.
       2. The system verifies the upload finished, saves status UPLOADED, and puts a job on a **durable queue** (it survives a crash).
       3. A worker claims the job with an **atomic claim**, transcodes, writes the output, and sets PLAYABLE. Invariant: a playable video has valid output.
-      4. Failures: retry a bounded number of times, then move the job to a **dead-letter queue**. A **reconcile job** periodically finds records stuck too long in UPLOADED.
+      4. Failures: retry a bounded number of times (a retry is running the failed job again), then move the job to a **dead-letter queue** (a side queue where jobs that keep failing wait for a person to look at them). A **reconcile job** (a periodic check) finds records stuck too long in UPLOADED and puts them back on the queue.
 
       A duplicate message: the second worker's claim changes 0 rows, so it stops. If the claim passed but the output already exists, checking for valid output makes "write output" safe to repeat. Nothing gets written twice.
 

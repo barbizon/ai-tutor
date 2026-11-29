@@ -8,7 +8,7 @@ steps:
 
       Example, help bot: a customer asks about returns. The system finds the returns policy page, then the model answers from it.
 
-      Pipeline: ingest, chunk, embed, index, retrieve, rerank, generate with citations. Each stage can fail on its own, so you will measure and guard them separately.
+      Pipeline: ingest, chunk, embed, index, retrieve, rerank (re-sort the top results with a more careful scorer), generate with citations. Each stage can fail on its own, so you will measure and guard them separately.
 
   - id: s2
     type: explain
@@ -85,7 +85,7 @@ steps:
     options:
       - { key: A, text: "Chunking and the embedding model, because retrieval is clearly broken." }
       - { key: B, text: "The generation step: prompt, grounding rules and model, because the right source is usually there." }
-      - { key: C, text: "Nowhere; the average of the two numbers is 77%, which is fine." }
+      - { key: C, text: "Nowhere; the average of the two numbers is about 78%, which is fine." }
     answer: B
     why: |
       The right source is retrieved 95% of the time, so retrieval works. The answers go wrong after that. Averaging the two (C) hides exactly this signal.
@@ -183,15 +183,15 @@ steps:
 
       Deliverable: an architecture for this assistant.
 
-      Format and size: 1-2 pages: a numbered data flow from ingest to answer (6-9 steps) marking where the permission filter sits; an evaluation plan (dataset size, 2 metrics, regression rule); 3 defenses against prompt injection; a table of 4-5 failures with fallbacks: failure | fallback.
+      Format and size: 1-2 pages: a numbered data flow from ingest to answer (6-9 steps) marking where the permission filter sits and how deletions reach the index; an evaluation plan (dataset size, retrieval hit rate and answer correctness measured separately, regression rule); 3 defenses against prompt injection; a table of 4-5 failures with fallbacks: failure | fallback.
 
       Format example (different topic): "Step 4: filter chunks by tenant_id and role before ranking" or "Failure: retrieval empty | fallback: say so and hand off to a human".
 
-      Judged on: permissions are enforced before generation; quality is measured on a dataset; failures have fallbacks.
+      Judged on: permissions are enforced before generation; quality is measured on a dataset with separate metrics; failures have fallbacks.
     rubric:
       - name: Data flow and permissions
         max: 50
-        guidance: Numbered flow from ingest to cited answer; access metadata stored on chunks; filter applied in the retrieval query using the authenticated identity, before generation.
+        guidance: Numbered flow from ingest to cited answer; access metadata stored on chunks; filter applied in the retrieval query using the authenticated identity, before generation; a deletion path to the index.
       - name: Evaluation and defenses
         max: 50
         guidance: Dataset with expected sources, hit rate and correctness measured separately, regression rule; layered injection defenses; failure table with fallbacks.
@@ -232,7 +232,7 @@ steps:
     variants:
       - id: v1
         scenario: |
-          Internal HR policy bot for a company of 3,000 employees in 4 countries. Policies differ by country; salary bands and investigation notes are visible only to HR. Policies change monthly and old versions must stop being answered. Constraint: data must stay in the company network.
+          Internal HR policy bot for a company of 3,000 employees in 4 countries. Policies differ by country; salary bands and investigation notes are visible only to HR. Policies change monthly and old versions must stop being answered. The bot can also open an HR ticket on the employee's behalf. Constraint: data must stay in the company network.
       - id: v2
         scenario: |
           Code search assistant for a company with 200 repositories. Developers may only see repositories their team can access. The assistant can open pull requests and comment on issues. Repositories contain comments and READMEs written by outside contributors. Goal: answers with file links in under 5 seconds.

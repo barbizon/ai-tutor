@@ -129,7 +129,7 @@ steps:
     body: |
       A **lease** is a time-limited claim on a job. If the owner stalls past expiry, another worker may take over.
 
-      Example, print queue: a worker holds job 7 for 60 s. With no heartbeat the lease expires and another worker takes it.
+      Example, print queue: a worker holds job 7 for 60 s. With no heartbeat (a periodic "still alive" signal from the worker) the lease expires and another worker takes it.
 
       Take it with an atomic conditional update and check the affected rows, for example:
       `UPDATE refunds SET status='PROCESSING', owner=:tok, claimed_at=now() WHERE refund_id=:id AND status='REFUND_PENDING'`
@@ -219,7 +219,7 @@ steps:
 
       Deliverable: a design packet with four parts: (1) style choice, (2) two alternative decompositions, (3) four interactions with a backlog calculation, (4) a workflow with a state model and a compensation path.
 
-      Format and size: (1) 3-5 sentences naming the style, tied to team, load and ops cost. (2) Two lists of modules with the data each owns, plus 3-4 lines comparing operational tradeoffs. (3) Four interactions tagged sync or async with a freshness number, plus one backlog calculation after a two-minute worker outage showing rates and arithmetic. (4) A table of states with next safe action, and 5-8 numbered steps covering claim, lease, duplicate protection, unknown outcomes, crash recovery and compensation.
+      Format and size: (1) 3-5 sentences naming the style, tied to team, load and ops cost. (2) Two lists of modules with the data each owns, plus 3-4 lines comparing operational tradeoffs. (3) Four interactions tagged sync or async with a freshness number, plus one backlog calculation after a two-minute worker outage showing rates and arithmetic. (4) A table of states with next safe action, and 5-8 numbered steps covering claim, lease, duplicate protection, unknown outcomes, crash recovery, compensation and how the event reaches the notification step (outbox or equivalent).
 
       Format example (different topic): "Interaction: cart total shown at checkout | sync | needs answer now, < 300 ms" or "State: ORDER_PAID_PENDING_SHIPMENT -> next safe action: retry shipping with the same operation ID".
 
@@ -240,16 +240,16 @@ steps:
     variants:
       - id: v1
         scenario: |
-          Marketplace payouts. Sellers complete orders; the platform pays each seller through an external payout provider. Team of 5, about 30 payouts per minute at peak, 8 per minute average. The payout worker processes 40 per minute. If the seller's bank account is permanently invalid, the money returns to the platform and the buyer-facing order is marked "payout failed" for manual handling. Sellers must see payout status within 1 minute.
+          Marketplace payouts. Sellers complete orders; the platform pays each seller through an external payout provider. Team of 5, about 30 payouts per minute at peak, 8 per minute average. The payout worker processes 40 per minute. If the seller's bank account is permanently invalid, the money returns to the platform and the buyer-facing order is marked "payout failed" for manual handling. The provider supports idempotency keys valid for 24 hours. Sellers must see payout status within 1 minute.
       - id: v2
         scenario: |
-          Concert ticket booking. A customer pays by card; the system then reserves seats with a venue partner's API and emails the tickets. Team of 6, 50 bookings per minute average, 400 per minute when sales open. If seats can never be reserved, the customer is refunded through the card provider. The provider supports idempotency keys valid for 24 hours. Tickets must show in the account within 30 seconds of payment.
+          Concert ticket booking. A customer pays by card; the system then reserves seats with a venue partner's API and emails the tickets. Team of 6, 50 bookings per minute average, 400 per minute when sales open. The booking worker processes 500 per minute. If seats can never be reserved, the customer is refunded through the card provider. The provider supports idempotency keys valid for 24 hours. Tickets must show in the account within 30 seconds of payment.
     notes: |
       Tutor only. Do not read out.
 
       Strong answer: modular monolith justified by small team and modest load; compared with a services split on operational cost. Each module owns its data; others use calls or events. Email or notification failure never rolls back the core action.
 
-      Arithmetic: v1 outage of 2 min at 30/min arrival is 60 events if arrivals are at peak; recovery uses spare capacity 40 - 30 = 10 per minute, so 6 minutes. Equal rates never drain. v2: 2 min at 400/min = 800 backlog; check against the 30 s target, which an outage breaks, so state it or add capacity. Accept stated assumptions about rates.
+      Arithmetic: v1 outage of 2 min at 30/min arrival is 60 events if arrivals are at peak; recovery uses spare capacity 40 - 30 = 10 per minute, so 6 minutes. Equal rates never drain. v2: 2 min at 400/min = 800 backlog; spare capacity 500 - 400 = 100 per minute, so 8 minutes to drain; the 30 s target is broken during the outage and recovery, so state it or add capacity. Accept stated assumptions about rates.
 
       Workflow: persist purchase, payment and refund IDs first; charge/payout confirmed, failed or unknown; a timeout is unknown. Atomic conditional claim with affected-row check; lease with takeover; ownership token for local writes; provider idempotency protects the external call from a stale worker. Compensation (refund or payout recovery) is itself tracked to a confirmed outcome, with manual intervention after bounded retries. Accept equivalent models (separate tables, one workflow row, persisted step outputs). A different safe policy such as manual review is fine if justified. Do not add unannounced requirements. A retry with a stable key can be safe without querying first when the contract is verified.
 

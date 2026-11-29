@@ -204,7 +204,7 @@ steps:
     kind: practice
     title: Practice - orders, catalog and sessions
     task: |
-      Idea: a small online shop with a product catalog, customer orders and login sessions.
+      Idea: a small online shop with a product catalog, customer orders and login sessions. Hot queries: "products in one category, cheapest first", "open orders of one customer, by order date", "session by token".
 
       Deliverable: storage choices, a schema, indexes and an order-placement transaction for orders, catalog and sessions.
 

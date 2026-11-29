@@ -34,6 +34,29 @@ A validator checks your files; a course with validator errors cannot be publishe
   against what was expected, no theory quizzes.
 - A quality example (one lesson and its steps file) is given in the lesson prompt: match its depth and structure, not its topic.
 
+## Check every steps file before you validate
+These are the defects found in real courses. Go through each open, choice and short step and fix any you find.
+- **Defined before used.** Every term, acronym and number style a step uses (p95, RTO, idempotency key, webhook, outbox,
+  backoff, 422...) is explained in an earlier explain/example step of this lesson or an earlier lesson. A graded task never
+  needs a concept (tradeoff, failure mode, reconcile job) that no step taught or showed in a worked example.
+- **The task asks for everything the rubric grades, and the rubric grades everything the task asks.** Read each rubric item
+  and point at the sentence of the task that asks for it; read each part of the task and point at the rubric item that grades it.
+- **Self-contained.** The task and its scenario give every input the learner needs: rates, limits, team size, the hot
+  queries, the components, the failure to handle. Never refer to a file, template or earlier answer the learner cannot see,
+  and never "the change the tutor will give": state it in the scenario.
+- **Practice rehearses the assessment.** The practice before a gated assessment asks for the same parts in the same format
+  (smaller is fine), so every rubric item of the assessment has been practised and graded once. Its scenario is a new
+  system, not the worked example's (the learner must not be able to copy the example's numbers).
+- **Variants are equal.** Each variant of a gated step gives the same kinds of facts (if one says the provider supports
+  idempotency keys, the other says whether it does), every number the task needs, and a different domain. The notes give
+  the model arithmetic for each variant.
+- **Arithmetic is right.** Recompute every number in worked examples, `why` texts and notes, and check that it matches the
+  scenario's facts (times, units, people x months).
+- **Checks have one answer.** A `choice` has exactly one defensible option (re-read the others as a skeptical expert would);
+  a `short` step's `accept` covers the usual forms ("async", "asynchronous"; "300", "300 photos", "$0.02"); `why` says why
+  the right answer is right and the tempting ones are wrong.
+- **Consistent labels.** A step's title matches its task, and the lesson's Practice text matches its steps file.
+
 ## After writing
 Call `validate`. Fix every error it reports in the files, then call `validate` again. Warnings are advice.
 Finish with one short line saying what you wrote.

@@ -44,7 +44,7 @@ steps:
 
       Example, library: browser (untrusted) | API | database (trusted). The line between browser and API is a trust boundary.
 
-      Everything that crosses a boundary must be validated and authorized again. Input handling matters here: injection, SSRF (making your server fetch an attacker's URL) and unsafe deserialization all enter at boundaries.
+      Everything that crosses a boundary must be validated and authorized again. Input handling matters here: injection (attacker input that gets run as a command, such as SQL), SSRF (making your server fetch an attacker's URL) and unsafe deserialization all enter at boundaries.
 
   - id: s5
     type: explain
@@ -159,12 +159,12 @@ steps:
       Boundaries: browser | API gateway | invoice service | database, plus a third-party payment provider.
 
       1. Browser to API (untrusted): spoofing a login, tampering with request fields. Mitigation: verified tokens with short expiry, validate input.
-      2. API to database: injection. Mitigation: parameterized queries, a database user with least privilege.
+      2. API to database: injection. Mitigation: parameterized queries (user input is passed as data, never glued into the SQL text), a database user with least privilege.
       3. Broken authorization: user changes `/invoices/881` to `/invoices/882`, which belongs to another tenant. Fix: `SELECT ... WHERE id = 882 AND tenant_id = :tenant_from_token`, plus row-level security as a second layer. A forgotten WHERE clause then returns nothing instead of leaking.
       4. Secrets: the payment key sits in a secret store, rotated, scoped to the invoice service only.
       5. Detection: audit log of invoice exports, alert on many 404/403 from one user.
 
-      Notice: each threat has a mitigation, an owner and a way to detect it. Tenant isolation does not rely on the client.
+      Notice: each threat has a mitigation, an owner (the team responsible for building or running it) and a way to detect it. Tenant isolation does not rely on the client.
 
   - id: s14
     type: open
@@ -175,11 +175,11 @@ steps:
 
       Deliverable: a threat model of this API.
 
-      Format and size: (a) a data flow in 5-8 lines or a small diagram with trust boundaries marked; (b) a table of 5-8 ranked threats: threat (with its STRIDE letter) | boundary | mitigation | owner | how it is detected.
+      Format and size: (a) a data flow in 5-8 lines or a small diagram with trust boundaries marked; (b) a table of 5-8 ranked threats: threat (with its STRIDE letter) | boundary | mitigation | owner | how it is detected; (c) 2-3 lines on how secrets and encryption are handled.
 
       Format example (different topic): "Threat: member edits loan ID in the URL (E) | browser/API | query by loan and member ID | API team | audit-log alert on 403 spikes".
 
-      Judged on: threats are ranked with a reason; every row has mitigation, owner and detection; tenant isolation is enforced on the server.
+      Judged on: threats are ranked with a reason; every row has mitigation, owner and detection; tenant isolation is enforced on the server; secrets and encryption are handled.
     rubric:
       - name: Data flow and boundaries
         max: 30
@@ -189,7 +189,7 @@ steps:
         guidance: 5-8 threats with STRIDE letters, ranked with a reason tied to business impact; mitigations match the threat.
       - name: Owner and detection
         max: 30
-        guidance: Every row names an owner and a concrete detection; tenant isolation enforced on the server from verified identity.
+        guidance: Every row names an owner and a concrete detection; tenant isolation enforced on the server from verified identity; secrets in a store with rotation, encryption in transit and at rest.
     notes: |
       Practice only, not gated. If STRIDE is used mechanically, ask which threat would hurt this business most and why. Ask: what stops tenant A reading tenant B's row if a developer forgets one WHERE clause?
 

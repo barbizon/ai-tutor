@@ -18,6 +18,7 @@ steps:
     question: "A service costs $18,000 per month in total (compute, storage, licenses, people share). It handles 900,000 orders per month. What is the cost per order in dollars?"
     accept:
       - { number: 0.02, tolerance: 0.0001 }
+      - { text: "$0.02" }
     why: |
       $18,000 / 900,000 = $0.02 per order. If orders double and the cost only rises to $24,000, the unit cost falls to about $0.013, which is the story a leader wants to hear.
 
@@ -134,7 +135,7 @@ steps:
       Problem: releases take 3 days of manual steps. Goal: hours.
 
       1. **Cost of the status quo.** Assume 8 releases per quarter, 5 people x 3 days each = 120 person-days per quarter, about 480 a year. At $400 per person-day that is $192,000 a year, plus delayed features (opportunity cost).
-      2. **Three options.** (a) Do nothing: $192,000 a year continues. (b) Automate the pipeline in-house: 6 dev-months (about $120,000), cuts a release to 4 hours. (c) Buy a release platform: $60,000 a year plus 3 dev-months to integrate, but it does not cover our approval step.
+      2. **Three options.** (a) Do nothing: $192,000 a year continues. (b) Automate the pipeline in-house: 12 dev-months, 2 developers for 6 months (about $120,000), cuts a release to 4 hours. (c) Buy a release platform: $60,000 a year plus 3 dev-months to integrate, but it does not cover our approval step.
       3. **Recommendation.** Option (b). Payback is about 8 months. Ask: staff 2 developers for 6 months, decide this month.
       4. **Phases.** Month 2: build and test automated for 2 services; checkpoint deploy time under 1 day. Month 4: all services; checkpoint under 8 hours. Month 6: approvals automated; checkpoint under 4 hours.
       5. **Team impact.** A small platform team of 2 owns the pipeline; stream-aligned teams own their services and use it.
@@ -149,9 +150,11 @@ steps:
     body: |
       **Start from their goals:** revenue, risk, time to market. Restate the technical point in those words. "Automated deploys" becomes "we ship a fix the same day, not in 3 days".
 
-      **Lead with the decision**, then options, numbers, risks and the ask. Offer options with a recommendation, not one fixed answer.
+      **Lead with the decision**, then options, numbers, risks and the ask. The **ask** is what you need the leaders to decide or provide: people, money, a date. Offer options with a recommendation, not one fixed answer.
 
       **Pushback:** split facts from preferences. Concede points that are right. For disagreements about the future ("it will not scale"), propose a time-boxed experiment with a number that decides it.
+
+      A **hostile question** is a tough challenge from a skeptical listener, such as "why not do nothing?". Answer it with facts and numbers, not defensiveness.
 
       Never hide a known critical risk. If it surfaces later, you lose trust in the whole plan.
 
@@ -178,7 +181,7 @@ steps:
 
       Deliverable: a one-page summary and talking points for the product leader.
 
-      Format and size: problem with the cost of the status quo (numbers and assumptions), 2 options with costs, a recommendation and the ask, 2 phases with checkpoints, 2-3 lines of team impact, 2 risks, and one hostile question with a 2-line answer.
+      Format and size: problem with the cost of the status quo (numbers and assumptions), 2 options with costs, a recommendation and the ask, 2 phases with checkpoints, 2-3 lines of team impact, 2 risks, and one hostile question with a 2-line answer. Finish with 2 lines: one tradeoff (what you gain, what you give up) and one failure mode with its recovery.
 
       Format example (different topic): "Recommendation: automate deploys first (cost 2 dev-months, saves 6 hours per release). Hostile question: why not buy a tool? Answer: it does not cover our approvals, and exit costs are high".
 
@@ -189,7 +192,7 @@ steps:
         guidance: Status quo cost with stated assumptions, option costs, and a link to revenue, risk or time. Recommendation and ask are clear.
       - name: Phases, risks and pushback
         max: 50
-        guidance: Phases deliver value with a checkpoint; risks are honest; the hostile answer separates fact from preference.
+        guidance: Phases deliver value with a checkpoint; risks are honest; the hostile answer separates fact from preference; one tradeoff and one failure mode with recovery.
     notes: |
       Practice only. If the learner speaks only in technology, ask them to restate in revenue, risk or time. Play the skeptical leader: "what do I get in month two?"
 
@@ -224,7 +227,7 @@ steps:
     variants:
       - id: v1
         scenario: |
-          Data platform consolidation. Four teams each run their own data pipeline and warehouse. Together they cost $35,000 per month, and three different numbers exist for "monthly active customers". Analysts spend about 30% of their time reconciling data (6 analysts). Leadership wants one trusted number within six months. Constraints: no hiring, one regulatory audit in month 5.
+          Data platform consolidation. Four teams of 5 engineers each run their own data pipeline and warehouse. Together they cost $35,000 per month, and three different numbers exist for "monthly active customers". Analysts spend about 30% of their time reconciling data (6 analysts). Leadership wants one trusted number within six months. Constraints: no hiring, one regulatory audit in month 5.
       - id: v2
         scenario: |
           Observability rollout. The company has 40 services and 3 monitoring tools. Incidents take an average of 90 minutes to diagnose, with 6 incidents a month. Each incident costs roughly $5,000 in lost sales and staff time. A vendor offers a unified tool for $90,000 a year. Constraints: 12 engineers on two teams, a peak sales season starts in month 5.

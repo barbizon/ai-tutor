@@ -147,7 +147,7 @@ steps:
   - id: s13
     type: short
     title: Check - warning sign
-    question: "Two teams keep arguing about what 'order' means and both write to the same orders table. Is this a sign of ONE context (yes/no)?"
+    question: "Two teams keep arguing about what 'order' means and both write to the same orders table. Does this suggest that they work in ONE context (answer yes or no)?"
     accept:
       - { text: "no" }
     why: |
@@ -162,7 +162,7 @@ steps:
 
       Deliverable: a short domain model of that business.
 
-      Format and size: 1 page: (a) 4 stakeholders and 3 questions to ask; (b) 5 glossary terms; (c) 3 bounded contexts, each with the data it owns; (d) 2 aggregates, each with one invariant; (e) a context map as 3 arrows, each upstream -> downstream with the event or call that crosses.
+      Format and size: 1 page: (a) 4 stakeholders and 3 questions to ask; (b) 5 glossary terms; (c) 3 bounded contexts, each with the data it owns; (d) 2 aggregates, each with one invariant; (e) a context map as 3 arrows, each upstream -> downstream with the event or call that crosses and the relationship type. Then 2 lines: which contexts could become modules or services, and one reason to split or merge.
 
       Format example (different topic): "Context: Lending | owns loans, due dates | aggregate Loan | invariant: a copy is on at most one active loan".
 
@@ -173,7 +173,7 @@ steps:
         guidance: Contexts come from words that change meaning, each owns its data, no shared tables.
       - name: Aggregates and map
         max: 50
-        guidance: Aggregates are small and have an invariant; arrows name the event or call and the direction.
+        guidance: Aggregates are small and have an invariant; arrows name the event or call, the direction and the relationship type; the 2 lines link contexts to modules or services with a reason.
     notes: |
       Practice only, not gated. If the learner lists nouns, ask where the same noun behaves differently. Keep DDD vocabulary light.
 

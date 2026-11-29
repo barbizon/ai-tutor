@@ -195,11 +195,11 @@ steps:
     kind: practice
     title: Practice - diagnose a slow request
     task: |
-      Scenario: a "view order history" request has p95 of 1,200 ms and a target of 500 ms at p95. Measured p95 per hop: DNS + TLS 60 ms, load balancer 20 ms, app 200 ms, database 420 ms, loyalty-points service 500 ms (called after the database, one after the other). The request deadline is 2 s. The app handles 40 requests per second, and the database call holds a connection for about 0.42 s.
+      Scenario: a "view order history" request has p95 of 1,200 ms and a target of 500 ms at p95. Measured p95 per hop: DNS + TLS 60 ms, load balancer 20 ms, app 200 ms, database 420 ms, loyalty-points service 500 ms (called after the database, one after the other). The request deadline is 2 s. The app handles 40 requests per second, and the database call holds a connection for about 0.42 s. The database allows 60 connections in total across 2 app servers.
 
       Deliverable: a latency diagnosis with a budget and timeouts, plus a connection pool size.
 
-      Format and size: (a) a table of hops: measured time | share of total | budget | timeout, with a one-line diagnosis naming the biggest slice and the single change you would try first; (b) pool size: the arithmetic (arrival rate x time, plus headroom) in 3-5 lines, and what happens when the pool is exhausted. State percentiles and assumptions.
+      Format and size: (a) a table of hops: measured time | share of total | budget | timeout, with a one-line diagnosis naming the biggest slice and the single change you would try first; (b) pool size: the arithmetic (arrival rate x time, plus headroom, checked against the database's connection limit) in 3-5 lines, and what happens when the pool is exhausted. State percentiles and assumptions.
 
       Format example (different topic): "Hop: database | measured p95 120 ms | 40% of total | budget 80 ms | timeout 150 ms" or "Pool: 30 req/s x 0.05 s = 1.5 concurrent -> pool of 4 with headroom".
 
@@ -227,7 +227,7 @@ steps:
 
       Deliverable: a latency diagnosis with a budget and timeouts, plus a connection pool size, with two defended tradeoffs and one failure mode.
 
-      Format and size: (a) a table of hops: measured time | share of total | budget | timeout, then a one-line diagnosis naming the biggest slice and the single change you would try first; (b) pool size: the arithmetic (arrival rate x time, plus headroom) in 3-5 lines, and what happens when the pool is exhausted; (c) 3-5 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode such as pool exhaustion or retry amplification with its mitigation. State percentiles and assumptions first.
+      Format and size: (a) a table of hops: measured time | share of total | budget | timeout, then a one-line diagnosis naming the biggest slice and the single change you would try first; (b) pool size: the arithmetic (arrival rate x time, plus headroom, checked against the database's connection limit) in 3-5 lines, and what happens when the pool is exhausted; (c) 3-5 lines: two tradeoffs (what you gain, what you give up) and one concrete failure mode such as pool exhaustion or retry amplification with its mitigation. State percentiles and assumptions first.
 
       Format example (different topic): "Hop: database | measured p95 120 ms | 40% of total | budget 80 ms | timeout 150 ms" or "Pool: 30 req/s x 0.05 s = 1.5 concurrent -> pool of 4 with headroom".
 
