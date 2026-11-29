@@ -1,8 +1,22 @@
 # Maestrivo
 
-A local browser app that runs ready-made courses with an AI tutor. You pick a course and a pass mark, then talk to the
-tutor in a terminal-style console. The tutor (your local `claude` CLI) teaches; the app validates and stores
-grades, gates and checkpoints as plain files.
+**Maestrivo is an AI tutor that teaches you a whole course, step by step, on your own computer.**
+
+You pick a course, and the app walks you through it lesson by lesson: short explanations, examples, quick checks and
+open tasks. An AI tutor (Claude, through the `claude` CLI on your machine) grades your answers against a rubric,
+explains what was missing, answers your questions and lets you retry until you are happy with the grade. Your progress,
+answers and grades are saved as plain files, and at the end you get a certificate with your strong and weak points.
+
+What it does:
+
+- **Teaches courses** - each lesson is a sequence of steps; you can ask the tutor anything at any step, retry tasks
+  later to raise a grade (the best grade counts), and skip a hard checkpoint and come back to it.
+- **Builds courses with AI** - describe a topic (or attach your own syllabus, notes or handbook) and the course builder
+  writes the outline, lessons, exercises and assessments. Courses can be in English, Russian or Hebrew, and translated.
+- **Works for teams** - a company can have its own courses, assign them to members, approve new ones and follow each
+  member's progress.
+- **Runs locally** - a Node app in your browser at `http://127.0.0.1:4317`; nothing leaves your computer except the AI
+  calls made by your own `claude` CLI.
 
 ## Run
 
