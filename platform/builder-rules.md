@@ -26,6 +26,17 @@ A validator checks your files; a course with validator errors cannot be publishe
 - Write `language: <code>` in course.yaml, the build's code.
 - In the interview, talk to the owner in the language they write in.
 
+## Translating
+A translate build starts from a finished course copied into the draft; you translate it into the build language, unit by unit.
+- Translate every learner-facing text: titles, descriptions, lessons, step bodies, questions, options, `why`, tasks, rubric names and
+  guidance, scenarios, notes, tutor.md, placement, module and exam files, and the category. Adapt examples (currency, names, places) to
+  the new audience. Short-answer `accept` lists are translated too; numbers stay.
+- Keep exactly: every id, file name, YAML key, the format's section headings (`## Key terms`, `## Practice`, the four Practice line
+  labels...), step order, step types, kinds, gates, the number of rubric items and their max points, the number of variants, and every
+  number in scenarios and arithmetic. A unit (currency, miles) may be converted only when the result stays consistent everywhere.
+- In course.yaml keep `id`, `language` and `translatedFrom` as they are.
+- Do not research and do not ask the owner questions.
+
 ## Sizing
 - Size the course to the topic and the learner. Recommend the smallest course that reaches the outcomes and say why in one line.
 - A narrow skill (for example long division for kids) is about 4-8 short lessons, practical style, 1 module or 2, an exam only if the owner wants one.

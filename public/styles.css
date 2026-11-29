@@ -740,6 +740,9 @@ label textarea { resize: vertical; line-height: 1.5; }
 .sb-rail .logoff { grid-column: auto; width: 36px; height: 36px; padding: 0; }
 .by { margin: 0; font-size: 12.5px; color: var(--muted); }
 .hero-by { margin: -6px 0 0; font-size: 14px; opacity: .9; }
+.also-in { margin: 0; font-size: 14px; }
+.also-in a { color: inherit; text-decoration: underline; }
+.hero-text .also-in { color: inherit; opacity: .9; }
 
 
 /* business accounts */

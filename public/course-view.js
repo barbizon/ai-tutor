@@ -97,6 +97,10 @@ async function showCourse(courses, courseId) {
   actions.push(menu([...(run ? [['Download my progress', () => downloadProgress(run.id)]] : []), ['Restore my progress from a file', () => uploadProgress(c.id)]]));
 
   // the creator's and admins' tools: a separate bar above the hero, never shown to learners
+  const translateJobs = builds.filter((b) => b.kind === 'translate' && b.sourceCourseId === c.id && b.phase !== 'published');
+  const translateBtns = c.canEdit ? [...translateJobs.map((j) => el('button', { class: 'fill-steps', onclick: () => { location.hash = `#/builder/${j.id}`; } },
+    `Translating into ${languageName(j.language)}${j.phase === 'review' ? ' · ready to review' : j.phase === 'stopped' ? ' · paused' : '…'} →`)),
+    translateTargets(c, syllabus.translations).length > 0 && currentUser.canAuthor && el('button', { onclick: () => translateDialog(c, syllabus.translations) }, 'Translate…')] : [];
   const stepsBtn = stepsButton(c, builds.filter((b) => b.kind === 'fill-steps' && b.phase !== 'published'));
   const approver = c.approval && c.canApprove;
   const tools = (c.canEdit || approver) && el('section', { class: 'course-tools', ariaLabel: 'Course tools' },
@@ -106,7 +110,7 @@ async function showCourse(courses, courseId) {
       c.approval.status === 'pending' && el('button', { class: 'danger-text', onclick: () => rejectModal(c.title, c.id, () => route()) }, 'Reject')),
     c.canEdit && el('div', { class: 'ct-actions' },
       el('button', { onclick: () => { location.hash = `#/insights/${c.id}`; } }, icon('progress', 15), ' Course insights'),
-      stepsBtn,
+      stepsBtn, ...translateBtns,
       el('button', { onclick: () => { location.href = `/api/courses/${c.id}/export`; } }, 'Download course'),
       c.archived ? el('button', { onclick: async () => { await api(`/courses/${c.id}/unarchive`, 'POST'); route(); } }, 'Unarchive')
         : el('button', { onclick: () => archiveCourse(c) }, 'Archive course')),
@@ -123,6 +127,7 @@ async function showCourse(courses, courseId) {
         chip(`${lessons} lessons`), chip(`Pass mark ${syllabus.defaultPassMark}`), estimateChip(syllabus), syllabus.rating.count > 0 && chip(ratingText(syllabus.rating))),
       run && el('div', { class: 'hero-rate' }, 'Your rating ', starPicker(syllabus.rating.mine, async (n) => { await api(`/courses/${c.id}/rating`, 'POST', { stars: n }); route(); })),
       c.archived && el('p', { class: 'hero-note' }, icon('archive', 16), ' This course is archived. Nobody new can start it.'),
+      alsoIn(syllabus.translations),
       syllabus.description && el('p', { class: 'hero-desc' }, syllabus.description),
       syllabus.audience && el('p', { class: 'hero-aud' }, el('strong', {}, 'Who it is for: '), syllabus.audience)),
     el('div', { class: 'hero-actions' }, ...actions));

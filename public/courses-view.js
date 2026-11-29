@@ -494,6 +494,7 @@ async function showStart(courses, courseId, runId) {
   const card = el('section', { class: 'start-card' },
     el('div', { class: 'start-icon' }, course.icon),
     el('p', { class: 'muted start-course' }, course.title, ' ', languageChip(course.language)),
+    alsoIn(course.translations),
     el('h1', {}, 'What score do you need to pass a lesson?'),
     value, slider,
     el('div', { class: 'start-scale muted' }, el('span', {}, '50%'), el('span', {}, '100%')),

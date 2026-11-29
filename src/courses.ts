@@ -9,7 +9,7 @@ export type RubricSplit = Record<string, number>;
 export type Item = { id: string; kind: 'lesson' | 'exam'; title: string; moduleId: string;
                      file: string; gated: boolean; rubricSplit?: RubricSplit };
 export type Style = 'practical' | 'deep';
-export type Course = { id: string; title: string; description: string; audience: string; category: string; language: Language;
+export type Course = { id: string; title: string; description: string; audience: string; category: string; language: Language; translatedFrom?: string;
                        style: Style; defaultPassMark: number; dir: string; icon: string; color: string;
                        modules: { id: string; title: string; file: string }[];
                        items: Item[] };
@@ -48,6 +48,7 @@ export function loadCourse(id: string, root: string = coursesDir()): Course {
   return {
     id, title: raw.title, description: raw.description ?? '', audience: raw.audience ?? '', category: raw.category ?? '',
     language: raw.language ?? DEFAULT_LANGUAGE,
+    ...(typeof raw.translatedFrom === 'string' ? { translatedFrom: raw.translatedFrom } : {}),
     style: raw.style ?? 'deep',
     defaultPassMark: raw.defaultPassMark ?? 80, dir,
     icon: raw.icon ?? '📘', color: raw.color ?? colorFor(id), modules, items,

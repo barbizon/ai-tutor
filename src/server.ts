@@ -14,7 +14,7 @@ import { effectiveScores, gateStatus, stageOf } from './tools.ts';
 import { abortRun, isBusy, runTurn, stopTurn } from './session.ts';
 import { draftFiles, draftRoot, getBuild, listBuilds, readBuildMessages, readLastFix, recoverBuilds, saveBuild, unitsFor, createBuild, buildDir } from './builds.ts';
 import type { Build } from './builds.ts';
-import { fixAll, interviewTurn, publishBuild, startFillSteps, startRevise, startGeneration, stopBuild } from './builder.ts';
+import { fixAll, interviewTurn, publishBuild, startFillSteps, startRevise, startTranslate, startGeneration, stopBuild } from './builder.ts';
 import { readFile } from './builder-tools.ts';
 import { stepsFile } from './steps.ts';
 import { validateCourse } from './validate.ts';
@@ -29,6 +29,7 @@ import { readPeriods } from './study-time.ts';import { addComment, ratingOf, set
 import { COOKIE, PERMS, archivedCourses, courseLanguageOf, setCourseLanguage, courseOwners, courseTeams, deleteUser, ensureAdmin, getUser, listUsers, normalizeEmail, removeCourseOwner, renameUser, setCourseTeam, setLimits, setPerms, setArchived, setBlocked, setCourseOwner, signIn, userFromCookie } from './users.ts';
 import { businessByCode, businessOf, createBusiness, deleteBusiness, formatCode, getBusiness, renameBusiness, joinBusiness, leaveBusiness, removeMember, resetCode, setAssigned, setMemberPerms, setTeamLanguage, teamLanguage } from './business.ts';
 import { isLanguage } from './languages.ts';
+import { translationGroup, translationsOf } from './translations.ts';
 import { canApprove, canAuthor, canManage, canOpen, effectivePerms, isTeamAdmin, newCourseTeam, resubmitCourse, submitCourse, visibility } from './access.ts';
 import { approvals, clearApproval, markRejected, pendingJson } from './approvals.ts';
 import { AVERAGES, LIST_RATES, MODELS, RATE_KINDS, getSettings, planPrice, saveSettings } from './settings.ts';
@@ -155,8 +156,9 @@ function listJson(user: User) {
   const teams = courseTeams();
   const waiting = approvals();
   const perRun = creditsPerRunByCourse();
+  const all = listCourses();
   // hidden courses and archived ones stay for those who can edit them and for those with a run; the catalog screen hides them from the rest
-  return listCourses().filter((c) => (visible(c.id) || runsOf(c.id, user.id).length) && (!archived[c.id] || canManage(user, c.id) || runsOf(c.id, user.id).length)).map((c) => ({
+  return all.filter((c) => (visible(c.id) || runsOf(c.id, user.id).length) && (!archived[c.id] || canManage(user, c.id) || runsOf(c.id, user.id).length)).map((c) => ({
     archived: !!archived[c.id], visible: visible(c.id), team: teams[c.id] ? { id: teams[c.id], name: getBusiness(teams[c.id])?.name ?? '' } : null,
     owner: ownerJson(owners[c.id]), mine: owners[c.id] === user.id, canEdit: canManage(user, c.id),
     ...(waiting[c.id] ? { approval: { status: waiting[c.id].status, ...(waiting[c.id].reason ? { reason: waiting[c.id].reason } : {}) }, canApprove: canApprove(user, c.id) } : {}),
@@ -165,6 +167,7 @@ function listJson(user: User) {
     missingSteps: c.items.filter((i) => i.kind === 'lesson' && !fs.existsSync(stepsFile(c, i))).length,
     runs: runsOf(c.id, user.id).map((p) => runJson(c, p)),
     rating: ratingOf(c.id, user.id),
+    translations: translationsOf(all, c, (t) => visible(t.id) && !archived[t.id]),
   }));
 }
 
@@ -323,6 +326,21 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     if (!course.items.some((i) => i.id === itemId && i.kind === 'lesson')) throw new HttpError(404, 'lesson not found');
     return send(res, 200, startRevise(course.id, itemId, getSettings().builderModel, user.id));
   }
+  if (req.method === 'POST' && bid === 'translate' && parts.length === 3) {
+    const { courseId, language } = await readJson(req);
+    const course = courseOr404(courseId);
+    requireOwner(course.id, user);
+    if (!isLanguage(language)) throw new HttpError(400, 'Choose a language.');
+    // one course per language in a group; the course's own language is in it
+    const all = listCourses();
+    if ([course, ...translationGroup(all, course)].some((c) => c.language === language)) throw new HttpError(400, 'This course already exists in that language.');
+    const id = `${course.id}-${language}`;
+    if (all.some((c) => c.id === id) || listBuilds().some((x) => x.courseId === id && x.phase !== 'published')) throw new HttpError(409, 'A translation into that language is already being made.');
+    const over = checkCreateLimit(user);          // a translation is a new course
+    if (over) return refuse(res, over);
+    needCredits(user.id);
+    return send(res, 200, startTranslate(course, language, getSettings().builderModel, user.id));
+  }
   if (!bid) throw new HttpError(404, 'not found');
   const b = buildOr404(bid, user);
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, buildDetailJson(b));
@@ -390,6 +408,7 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
     const r = publishBuild(bid);
     if ('errors' in r) return send(res, 409, { error: 'invalid', errors: r.errors });
     if (b.kind === 'new') claimCourse(b.courseId, user);
+    else if (b.kind === 'translate') claimTranslation(b.courseId, b.sourceCourseId!, user);
     else resubmitCourse(user, b.courseId);
     return send(res, 200, r);
   }
@@ -400,6 +419,13 @@ async function handleBuilds(req: http.IncomingMessage, res: http.ServerResponse,
 function claimCourse(courseId: string, user: User): void {
   setCourseOwner(courseId, user.id);
   setCourseTeam(courseId, newCourseTeam(user));
+  submitCourse(user, courseId);
+}
+
+// a translation belongs to the author who started it and to the team of the course it came from (public stays public)
+function claimTranslation(courseId: string, sourceId: string, user: User): void {
+  setCourseOwner(courseId, user.id);
+  setCourseTeam(courseId, courseTeams()[sourceId] ?? null);
   submitCourse(user, courseId);
 }
 
@@ -683,7 +709,10 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     const course = openCourseOr404(id, user);
     // what the course has cost so far: only for those who run it
     const creditsUsed = canManage(user, id) || canApprove(user, id) ? creditsByCourse(id).total : null;
-    return send(res, 200, { ...syllabusJson(course), rating: ratingOf(id, user.id), ...estimateFields(id), creditsUsed });
+    const visible = visibility(user);
+    const archived = archivedCourses();
+    const translations = translationsOf(listCourses(), course, (t) => visible(t.id) && !archived[t.id]);
+    return send(res, 200, { ...syllabusJson(course), rating: ratingOf(id, user.id), ...estimateFields(id), creditsUsed, translations });
   }
   // a waiting (or rejected) course is approved or rejected by an Admin or the Team Admin of its team; one they cannot see is a missing course
   if (req.method === 'POST' && kind === 'courses' && (action === 'approve' || action === 'reject') && parts.length === 4) {

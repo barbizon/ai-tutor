@@ -1,4 +1,4 @@
-import { stringify } from 'yaml';
+import { parseDocument, stringify } from 'yaml';
 import { writeFile, readFile, proposeOutline } from '../builder-tools.ts';
 import type { Outline } from '../builds.ts';
 import { draftRoot, getBuild } from '../builds.ts';
@@ -46,6 +46,16 @@ const badSteps = goodSteps.replace('answer: A', 'answer: Z');
 // writes the files of one unit; `bad` makes lesson l2 carry a steps file the validator rejects, `fixing` gives it a good one
 function fakeWriteUnit(bid: string, unit: string, how: 'bad' | 'fixing' | 'plain'): void {
   const b = getBuild(bid)!;
+  if (b.kind === 'translate') {         // a visible trace of the translation, ids and structure untouched
+    const course = loadCourse(b.courseId, draftRoot(bid));
+    const mark = (file: string) => writeFile(bid, { path: file, content: readFile(bid, { path: file }).text.replace(/\n*(<!-- translated -->\n?)?$/, '\n<!-- translated -->\n') });
+    if (unit === 'course') {
+      const doc = parseDocument(readFile(bid, { path: 'course.yaml' }).text);
+      doc.set('title', `${course.title} [${b.language}]`);
+      writeFile(bid, { path: 'course.yaml', content: String(doc) });
+    } else mark(course.items.find((i) => i.id === unit)!.file);
+    return;
+  }
   if (unit === 'course') {
     const o = b.outline!;
     const file = (m: string, name: string) => `modules/${m}/${name}`;

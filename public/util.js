@@ -237,6 +237,13 @@ function languageChip(courseLanguage, all = false) {
   return c;
 }
 
+// "Also in: Русский · עברית": links to the other courses of a translation group (nothing when there are none)
+function alsoIn(translations) {
+  if (!translations?.length) return '';
+  const links = translations.flatMap((t, i) => [i ? ' · ' : '', el('a', { href: `#/course/${t.id}`, title: t.title }, languageName(t.language))]);
+  return el('p', { class: 'also-in muted' }, 'Also in: ', ...links);
+}
+
 // a small select of the three languages (plus "All languages"); onPick gets the code or 'all'
 function languagePicker(value, onPick) {
   const s = el('select', { class: 'lang-select', title: 'Course language', onchange: () => onPick(s.value) },

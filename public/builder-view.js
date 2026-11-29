@@ -29,6 +29,23 @@ function fillStepsDialog(c) {
     } }, 'Write steps'))));
 }
 
+// the languages a course can still be translated into: not its own, not one it already has
+const translateTargets = (c, translations) => COURSE_LANGUAGES.filter(([code]) => code !== c.language && !translations.some((t) => t.language === code));
+
+function translateDialog(c, translations) {
+  const err = el('div', { class: 'error' });
+  const language = el('select', {}, ...translateTargets(c, translations).map(([code, name]) => el('option', { value: code }, name)));
+  const close = openModal(el('div', { class: 'setup' },
+    el('h2', {}, `${c.icon} Translate ${c.title}`),
+    el('p', { class: 'muted' }, 'The AI writes a separate course in the new language, with the same lessons and steps. Progress, ratings and insights start fresh, and later edits to one course do not change the other. Nothing is published until you review the draft.'),
+    el('label', {}, 'Translate into', language),
+    err,
+    el('div', { class: 'modal-actions' }, el('button', { onclick: () => close() }, 'Cancel'), el('button', { class: 'primary', onclick: async () => {
+      try { const b = await api('/builds/translate', 'POST', { courseId: c.id, language: language.value }); close(); location.hash = `#/builder/${b.id}`; }
+      catch (x) { err.textContent = x.message; }
+    } }, 'Translate'))));
+}
+
 async function showBuilder(bid) {
   const courses = await api('/courses');
   if (!bid) return showBuilderList(courses);
@@ -63,7 +80,7 @@ async function showBuilderList(courses) {
   for (const b of builds) {
     const row = el('article', { class: 'bld-row' },
       el('div', { class: 'bld-row-main' },
-        el('h3', {}, b.title, el('span', { class: 'chip kind' }, { new: 'New course', 'fill-steps': 'Write steps', revise: 'Improve lesson' }[b.kind]), languageChip(b.language, true), b.category && chip(b.category, 'cat')),
+        el('h3', {}, b.title, el('span', { class: 'chip kind' }, { new: 'New course', 'fill-steps': 'Write steps', revise: 'Improve lesson', translate: 'Translate' }[b.kind]), languageChip(b.language, true), b.category && chip(b.category, 'cat')),
         el('div', { class: 'muted bld-row-sub' }, `Updated ${timeAgo(b.updatedAt)} · ${b.model}`),
         b.progress.total ? unitsBar(b.progress) : ''),
       phaseChip(b.phase),

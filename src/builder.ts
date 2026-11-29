@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseDocument } from 'yaml';
 import { ROOT, coursesDir, dataDir } from './paths.ts';
 import { loadCourse } from './courses.ts';
 import type { Course } from './courses.ts';
 import { englishName } from './languages.ts';
+import type { Language } from './languages.ts';
 import type { Message } from './enrollment.ts';
 import { BUILDER_TOOL_NAMES } from './builder-tools.ts';
 import {
@@ -84,6 +86,7 @@ summing to 100) and summarise it in at most 8 lines. If the owner asks for chang
 // What differs per unit goes in the message, not the system prompt: the system prompt is byte-identical for every
 // unit and fix call of a build, so the CLI writes its big static parts to the prompt cache once.
 function unitTask(b: Build, unitId: string): string {
+  if (b.kind === 'translate') return translateTask(b, unitId);
   if (b.kind === 'revise') {
     const course = draftCourse(b)!;
     const item = course.items.find((i) => i.id === unitId)!;
@@ -120,6 +123,27 @@ Then call \`validate\`; errors about lesson files not yet written are expected, 
     earlierLessons(b, lesson.id)].filter(Boolean).join('\n\n');
 }
 
+// translate builds: the draft is a copy of the source course, each unit rewrites its files in place (rules: "Translating" in builder-rules.md)
+function translateTask(b: Build, unitId: string): string {
+  const course = draftCourse(b)!;
+  const language = englishName(b.language);
+  const read = (f: string) => fs.readFileSync(path.join(course.dir, f), 'utf8');
+  if (unitId === 'course') {
+    const files = ['course.yaml', 'tutor.md', 'placement.md', ...course.modules.map((m) => m.file), ...course.items.filter((i) => i.kind === 'exam').map((i) => i.file)]
+      .filter((f) => fs.existsSync(path.join(course.dir, f)));
+    return `## Your task now: translate unit "course" into ${language}
+Translate these files in place (read each with \`read_file\`, write it back with \`write_file\`): ${files.join(', ')}.
+In course.yaml translate the title, description, audience, category and every module, lesson and exam title; keep \`id\` = ${course.id}, \`language: ${b.language}\` and \`translatedFrom: ${b.sourceCourseId}\` exactly as they are.
+Do not touch lesson files or steps files. Then call \`validate\`; errors about other units are not yours.`;
+  }
+  const item = course.items.find((i) => i.id === unitId)!;
+  const steps = path.relative(course.dir, stepsFile(course, item));
+  const hasSteps = fs.existsSync(path.join(course.dir, steps));
+  return [`## Your task now: translate lesson ${item.id} into ${language}
+Rewrite the lesson file \`${item.file}\`${hasSteps ? ` and its steps file \`${steps}\`` : ''} in ${language}, in place. Do not change any other file. Then call \`validate\`.`,
+    `### Current lesson file ${item.file}\n\n${read(item.file)}`, hasSteps ? `### Current steps file ${steps}\n\n${read(steps)}` : ''].filter(Boolean).join('\n\n');
+}
+
 const FIX_TASK = '## Your task now: fix\nThe message lists the validator errors and the owner\'s comments per file. Change only what the errors and the comments ask. Keep every step, lesson and module id. Then call `validate`.';
 
 // the system prompt of every unit and fix call of a build: static parts only
@@ -128,7 +152,7 @@ export function buildSystemPrompt(b: Build, mode: Mode): string {
     `## This build\n${mode === 'interview' ? 'Mode: interview\n' : ''}Course id: ${b.courseId}\nTitle: ${b.title}\nCategory: ${b.category}\nLanguage: ${englishName(b.language)} (${b.language})\nDescription: ${b.description}`];
   if (mode === 'interview') return [...head, INTERVIEW].join('\n\n');
   const notes = path.join(buildDir(b.id), 'research.md');
-  return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`, qualityExample(),
+  return [...head, `## Course format (the contract your files must follow)\n\n${text('docs/course-format.md')}`, b.kind === 'translate' ? '' : qualityExample(),
     b.outline ? `## Approved outline\n${JSON.stringify(b.outline, null, 2)}` : '',
     fs.existsSync(notes) ? `## Research notes\n${fs.readFileSync(notes, 'utf8')}` : ''].filter(Boolean).join('\n\n');
 }
@@ -335,8 +359,9 @@ export function publishBuild(bid: string): { courseId: string } | { errors: stri
   const { errors } = validateCourse(b.courseId, draftRoot(bid));
   if (errors.length) return { errors };
   const target = path.join(coursesDir(), b.courseId);
-  if (b.kind === 'new' && fs.existsSync(target)) return { errors: [`courses/${b.courseId} already exists`] };
-  if (b.kind !== 'new') move(target, path.join(buildDir(bid), 'previous', b.courseId));
+  const fresh = b.kind === 'new' || b.kind === 'translate';
+  if (fresh && fs.existsSync(target)) return { errors: [`courses/${b.courseId} already exists`] };
+  if (!fresh) move(target, path.join(buildDir(bid), 'previous', b.courseId));
   move(path.join(draftRoot(bid), b.courseId), target);
   saveEstimate(b.courseId);
   b.phase = 'published';
@@ -368,6 +393,26 @@ export function startRevise(courseId: string, itemId: string, model: string, use
   fs.writeFileSync(path.join(buildDir(b.id), 'insights.md'),
     [lesson ? lessonInsightsText(lesson) : '', said.length ? `## Learner comments on this lesson\n${said.join('\n')}` : ''].filter(Boolean).join('\n\n'));
   b.units = [{ id: itemId, status: 'todo' }];
+  b.phase = 'generating';
+  saveBuild(b);
+  startGeneration(b.id);
+  return b;
+}
+
+// a build whose draft is a copy of the source course under a new id, language and `translatedFrom`;
+// units: the course files, then one per lesson
+export function startTranslate(source: Course, language: Language, model: string, userId: string): Build {
+  const courseId = `${source.id}-${language}`;
+  const b = createBuild({ kind: 'translate', title: source.title, description: `Translate ${source.title} into ${englishName(language)}`, category: source.category, language, model, courseId, sourceCourseId: source.id, userId });
+  const dir = path.join(draftRoot(b.id), courseId);
+  fs.cpSync(source.dir, dir, { recursive: true });
+  const manifest = path.join(dir, 'course.yaml');
+  const doc = parseDocument(fs.readFileSync(manifest, 'utf8'));      // a document keeps the file's comments and key order
+  doc.set('id', courseId);
+  doc.set('language', language);
+  doc.set('translatedFrom', source.id);
+  fs.writeFileSync(manifest, String(doc));
+  b.units = [{ id: 'course', status: 'todo' }, ...source.items.filter((i) => i.kind === 'lesson').map((i): Unit => ({ id: i.id, status: 'todo' }))];
   b.phase = 'generating';
   saveBuild(b);
   startGeneration(b.id);
