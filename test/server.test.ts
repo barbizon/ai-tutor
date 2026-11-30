@@ -364,7 +364,8 @@ test('player: state, Next, choice and short answers as JSON', async () => {
   assert.equal((await act(eid, 'next')).status, 409);
   assert.deepEqual(await (await act(eid, 'next')).json(), { error: 'step-not-done' });
   assert.deepEqual(await (await act(eid, 'answer', { answer: 'A' })).json(), { correct: false, why: 'Throughput is a rate.' });
-  assert.deepEqual(await (await act(eid, 'answer', { answer: 'B' })).json(), { error: 'already-answered' });
+  assert.deepEqual(await (await act(eid, 'answer', { answer: 'B' })).json(), { correct: true, why: 'Throughput is a rate.' });
+  assert.deepEqual(await (await act(eid, 'answer', { answer: 'A' })).json(), { error: 'already-answered' });
   assert.equal((await act(eid, 'answer', {})).status, 400);
 });
 

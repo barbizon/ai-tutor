@@ -81,8 +81,12 @@ test('explain and example need Next; choice and short need an answer first', asy
   assert.equal(state().current.id, 's4');
   reject(() => next(ID), 'step-not-done');
   assert.deepEqual(answer(ID, 'A'), { checked: { correct: false, why: 'Throughput is a rate.' } });
-  reject(() => answer(ID, 'B'), 'already-answered');
-  reject(() => answer(ID, 'Z'), 'already-answered');
+  // a wrong check can be tried again; once right it is done
+  assert.deepEqual(stepButtons(ID, 'l1', 's4', 'ask'), ['Next', 'Try again (answer this check again on the step)', 'Ask the tutor']);
+  assert.deepEqual(answer(ID, 'B'), { checked: { correct: true, why: 'Throughput is a rate.' } });
+  assert.equal(state().steps[3].result.correct, true);
+  reject(() => answer(ID, 'A'), 'already-answered');
+  assert.deepEqual(stepButtons(ID, 'l1', 's4', 'ask'), ['Next', 'Ask the tutor']);
   next(ID);
   assert.deepEqual(answer(ID, '90'), { checked: { correct: false, why: '90 per minute times 10 minutes.' } });
   assert.equal(state().steps[4].result.correct, false);
@@ -318,13 +322,13 @@ test('the dashboard shows the current step title as the stopped-at line', async 
 
 test('the tutor is told exactly which buttons are on the screen: an answered short step has no answer button', async () => {
   await walkTo('s5');
-  assert.deepEqual(stepButtons(ID, 'l1', 's5', 'ask'), ['the answer box with "Check" on the step (one try, checked at once)', 'Ask the tutor']);
-  answer(ID, '1');                                         // wrong, and answered once
-  assert.deepEqual(stepButtons(ID, 'l1', 's5', 'ask'), ['Next', 'Ask the tutor']);
+  assert.deepEqual(stepButtons(ID, 'l1', 's5', 'ask'), ['the answer box with "Check" on the step (checked at once)', 'Ask the tutor']);
+  answer(ID, '1');                                         // wrong: it can be tried again on the step
+  assert.deepEqual(stepButtons(ID, 'l1', 's5', 'ask'), ['Next', 'Try again (answer this check again on the step)', 'Ask the tutor']);
   await play(startThread(ID, 's5', 'ask', 'how is it calculated?'));
   const course = loadCourse('steps-demo');
   const prompt = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't1')!, loadSteps(course, course.items[0])![4], null, stepButtons(ID, 'l1', 's5', 'ask'));
-  assert.match(prompt, /# Buttons on the learner's screen now\n- Next\n- Ask the tutor\n/);
+  assert.match(prompt, /# Buttons on the learner's screen now\n- Next\n- Try again \(answer this check again on the step\)\n- Ask the tutor\n/);
   next(ID);
   assert.deepEqual(stepButtons(ID, 'l1', 's6', 'ask'), ['Write answer', 'Ask the tutor']);
   assert.deepEqual(stepButtons(ID, 'l1', 's6', 'grade'), ['Write a new answer', 'Ask the tutor']);

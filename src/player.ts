@@ -183,8 +183,10 @@ export function stepButtons(eid: string, itemId: string, stepId: string, mode: T
   const out: string[] = [];
   const canNext = complete(c, step);
   if (canNext) out.push(index === c.steps.length - 1 ? 'Finish lesson' : 'Next');
-  if ((step.type === 'choice' || step.type === 'short') && !lastStepRecord(c, step)) {
-    out.push(step.type === 'choice' ? 'the answer options on the step (one try, checked at once)' : 'the answer box with "Check" on the step (one try, checked at once)');
+  if (step.type === 'choice' || step.type === 'short') {
+    const last = lastStepRecord(c, step);
+    if (!last) out.push(step.type === 'choice' ? 'the answer options on the step (checked at once)' : 'the answer box with "Check" on the step (checked at once)');
+    else if (!last.correct) out.push('Try again (answer this check again on the step)');
   }
   if (step.type === 'open') {
     const graded = mode === 'grade' || openGrades(c, step).length > 0;
@@ -331,7 +333,8 @@ export function answer(eid: string, text: unknown):
   if (typeof text !== 'string' || !text.trim()) throw new PlayerError(400, 'answer is required');
   if (step.type === 'explain' || step.type === 'example') throw new PlayerError(409, 'nothing-to-answer');
   if (step.type === 'choice' || step.type === 'short') {
-    if (lastStepRecord(c, step)) throw new PlayerError(409, 'already-answered');
+    // a wrong check can be tried again on the step (Try again); a right one is done
+    if (lastStepRecord(c, step)?.correct) throw new PlayerError(409, 'already-answered');
     const choice = step as ChoiceStep;
     if (step.type === 'choice' && !choice.options.some((o) => o.key === text.trim())) throw new PlayerError(400, 'unknown option');
     const correct = step.type === 'choice' ? checkChoice(choice, text) : checkShort(step as ShortStep, text);

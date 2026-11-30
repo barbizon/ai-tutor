@@ -43,6 +43,7 @@ function playerPane(h, initial) {
   let notice = '';
   const away = new Set();     // threads the learner stepped out of with "Back to the lesson"
   let finished = null;
+  let retrying = false;       // the learner pressed Try again on a wrong check: show it unanswered
   const shown = new Set();    // finished steps opened to show the learner's answer        // set when the lesson was completed by a stream: the card stays, a Continue button appears
   const scroll = h.scroll;
   scroll.classList.add('player');
@@ -84,6 +85,7 @@ function playerPane(h, initial) {
   async function check(answer) {
     if (busy || !answer.trim()) return;
     notice = '';
+    retrying = false;
     try {
       const res = await fetch(`/api/enrollments/${h.id}/player/answer`, { method: 'POST', body: JSON.stringify({ answer }) });
       const data = await res.json();
@@ -262,7 +264,7 @@ function playerPane(h, initial) {
     } else if (c.type === 'choice') {
       parts.push(el('div', { class: 'step-tags' }, chip('Question')));
       parts.push(mdBlock(c.question));
-      const res = state.steps[state.index].result;
+      const res = retrying ? null : state.steps[state.index].result;
       parts.push(el('div', { class: 'options' }, ...c.options.map((o) => {
         let cls = 'option';
         if (res) { if (o.key === c.answer) cls += ' right'; else if (o.key === res.answer) cls += ' wrong'; }
@@ -273,7 +275,7 @@ function playerPane(h, initial) {
     } else if (c.type === 'short') {
       parts.push(el('div', { class: 'step-tags' }, chip('Question')));
       parts.push(mdBlock(c.question));
-      const res = state.steps[state.index].result;
+      const res = retrying ? null : state.steps[state.index].result;
       if (res) {
         parts.push(el('div', { class: 'line learner bubble', dir: 'auto' }, '> ' + res.answer));
         parts.push(verdict(res.correct, c.why));
@@ -310,6 +312,11 @@ function playerPane(h, initial) {
       else row.append(btn(res ? 'Write a new answer' : 'Write answer', writeAnswer, cls));
       // a gated assessment never traps the learner: move on now, pass it later from My courses
       if (c.gate && !state.canNext) row.append(btn('Skip for now', skip, '', busy));
+    }
+    // a wrong check can be answered again right here
+    const checked = state.steps[state.index].result;
+    if ((c.type === 'choice' || c.type === 'short') && checked && !checked.correct && !retrying) {
+      row.append(btn('Try again', () => { retrying = true; render(); }));
     }
     if (c.type === 'explain' && c.term) row.append(btn('I know this', () => knowTerm(c.term)));
     const explained = state.threads.some((t) => t.stepId === c.id && t.mode === 'explain');
