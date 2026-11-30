@@ -382,8 +382,8 @@ async function showConsole(id, startItem = null) {
     const overlay = el('div', { class: 'editor-overlay' },
       el('div', { class: 'editor', role: 'dialog', ariaLabel: 'Your answer' },
         el('div', { class: 'editor-head' }, el('h2', {}, 'Your answer'), item && el('span', { class: 'muted' }, item.title.replace(': ', ' · '))),
-        question,
-        area,
+        // a task (Write answer) sits left of the answer, so both stay readable; a tutor's question stays above it
+        el('div', { class: `editor-body${opts.question ? ' split' : ''}` }, question, area),
         el('div', { class: 'editor-foot' }, count,
           el('button', { onclick: () => close(true) }, ps ? 'Back to the lesson' : 'Back to chat'), sendBtn)));
     function refreshCount() {
