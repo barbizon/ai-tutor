@@ -364,6 +364,38 @@ async function showConsole(id, startItem = null) {
   }
 
   // notepad-like popup sharing its text with the bottom input
+  // the bar between the task and the answer: drag it (or use the arrow keys) to share the width; the share is remembered
+  const SPLIT_KEY = 'ai-tutor.editor-split';
+  function splitter(left) {
+    const clamp = (v) => Math.min(75, Math.max(20, v));
+    const set = (v) => {
+      v = clamp(v);
+      left.style.flexBasis = v + '%';
+      bar.setAttribute('aria-valuenow', String(Math.round(v)));
+      try { localStorage.setItem(SPLIT_KEY, String(v)); } catch { /* no storage */ }
+    };
+    const bar = el('div', { class: 'editor-split', role: 'separator', tabIndex: 0, ariaOrientation: 'vertical', ariaLabel: 'Resize the task and the answer', title: 'Drag to resize' });
+    bar.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      bar.setPointerCapture(e.pointerId);
+      const box = bar.parentElement.getBoundingClientRect();
+      const move = (ev) => set((ev.clientX - box.left) / box.width * 100);
+      const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.classList.remove('dragging'); };
+      bar.classList.add('dragging');
+      bar.addEventListener('pointermove', move);
+      bar.addEventListener('pointerup', up);
+    });
+    bar.addEventListener('keydown', (e) => {
+      const now = parseFloat(left.style.flexBasis) || 42;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); set(now - 5); }
+      if (e.key === 'ArrowRight') { e.preventDefault(); set(now + 5); }
+    });
+    let saved = null;
+    try { saved = parseFloat(localStorage.getItem(SPLIT_KEY)); } catch { /* no storage */ }
+    if (saved) left.style.flexBasis = clamp(saved) + '%';
+    return bar;
+  }
+
   function openEditor(opts = {}) {
     setEditorOpen(true);
     const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: ps && !opts.question ? 'Ask about this step here. Enter adds a line.' : 'Write your answer here. Enter adds a line.' });
@@ -383,7 +415,7 @@ async function showConsole(id, startItem = null) {
       el('div', { class: 'editor', role: 'dialog', ariaLabel: 'Your answer' },
         el('div', { class: 'editor-head' }, el('h2', {}, 'Your answer'), item && el('span', { class: 'muted' }, item.title.replace(': ', ' · '))),
         // a task (Write answer) sits left of the answer, so both stay readable; a tutor's question stays above it
-        el('div', { class: `editor-body${opts.question ? ' split' : ''}` }, question, area),
+        el('div', { class: `editor-body${opts.question ? ' split' : ''}` }, question, opts.question && splitter(question), area),
         el('div', { class: 'editor-foot' }, count,
           el('button', { onclick: () => close(true) }, ps ? 'Back to the lesson' : 'Back to chat'), sendBtn)));
     function refreshCount() {
