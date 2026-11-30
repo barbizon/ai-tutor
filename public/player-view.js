@@ -63,7 +63,8 @@ function playerPane(h, initial) {
   async function next() {
     if (busy) return;
     const s = await post('next');
-    if (s?.advancedFrom) return h.reload();
+    // the lesson ended on Finish lesson: the same Lesson complete card, with the Week review
+    if (s?.advancedFrom) { finished = { el: el('div'), from: s.advancedFrom }; h.refreshDetail(); return render(); }
     if (s) { state = s; h.onState(state); h.refreshDetail(); }
     render();
   }
