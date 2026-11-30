@@ -168,6 +168,36 @@ function variantFor(eid: string, c: Ctx, step: OpenStep): { variant: Variant | n
     : { variant: null, needsVariant: true };
 }
 
+// the buttons the learner sees on a step right now, as the page draws them (actions() in public/player-view.js, the task
+// page): the tutor may name only these. In a grade thread the answer is being graded, so the next one is "a new answer".
+export function stepButtons(eid: string, itemId: string, stepId: string, mode: ThreadMode): string[] {
+  const c = ctxFor(eid, itemId);
+  const step = c?.steps.find((s) => s.id === stepId);
+  if (!c || !step) return [];
+  const index = currentIndex(eid, c);
+  if (c.item.id !== c.p.position || c.steps[index].id !== stepId) {
+    return step.type === 'open'
+      ? ['"Send for a new grade" on this task page (reached by "Try again" next to the task in the finished steps or in Grades on My courses)']
+      : ['none on this step: it is finished and the learner is further on'];
+  }
+  const out: string[] = [];
+  const canNext = complete(c, step);
+  if (canNext) out.push(index === c.steps.length - 1 ? 'Finish lesson' : 'Next');
+  if ((step.type === 'choice' || step.type === 'short') && !lastStepRecord(c, step)) {
+    out.push(step.type === 'choice' ? 'the answer options on the step (one try, checked at once)' : 'the answer box with "Check" on the step (one try, checked at once)');
+  }
+  if (step.type === 'open') {
+    const graded = mode === 'grade' || openGrades(c, step).length > 0;
+    out.push(variantFor(eid, c, step).needsVariant ? 'Get a new scenario' : graded ? 'Write a new answer' : 'Write answer');
+    if (step.gate && !canNext) out.push('Skip for now');
+  }
+  if (step.type === 'explain' && step.term) out.push('I know this');
+  const explained = listThreads(eid).some((t) => t.itemId === c.item.id && t.stepId === step.id && t.mode === 'explain');
+  if ((step.type === 'explain' || step.type === 'example') && !explained) out.push('Explain differently');
+  out.push('Ask the tutor');
+  return out;
+}
+
 export function playerState(eid: string) {
   const c = playerCtx(eid);
   if (!c) {

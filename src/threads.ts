@@ -9,6 +9,7 @@ import type { Message, Thread, ThreadMode } from './enrollment.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
 import { buildDrillPrompt, buildThreadPrompt, buildWeekPrompt } from './prompt.ts';
+import { stepButtons } from './player.ts';
 import { runGuarded } from './session.ts';
 import { loadSteps } from './steps.ts';
 import { getSettings } from './settings.ts';
@@ -66,7 +67,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   // a resumed CLI session ignores a new system prompt, so when the context changed (a new grade, notes, rules, the answer key
   // after answering) the thread starts a fresh session with the new prompt and the conversation so far
   const systemPrompt = thread.mode === 'week' ? buildWeekPrompt(course, start, thread)
-    : thread.mode === 'drill' ? buildDrillPrompt(course, start, thread) : buildThreadPrompt(course, start, thread, step!, variant);
+    : thread.mode === 'drill' ? buildDrillPrompt(course, start, thread) : buildThreadPrompt(course, start, thread, step!, variant, stepButtons(eid, thread.itemId, thread.stepId!, thread.mode));
   const promptHash = crypto.createHash('sha256').update(systemPrompt).digest('hex').slice(0, 16);
   if (thread.sessionId && thread.promptHash !== promptHash) thread.sessionId = null;
   let message: string;

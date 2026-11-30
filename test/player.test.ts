@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCourse } from '../src/courses.ts';
 import { appendNote, createEnrollment, enrollmentDir, getProgress, readCorrections, readParked, readRecaps, saveProgress } from '../src/enrollment.ts';
-import { answer, continueThread, known, raiseAnswer, skipGate, raiseView, taskGrades, newVariant, next, playerState, startThread } from '../src/player.ts';
+import { answer, continueThread, known, raiseAnswer, skipGate, raiseView, taskGrades, newVariant, next, playerState, startThread, stepButtons } from '../src/player.ts';
 import { buildThreadPrompt } from '../src/prompt.ts';
 import { getThread } from '../src/enrollment.ts';
 import { loadSteps } from '../src/steps.ts';
@@ -314,4 +314,19 @@ test('the dashboard shows the current step title as the stopped-at line', async 
   assert.equal(row(), 'Backlog');
   await walkTo('s4');
   assert.equal(row(), 'Which is a throughput?');
+});
+
+test('the tutor is told exactly which buttons are on the screen: an answered short step has no answer button', async () => {
+  await walkTo('s5');
+  assert.deepEqual(stepButtons(ID, 'l1', 's5', 'ask'), ['the answer box with "Check" on the step (one try, checked at once)', 'Ask the tutor']);
+  answer(ID, '1');                                         // wrong, and answered once
+  assert.deepEqual(stepButtons(ID, 'l1', 's5', 'ask'), ['Next', 'Ask the tutor']);
+  await play(startThread(ID, 's5', 'ask', 'how is it calculated?'));
+  const course = loadCourse('steps-demo');
+  const prompt = buildThreadPrompt(course, getProgress(ID)!, getThread(ID, 't1')!, loadSteps(course, course.items[0])![4], null, stepButtons(ID, 'l1', 's5', 'ask'));
+  assert.match(prompt, /# Buttons on the learner's screen now\n- Next\n- Ask the tutor\n/);
+  next(ID);
+  assert.deepEqual(stepButtons(ID, 'l1', 's6', 'ask'), ['Write answer', 'Ask the tutor']);
+  assert.deepEqual(stepButtons(ID, 'l1', 's6', 'grade'), ['Write a new answer', 'Ask the tutor']);
+  assert.deepEqual(stepButtons(ID, 'l1', 's5', 'ask'), ['none on this step: it is finished and the learner is further on']);
 });

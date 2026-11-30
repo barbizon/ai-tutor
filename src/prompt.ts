@@ -190,7 +190,7 @@ function lessonGrades(eid: string, attempts: AttemptRecord[], itemId: string, st
 // A thread's whole context: the thread rules, the course persona, the one step, the lesson's Key terms and what is known
 // about the learner. No outline, no other lessons, no history outside the thread.
 // The answer key is left out of an ask/explain thread until the learner has answered (choice/short) or been graded (open).
-export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, step: Step, variant: string | null): string {
+export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, step: Step, variant: string | null, buttons: string[] = []): string {
   const item = course.items.find((i) => i.id === thread.itemId)!;
   const attempts = readAttempts(p.id);
   const rubricIds = attempts.flatMap((a) => a.type === 'rubric' && a.gateId === item.id && a.stepId === step.id ? [a.assessmentId] : []);
@@ -206,6 +206,7 @@ export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, s
       ...(thread.assessmentId ? [`Assessment id: ${thread.assessmentId}`] : []),
       `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
     `# The step\n${stepBlock(step, variant, showKey)}`,
+    `# Buttons on the learner's screen now\n${buttons.map((b) => `- ${b}`).join('\n') || '- none'}\nWhen you tell the learner to press something, name only a button from this list, exactly as written. Never name any other button.`,
     `# Lesson key terms\n${lessonSection(course, item.file, 'Key terms') || 'none'}`,
     `# Grades in this lesson\n${lessonGrades(p.id, attempts, item.id, step.id, p.passMark) || 'none yet'}`,
     `# Learner\nKnown terms: ${known.join(', ') || 'none'}\nLearner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}\nPast corrections (last ${MAX_CORRECTIONS}):\n${pastCorrections(p.id) || '- none yet'}`,
