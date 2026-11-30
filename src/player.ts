@@ -18,7 +18,7 @@ export class PlayerError extends Error {
   constructor(status: number, code: string) { super(code); this.status = status; }
 }
 
-type Ctx = { p: Progress; course: Course; item: Item; steps: Step[]; attempts: AttemptRecord[] };
+export type Ctx = { p: Progress; course: Course; item: Item; steps: Step[]; attempts: AttemptRecord[] };
 type Rubric = Extract<AttemptRecord, { type: 'rubric' }>;
 export type Variant = { id: string; scenario: string; generated?: boolean };
 export type PlayerEvent = unknown;
@@ -30,7 +30,7 @@ export function playerCtx(eid: string): Ctx | null {
 }
 
 // the same context for any lesson of the run (a task answered again from the course page)
-function ctxFor(eid: string, itemId: string): Ctx | null {
+export function ctxFor(eid: string, itemId: string): Ctx | null {
   const p = getProgress(eid);
   if (!p) return null;
   const course = loadCourse(p.courseId);
@@ -75,14 +75,14 @@ const stepRubrics = (c: Ctx, step: Step) =>
   c.attempts.filter((a): a is Rubric => a.type === 'rubric' && a.gateId === c.item.id && a.stepId === step.id);
 
 // every graded attempt of an open step, oldest first, judged at the current pass mark
-function openGrades(c: Ctx, step: Step) {
+export function openGrades(c: Ctx, step: Step) {
   const ids = new Set(stepRubrics(c, step).map((r) => r.assessmentId));
   return effectiveScores(c.attempts).filter((s) => ids.has(s.assessmentId))
     .map((s) => ({ assessmentId: s.assessmentId, total: s.result.total, critical: s.result.critical, passed: isPass(s.result, c.p.passMark) }));
 }
 
 // the grade that counts for a task: its best (the latest of equal ones), with every total on the way
-function bestGrade(grades: ReturnType<typeof openGrades>) {
+export function bestGrade(grades: ReturnType<typeof openGrades>) {
   if (!grades.length) return undefined;
   const best = grades.reduce((b, g) => (g.total >= b.total && !(b.passed && !g.passed) ? g : b));
   return { ...best, tries: grades.map((g) => g.total) };
@@ -188,7 +188,7 @@ export function playerState(eid: string) {
     current: publicStep(c, step),
     canNext,
     ...(step.type === 'open' ? variantFor(eid, c, step) : {}),
-    threads: listThreads(eid).filter((t) => t.itemId === c.item.id).map((t) => ({
+    threads: listThreads(eid).filter((t) => t.itemId === c.item.id && t.mode !== 'week' && t.mode !== 'drill').map((t) => ({
       id: t.id, stepId: t.stepId, mode: t.mode, open: threadOpen(t),
       messages: threadMessages(eid, t.id).map((m) => ({ role: m.role, text: m.text, at: m.at })),
     })),
@@ -270,7 +270,7 @@ export function known(eid: string, term: unknown) {
 export type Run = (onEvent: (e: PlayerEvent) => void) => Promise<void>;
 
 // runs one thread turn, then lets the lesson finish when that turn completed it
-function runThread(eid: string, t: Thread, text: string | null, variant: string | null, finish = true): Run {
+export function runThread(eid: string, t: Thread, text: string | null, variant: string | null, finish = true): Run {
   return async (onEvent) => {
     onEvent({ type: 'thread', id: t.id, mode: t.mode, stepId: t.stepId });
     await runThreadTurn(eid, t.id, text, variant, onEvent);
@@ -327,7 +327,8 @@ export function answer(eid: string, text: unknown):
 
 // every graded open task of the run, lesson by lesson: tries on the way, the best grade, and whether it can be raised
 type TaskGrade = { itemId: string; itemTitle: string; stepId: string; title: string; kind: 'practice' | 'assessment';
-  tries: number[]; best: number | null; passed: boolean; canRaise: boolean };
+  tries: number[]; best: number | null; passed: boolean; canRaise: boolean;
+  weekReview: boolean };     // the lesson is behind the learner: its Week review is open
 
 export function taskGrades(eid: string): TaskGrade[] {
   const p = getProgress(eid);
@@ -341,17 +342,17 @@ export function taskGrades(eid: string): TaskGrade[] {
       const best = step.type === 'open' ? bestGrade(openGrades(c, step)) : undefined;
       if (!best && step.type === 'open' && step.gate && left) {
         return [{ itemId: item.id, itemTitle: item.title, stepId: step.id, title: stepLabel(step), kind: step.kind,
-          tries: [], best: null, passed: false, canRaise: true }];
+          tries: [], best: null, passed: false, canRaise: true, weekReview: left }];
       }
       if (!best) return [];
       return [{ itemId: item.id, itemTitle: item.title, stepId: step.id, title: stepLabel(step), kind: (step as OpenStep).kind,
-        tries: best.tries, best: best.total, passed: best.passed, canRaise: !best.passed }];
+        tries: best.tries, best: best.total, passed: best.passed, canRaise: !best.passed, weekReview: left }];
     });
   });
 }
 
 // a lesson the position has moved past (a skipped gate stays answerable from there)
-function lessonLeft(c: Ctx): boolean {
+export function lessonLeft(c: Ctx): boolean {
   const ids = c.course.items.map((i) => i.id);
   return c.p.position === 'completed' || ids.indexOf(c.item.id) < ids.indexOf(c.p.position);
 }
@@ -423,9 +424,13 @@ export function startThread(eid: string, stepId: unknown, mode: unknown, message
 
 export function continueThread(eid: string, tid: string, message: unknown): { run: Run } {
   const t = getThread(eid, tid);
-  if (!t || t.mode === 'variant') throw new PlayerError(404, 'thread not found');
+  if (!t || t.mode === 'variant' || t.mode === 'week') throw new PlayerError(404, 'thread not found');
   if (typeof message !== 'string' || !message.trim()) throw new PlayerError(400, 'message is required');
   if (isBusy(eid)) throw new PlayerError(409, 'busy');
+  if (t.mode === 'drill') {       // a follow-up about a drill: no step, and the lesson never moves
+    needCredits(getProgress(eid)!.userId);
+    return { run: runThread(eid, t, message, null, false) };
+  }
   const c = ctxFor(eid, t.itemId);
   if (!c) throw new PlayerError(404, 'thread not found');
   needCredits(c.p.userId);

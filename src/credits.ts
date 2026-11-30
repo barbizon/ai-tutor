@@ -65,7 +65,7 @@ const readWallets = () => readJson<Record<string, Wallet>>(walletsFile(), {});
 const EMPTY: Wallet = { balance: 0, lastAdded: 0, topUpAt: null };
 
 // what a charge was for: the course, and the run, lesson or build it belongs to. Recorded on the usage line and the wallet history line.
-export type SpendKind = 'tutor' | 'thread-ask' | 'thread-explain' | 'thread-reason' | 'grade' | 'variant' | 'build';
+export type SpendKind = 'tutor' | 'thread-ask' | 'thread-explain' | 'thread-reason' | 'grade' | 'variant' | 'week' | 'drill' | 'build';
 export type Spend = { courseId: string; kind: SpendKind; enrollmentId?: string; itemId?: string; buildId?: string };
 
 type Who = { userId?: string; note?: string; courseId?: string; enrollmentId?: string; itemId?: string; buildId?: string; spend?: SpendKind };

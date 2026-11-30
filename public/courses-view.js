@@ -186,7 +186,10 @@ function tasksList(c) {
       el('span', { class: t.passed ? 'ok' : 'bad' }, t.passed ? '✓' : '✗'),
       el('span', { class: 'tg-title' }, t.title, el('span', { class: 'muted' }, ` · ${t.itemTitle.replace(': ', ' — ')}`)),
       el('span', { class: 'tg-tries' }, t.best === null ? 'skipped' : t.tries.length > 1 ? `${t.tries.join(' → ')} · best ${t.best}` : String(t.best)),
-      t.canRaise ? el('a', { class: 'tg-link', href: `#/task/${c.id}/${t.itemId}/${t.stepId}` }, 'Try again') : el('span'))));
+      t.canRaise ? el('a', { class: 'tg-link', href: `#/task/${c.id}/${t.itemId}/${t.stepId}` }, 'Try again') : el('span'))),
+    // one Week review link per lesson the learner has finished
+    el('div', { class: 'week-links' }, ...[...new Map(c.tasks.filter((t) => t.weekReview).map((t) => [t.itemId, t.itemTitle])).entries()].map(([itemId, title]) =>
+      el('a', { class: 'tg-link', href: `#/week/${c.id}/${itemId}` }, `Week review · ${title.replace(': ', ' — ')}`))));
 }
 
 function dashCard(c, full, reload) {
@@ -461,9 +464,10 @@ async function showCatalog(screen, courseId, companyId) {
     : screen === 'insights' ? await showInsights(courses, courseId)
     : screen === 'review' ? await showReview(courses, courseId)
     : screen === 'task' ? await showTask(courses, ...courseId)
+    : screen === 'week' ? await showWeek(courses, ...courseId)
     : screen === 'certificate' ? await showCertificate(courses, courseId)
     : screen === 'course' ? await showCourse(courses, courseId) : await SCREENS[screen](courses, () => showCatalog(screen));
-  const active = screen === 'course' || screen === 'start' ? 'all' : screen === 'review' || screen === 'certificate' || screen === 'task' ? 'my'
+  const active = screen === 'course' || screen === 'start' ? 'all' : screen === 'review' || screen === 'certificate' || screen === 'task' || screen === 'week' ? 'my'
     : screen === 'admin' && companyId ? 'teams' : screen;
   app.replaceChildren(shell(active, courses, content));
 }

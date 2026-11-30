@@ -147,14 +147,15 @@ async function route() {
   const atm = location.hash.match(/^#\/team\/c\/([\w-]+)(?:\/([\w-]+))?$/);     // a company's Team page, for platform admins
   const rv = location.hash.match(/^#\/(review|certificate)\/([\w-]+)$/);
   const tk = location.hash.match(/^#\/task\/([\w-]+)\/([\w.-]+)\/([\w.-]+)$/);     // one graded task, answered again
-  const screen = tk ? 'task' : rv ? rv[1] : sm ? 'start' : am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived|teams|profile|credits)$/)?.[1] ?? 'my';
+  const wk = location.hash.match(/^#\/week\/([\w-]+)\/([\w.-]+)$/);     // the Week review of a finished lesson
+  const screen = tk ? 'task' : wk ? 'week' : rv ? rv[1] : sm ? 'start' : am || atm ? 'admin' : ins ? 'insights' : cm ? 'course' : tm ? 'team' : location.hash.match(/^#\/(my|all|bin|archived|teams|profile|credits)$/)?.[1] ?? 'my';
   if (bm && !currentUser.canAuthor) { location.hash = '#/my'; return; }       // only Team Authors and admins have the Course builder
   if (bm) {
     try { await showBuilder(bm[1] ?? null); }
     catch (x) { showFailure(x); }
     return;
   }
-  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, tk ? tk.slice(1) : rv?.[2] ?? sm?.[1] ?? ins?.[1] ?? cm?.[1] ?? tm?.[1] ?? atm?.[2], sm?.[2] ?? atm?.[1])); }
+  try { await (m ? showConsole(m[1], m[2] ?? null) : showCatalog(screen, tk ? tk.slice(1) : wk ? wk.slice(1) : rv?.[2] ?? sm?.[1] ?? ins?.[1] ?? cm?.[1] ?? tm?.[1] ?? atm?.[2], sm?.[2] ?? atm?.[1])); }
   catch (x) { showFailure(x); }
 }
 window.addEventListener('hashchange', route);

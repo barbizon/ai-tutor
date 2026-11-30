@@ -103,11 +103,12 @@ function messageEl(m) {
 }
 
 // the read-only record of a passed lesson
-function recordView(data, back) {
+function recordView(data, back, runId) {
   const section = (title, ...kids) => el('section', { class: 'rec-section' }, el('h3', {}, title), ...kids);
   const parts = [el('div', { class: 'rec-head' },
     el('h2', {}, data.item.title.replace(': ', ' · ')),
     data.item.kind === 'exam' && chip('Exam'),
+    data.weekReview && el('a', { class: 'week-link', href: `#/week/${runId}/${data.item.id}` }, 'Week review'),
     el('button', { onclick: back }, 'Back to the current lesson'))];
   if (data.recap) parts.push(el('div', { class: 'rec-recap' }, el('strong', {}, 'Recap'), el('p', {}, data.recap)));
   if (data.keyTerms.length) parts.push(section('Key terms', el('div', { class: 'chips' }, ...data.keyTerms.map((t) => chip(t)))));
@@ -364,38 +365,6 @@ async function showConsole(id, startItem = null) {
   }
 
   // notepad-like popup sharing its text with the bottom input
-  // the bar between the task and the answer: drag it (or use the arrow keys) to share the width; the share is remembered
-  const SPLIT_KEY = 'ai-tutor.editor-split';
-  function splitter(left) {
-    const clamp = (v) => Math.min(75, Math.max(20, v));
-    const set = (v) => {
-      v = clamp(v);
-      left.style.flexBasis = v + '%';
-      bar.setAttribute('aria-valuenow', String(Math.round(v)));
-      try { localStorage.setItem(SPLIT_KEY, String(v)); } catch { /* no storage */ }
-    };
-    const bar = el('div', { class: 'editor-split', role: 'separator', tabIndex: 0, ariaOrientation: 'vertical', ariaLabel: 'Resize the task and the answer', title: 'Drag to resize' });
-    bar.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      bar.setPointerCapture(e.pointerId);
-      const box = bar.parentElement.getBoundingClientRect();
-      const move = (ev) => set((ev.clientX - box.left) / box.width * 100);
-      const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.classList.remove('dragging'); };
-      bar.classList.add('dragging');
-      bar.addEventListener('pointermove', move);
-      bar.addEventListener('pointerup', up);
-    });
-    bar.addEventListener('keydown', (e) => {
-      const now = parseFloat(left.style.flexBasis) || 42;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); set(now - 5); }
-      if (e.key === 'ArrowRight') { e.preventDefault(); set(now + 5); }
-    });
-    let saved = null;
-    try { saved = parseFloat(localStorage.getItem(SPLIT_KEY)); } catch { /* no storage */ }
-    if (saved) left.style.flexBasis = clamp(saved) + '%';
-    return bar;
-  }
-
   function openEditor(opts = {}) {
     setEditorOpen(true);
     const area = el('textarea', { class: 'editor-area', spellcheck: false, placeholder: ps && !opts.question ? 'Ask about this step here. Enter adds a line.' : 'Write your answer here. Enter adds a line.' });
@@ -497,7 +466,7 @@ async function showConsole(id, startItem = null) {
     try { data = await api(`/enrollments/${id}/items/${encodeURIComponent(itemId)}`); }
     catch (x) { data = null; record.replaceChildren(el('div', { class: 'error' }, x.message)); }
     if (token !== viewToken) return;
-    if (data) record.replaceChildren(...recordView(data, () => { location.hash = `#/run/${id}`; }));
+    if (data) record.replaceChildren(...recordView(data, () => { location.hash = `#/run/${id}`; }, id));
     chat.hidden = true; record.hidden = false; record.scrollTop = 0;
     renderSide();
   }

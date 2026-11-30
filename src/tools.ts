@@ -3,14 +3,14 @@ import type { Course } from './courses.ts';
 import { computeResult, isPass, validateRubric } from './grading.ts';
 import type { Deduction, Result, RubricItem } from './grading.ts';
 import {
-  appendAttempt, appendCorrection, appendNote, appendParked, appendRecap, getProgress, getThread, readAttempts, readMessages, saveProgress, writeCheckpoint,
+  appendAttempt, appendCorrection, appendDrill, appendNote, appendParked, appendRecap, getProgress, getThread, readAttempts, readDrills, readMessages, readWeekReviews, saveProgress, writeCheckpoint,
 } from './enrollment.ts';
 import { CAUSES } from './enrollment.ts';
 import type { AttemptRecord, Cause, Progress } from './enrollment.ts';
 
 export const TOOL_NAMES = [
   'publish_rubric', 'record_grade', 'correct_grade', 'advance', 'save_checkpoint', 'note_learner', 'read_course',
-  'log_correction', 'park_question',
+  'log_correction', 'park_question', 'record_drill_grade',
 ];
 
 export type ToolResult = { ok: boolean; text: string };
@@ -131,6 +131,21 @@ export function correctGrade(eid: string, a: { assessmentId: string; items: Grad
   appendAttempt(eid, { type: 'correction', assessmentId: a.assessmentId, result, feedback: '', reason: a.reason, at: new Date().toISOString() });
   addCorrection(eid, { concept: 'grading', learnerSaid: `challenged grade ${a.assessmentId}`, correction: a.reason, cause: 'tutor-error' }, rubric.stepId);
   return ok(describe(eid, a.assessmentId, result));
+}
+
+// Grades a Week review drill. Practice only: it goes to drills.jsonl, so no grade, gate, certificate or position changes.
+// The drill is the one the thread belongs to; its rubric was written with the drill.
+export function recordDrillGrade(eid: string, a: { items: GradeItems; feedback: string }, threadId?: string): ToolResult {
+  const t = threadId ? getThread(eid, threadId) : null;
+  const review = t?.drillId ? readWeekReviews(eid)[t.itemId] : null;
+  const drill = review && [...review.drills, ...(review.previous ?? [])].find((d) => d.id === t!.drillId);
+  if (!t || !drill) return no('this is not a drill thread');
+  if (readDrills(eid).some((g) => g.threadId === t.id)) return no('this drill answer is already graded');
+  if (!readMessages(eid).some((m) => m.threadId === t.id && m.role === 'learner')) return no("wait for the learner's answer before grading");
+  const result = computeResult(drill.rubric, a.items, false);
+  if (typeof result === 'string') return no(result);
+  appendDrill(eid, { type: 'drill', itemId: t.itemId, drillId: drill.id, threadId: t.id, total: result.total, items: result.items, feedback: a.feedback, at: new Date().toISOString() });
+  return ok(`${drill.id}: ${result.total}/100 (practice only, no grade changes)`);
 }
 
 export function advance(eid: string, a: { to: string; recap: string }): ToolResult {
