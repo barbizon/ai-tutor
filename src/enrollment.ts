@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dataDir } from './paths.ts';
 import type { Course } from './courses.ts';
-import type { Result, RubricItem } from './grading.ts';
+import type { GradedItem, Result, RubricItem } from './grading.ts';
 import { appendPeriod, emptyKinds, kindOf } from './study-time.ts';
 import type { Kinds } from './study-time.ts';
 import { loadCourse } from './courses.ts';
@@ -207,9 +207,11 @@ export function knownTerms(eid: string): string[] {
 }
 
 // A bounded AI conversation attached to one step of a lesson. Its messages live in messages.jsonl (tagged with threadId).
-export type ThreadMode = 'grade' | 'ask' | 'explain' | 'reason' | 'variant';
+// week: the one-shot that writes a lesson's Week review; drill: the learner's answer to one of its practice drills.
+// Both belong to a lesson, not to a step, so they have no stepId
+export type ThreadMode = 'grade' | 'ask' | 'explain' | 'reason' | 'variant' | 'week' | 'drill';
 // promptHash: the system prompt the thread's AI session started with; a resumed CLI session keeps its first system prompt
-export type Thread = { id: string; itemId: string; stepId: string; mode: ThreadMode; assessmentId?: string;
+export type Thread = { id: string; itemId: string; stepId?: string; mode: ThreadMode; assessmentId?: string; drillId?: string;
                        sessionId: string | null; at: string; promptHash?: string };
 
 function threadFile(eid: string, tid: string): string {
@@ -273,4 +275,32 @@ export function recordBeat(eid: string, itemId: string, stepId: string | null, f
   open.end = now;
   a.lastBeatAt = now;
   fs.writeFileSync(file(eid, 'activity.json'), JSON.stringify(a));
+}
+
+/* ---- Week review: written once per lesson; drill grades are practice only and live apart from the real grades ---- */
+
+export type Drill = { id: string; weak: string; task: string; rubric: RubricItem[] };
+export type WeekReview = { at: string; summary: string; recommendations: { weak: string; todo: string; stepId: string }[];
+                           drills: Drill[]; previous?: Drill[] };    // previous: the drills of earlier sets ("New drills" replaces the current ones)
+// a graded drill answer. Never in attempts.jsonl: grades, gates, certificates, insights and team stats read only that file.
+export type DrillGrade = { type: 'drill'; itemId: string; drillId: string; threadId: string; total: number; items: GradedItem[]; feedback: string; at: string };
+
+const weekFile = (eid: string) => path.join(enrollmentDir(eid), 'week-reviews.json');
+
+export function readWeekReviews(eid: string): Record<string, WeekReview> {
+  return fs.existsSync(weekFile(eid)) ? JSON.parse(fs.readFileSync(weekFile(eid), 'utf8')) : {};
+}
+
+export function saveWeekReview(eid: string, itemId: string, r: WeekReview): void {
+  const all = readWeekReviews(eid);
+  all[itemId] = r;
+  fs.writeFileSync(file(eid, 'week-reviews.json'), JSON.stringify(all, null, 2));
+}
+
+export function appendDrill(eid: string, g: DrillGrade): void {
+  fs.appendFileSync(file(eid, 'drills.jsonl'), JSON.stringify(g) + '\n');
+}
+
+export function readDrills(eid: string): DrillGrade[] {
+  return readJsonl<DrillGrade>(path.join(enrollmentDir(eid), 'drills.jsonl'));
 }

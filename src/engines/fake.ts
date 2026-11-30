@@ -3,8 +3,9 @@ import { writeFile, readFile, proposeOutline } from '../builder-tools.ts';
 import type { Outline } from '../builds.ts';
 import { draftRoot, getBuild } from '../builds.ts';
 import { loadCourse } from '../courses.ts';
-import { readAttempts } from '../enrollment.ts';
-import { recordGrade } from '../tools.ts';
+import { getThread, readAttempts, readWeekReviews } from '../enrollment.ts';
+import type { RubricItem } from '../grading.ts';
+import { recordDrillGrade, recordGrade } from '../tools.ts';
 import type { EngineRunner, TurnOptions } from './types.ts';
 
 // Stands in for the tutor's record_grade call in a grade thread: "SCORE=n" in the message sets the total (default 100),
@@ -13,13 +14,41 @@ function fakeGrade(o: TurnOptions): void {
   const id = o.systemPrompt.match(/^Assessment id: (\S+)/m)?.[1];
   const rubric = readAttempts(o.enrollmentId).find((a) => a.type === 'rubric' && a.assessmentId === id);
   if (!id || rubric?.type !== 'rubric' || o.message.includes('NOGRADE')) return;
-  let left = 100 - Number(o.message.match(/SCORE=(\d+)/)?.[1] ?? 100);
-  const items = rubric.items.map((i) => {
+  recordGrade(o.enrollmentId, { assessmentId: id, items: fakeDeductions(rubric.items, o.message), critical: o.message.includes('CRITICAL'), feedback: 'fake feedback' });
+}
+
+// the same SCORE=n / NOGRADE messages grade a Week review drill (a drill thread has no assessment id: its rubric is the drill's)
+function fakeDrillGrade(o: TurnOptions): void {
+  const t = o.threadId ? getThread(o.enrollmentId, o.threadId) : null;
+  const drill = t && readWeekReviews(o.enrollmentId)[t.itemId]?.drills.find((d) => d.id === t.drillId);
+  if (!drill || o.message.includes('NOGRADE')) return;
+  recordDrillGrade(o.enrollmentId, { items: fakeDeductions(drill.rubric, o.message), feedback: 'fake drill feedback' }, o.threadId);
+}
+
+function fakeDeductions(rubric: RubricItem[], message: string) {
+  let left = 100 - Number(message.match(/SCORE=(\d+)/)?.[1] ?? 100);
+  return rubric.map((i) => {
     const points = Math.min(left, i.max);
     left -= points;
     return { name: i.name, deductions: points ? [{ reason: 'fake deduction', points }] : [] };
   });
-  recordGrade(o.enrollmentId, { assessmentId: id, items, critical: o.message.includes('CRITICAL'), feedback: 'fake feedback' });
+}
+
+// ---- Week review one-shot (system prompt has "Mode: week"): valid JSON for the lesson's steps and weak points ----
+
+// a test sets `bad` to n: the next n week replies are not JSON
+export const fakeWeek = { bad: 0 };
+
+function fakeWeekReply(prompt: string): string {
+  if (fakeWeek.bad > 0) { fakeWeek.bad--; return 'Sorry, here is the review in words only.'; }
+  const ids = [...prompt.matchAll(/^- (\S+) \((?:explain|example|choice|short|open)\)/gm)].map((m) => m[1]);
+  const weak = prompt.match(/^# Weak points.*\n(.*)/m)?.[1] ?? 'none';
+  const drill = (n: number) => ({ weak: `Weak point ${n}`, task: `Write 6 lines about weak point ${n}.`, rubric: [{ name: 'Accuracy', max: 60 }, { name: 'Clarity', max: 40 }] });
+  return JSON.stringify({
+    summary: 'A fake week summary. You covered the basics and did fine.',
+    recommendations: weak === 'none' ? [] : ids.slice(0, 2).map((stepId, i) => ({ weak: `Weak point ${i + 1}`, todo: 'Re-read the step and try again.', stepId })),
+    drills: weak === 'none' ? [] : [drill(1), drill(2)],
+  });
 }
 
 // ---- course builder mode (system prompt starts with "# Course builder") ----
@@ -144,8 +173,9 @@ export const runFake: EngineRunner = async (o) => {
     o.onEvent({ type: 'error', message: 'fake engine failure' });
     return { ok: false, sessionId: o.sessionId };
   }
-  fakeGrade(o);
-  const reply = `(fake tutor) you said: ${o.message.includes('ECHO') ? o.message : o.message.slice(-60)}\n\n[[choices: Continue | Show me an example first | I have a question]]`;
+  const mode = o.systemPrompt.match(/^Mode: (\w+)/m)?.[1];
+  if (mode === 'drill') fakeDrillGrade(o); else if (mode !== 'week') fakeGrade(o);
+  const reply = mode === 'week' ? fakeWeekReply(o.systemPrompt) : `(fake tutor) you said: ${o.message.includes('ECHO') ? o.message : o.message.slice(-60)}\n\n[[choices: Continue | Show me an example first | I have a question]]`;
   const third = Math.ceil(reply.length / 3);
   for (let i = 0; i < 3; i++) {
     // SLOW pauses after the first chunk so a test can stop the turn mid-stream

@@ -14,16 +14,22 @@ type Point = { text: string; pct: number };
 const MAX_POINTS = 5;
 const STRONG_FROM = 70;      // a point under 70% is never listed as strong
 
-// rubric items by name across the best grade of each task (corrections applied): points earned over points possible.
-// A task answered again counts with its best grade, so raising a grade raises these points.
-function rubricPoints(attempts: AttemptRecord[]): Point[] {
+// the best grade of each task (corrections applied; the latest of equal ones), optionally of one lesson only
+export function bestScores(attempts: AttemptRecord[], itemId?: string): ReturnType<typeof effectiveScores> {
   const latest = new Map<string, ReturnType<typeof effectiveScores>[number]>();
   for (const s of effectiveScores(attempts)) {
+    if (itemId !== undefined && s.gateId !== itemId) continue;
     const k = s.stepId ? `${s.gateId}/${s.stepId}` : s.assessmentId;
     if (s.result.total >= (latest.get(k)?.result.total ?? -1)) latest.set(k, s);
   }
+  return [...latest.values()];
+}
+
+// rubric items by name across the best grade of each task: points earned over points possible.
+// A task answered again counts with its best grade, so raising a grade raises these points.
+function rubricPoints(attempts: AttemptRecord[]): Point[] {
   const totals = new Map<string, { earned: number; max: number }>();
-  for (const s of latest.values()) {
+  for (const s of bestScores(attempts)) {
     for (const i of s.result.items) {
       const t = totals.get(i.name) ?? { earned: 0, max: 0 };
       totals.set(i.name, { earned: t.earned + i.earned, max: t.max + i.max });

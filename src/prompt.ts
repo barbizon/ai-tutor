@@ -6,9 +6,11 @@ import type { Course } from './courses.ts';
 import { englishName } from './languages.ts';
 import { isPass } from './grading.ts';
 import { effectiveScores, gateStatus } from './tools.ts';
-import { knownTerms, lastNotes, listThreads, readAttempts, readCorrections, readCheckpoint, readMessages, readRecaps } from './enrollment.ts';
+import { knownTerms, lastNotes, listThreads, readAttempts, readCorrections, readCheckpoint, readMessages, readRecaps, readWeekReviews } from './enrollment.ts';
 import type { AttemptRecord, Progress, Thread } from './enrollment.ts';
+import { loadSteps, stepLabel } from './steps.ts';
 import type { Step } from './steps.ts';
+import { weekFacts } from './week-facts.ts';
 
 const MAX_NOTES = 15;
 const MAX_CORRECTIONS = 5;
@@ -102,7 +104,7 @@ export function buildSystemPrompt(course: Course, p: Progress): string {
   const current = course.items.find((i) => i.id === p.position);
   const parts = [
     // the Threads section is only for thread turns, which have their own prompt
-    fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8').split(/^(?=## )/m).filter((sec) => !sec.startsWith('## Threads')).join('').trim(),
+    fs.readFileSync(path.join(ROOT, 'platform', 'tutor-rules.md'), 'utf8').split(/^(?=## )/m).filter((sec) => !sec.startsWith('## Threads') && !sec.startsWith('## Week review')).join('').trim(),
     readCourseFile(course, 'tutor.md').trim(),
     outline(course, p),
     stateBlock(course, p),
@@ -125,10 +127,10 @@ function ruleSections(names: string[]): string {
   return rules.split(/^(?=## )/m).filter((sec) => names.some((n) => sec.startsWith(`## ${n}`))).join('\n').trim();
 }
 
-// the lesson's "## Key terms" section, definitions included
-function keyTermsSection(course: Course, itemFile: string): string {
+// the lesson's "## <name>" section (Key terms with definitions, Outcomes)
+function lessonSection(course: Course, itemFile: string, name: string): string {
   const text = readCourseFile(course, itemFile);
-  const start = text.search(/^## Key terms/m);
+  const start = text.search(new RegExp(`^## ${name}`, 'm'));
   if (start < 0) return '';
   const rest = text.slice(start);
   const end = rest.slice(3).search(/^## /m);
@@ -204,8 +206,54 @@ export function buildThreadPrompt(course: Course, p: Progress, thread: Thread, s
       ...(thread.assessmentId ? [`Assessment id: ${thread.assessmentId}`] : []),
       `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n'),
     `# The step\n${stepBlock(step, variant, showKey)}`,
-    `# Lesson key terms\n${keyTermsSection(course, item.file) || 'none'}`,
+    `# Lesson key terms\n${lessonSection(course, item.file, 'Key terms') || 'none'}`,
     `# Grades in this lesson\n${lessonGrades(p.id, attempts, item.id, step.id, p.passMark) || 'none yet'}`,
     `# Learner\nKnown terms: ${known.join(', ') || 'none'}\nLearner notes (last ${MAX_NOTES}):\n${notes || '- none yet'}\nPast corrections (last ${MAX_CORRECTIONS}):\n${pastCorrections(p.id) || '- none yet'}`,
+  ].join('\n\n');
+}
+
+// the header every lesson-level thread (week, drill) starts with
+const lessonHeader = (course: Course, p: Progress, thread: Thread, item: { id: string; title: string }, extra: string[] = []) =>
+  ['# This thread', `Mode: ${thread.mode}`, ...(course.category ? [`Category: ${course.category}`] : []), `Course language: ${englishName(course.language)}`,
+    `Lesson: ${item.id} ${item.title}`, ...extra, `Pass mark: ${p.passMark} (no critical misconception allowed)`].join('\n');
+
+// The one-shot that writes a lesson's Week review: the lesson, its grades and the weak points the app computed. The model never
+// has to work out what was weak; it only explains and recommends.
+export function buildWeekPrompt(course: Course, p: Progress, thread: Thread): string {
+  const item = course.items.find((i) => i.id === thread.itemId)!;
+  const steps = loadSteps(course, item)!;
+  const attempts = readAttempts(p.id);
+  const { weak, checks } = weekFacts(attempts, item.id, steps);
+  const old = readWeekReviews(p.id)[item.id];
+  const earlier = [...(old?.previous ?? []), ...(old?.drills ?? [])];
+  const weakLines = [
+    ...weak.map((w) => `- ${w.task} (step ${w.stepId}), "${w.name}": ${w.earned}/${w.max}${w.reasons.length ? ': ' + w.reasons.join('; ') : ''}`),
+    ...checks.wrong.map((c) => `- Check "${c.title}" (step ${c.stepId}) was wrong first time: ${c.question}`),
+  ];
+  return [
+    ruleSections(['Tone', 'Language', 'Week review']),
+    readCourseFile(course, 'tutor.md').trim(),
+    lessonHeader(course, p, thread, item),
+    `# Lesson goal\n${lessonSection(course, item.file, 'Outcomes') || item.title}`,
+    `# Lesson key terms\n${lessonSection(course, item.file, 'Key terms') || 'none'}`,
+    `# Steps of this lesson (use these ids for "stepId")\n${steps.map((s) => `- ${s.id} (${s.type}): ${stepLabel(s)}`).join('\n')}`,
+    `# Grades in this lesson\n${lessonGrades(p.id, attempts, item.id, '', p.passMark) || 'none'}`,
+    `# Checks\n${checks.total ? `${checks.right} of ${checks.total} right first time` : 'none'}`,
+    `# Weak points (the only ones to recommend and drill)\n${weakLines.join('\n') || 'none'}`,
+    ...(earlier.length ? [`# Earlier drills (write different ones)\n${earlier.map((d) => `- ${d.weak}: ${d.task.replace(/\s+/g, ' ')}`).join('\n')}`] : []),
+  ].join('\n\n');
+}
+
+// A practice drill's thread: the drill and its rubric, written with it. Drills never change grades.
+export function buildDrillPrompt(course: Course, p: Progress, thread: Thread): string {
+  const item = course.items.find((i) => i.id === thread.itemId)!;
+  const review = readWeekReviews(p.id)[item.id];
+  const drill = [...review.drills, ...(review.previous ?? [])].find((d) => d.id === thread.drillId)!;
+  return [
+    ruleSections(['Tone', 'Language', 'Week review']),
+    readCourseFile(course, 'tutor.md').trim(),
+    lessonHeader(course, p, thread, item, [`Drill: ${drill.id}`]),
+    `# The drill\nWeak point: ${drill.weak}\nTask:\n${drill.task}\nRubric (the drill is graded on exactly these items):\n${drill.rubric.map((r) => `- ${r.name} ${r.max}`).join('\n')}`,
+    `# Lesson key terms\n${lessonSection(course, item.file, 'Key terms') || 'none'}`,
   ].join('\n\n');
 }

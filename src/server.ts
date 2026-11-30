@@ -7,7 +7,7 @@ import { ROOT, coursesDir, dataDir } from './paths.ts';
 import { listCourses, loadCourse, readCourseFile } from './courses.ts';
 import type { Course } from './courses.ts';
 import {
-  backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, readAttempts, readMessages, readRecaps, readActivity, recordBeat, runNumber, runsOf, saveProgress,
+  backfillAllMessages, backfillMessages, createEnrollment, deleteEnrollment, getProgress, listThreads, readAttempts, readMessages, readRecaps, readActivity, recordBeat, runNumber, runsOf, saveProgress,
 } from './enrollment.ts';
 import type { AttemptRecord, Progress } from './enrollment.ts';
 import { effectiveScores, gateStatus, stageOf } from './tools.ts';
@@ -49,6 +49,7 @@ import { companiesJson, companyJson, usersJson } from './admin.ts';
 import type { User } from './users.ts';
 import * as player from './player.ts';
 import type { Run } from './player.ts';
+import { drillAnswer, weekAvailable, weekView, writeWeek } from './week.ts';
 
 const STATIC: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -64,6 +65,7 @@ const STATIC: Record<string, [string, string]> = {
   '/player-view.js': ['player-view.js', 'text/javascript; charset=utf-8'],
   '/review-view.js': ['review-view.js', 'text/javascript; charset=utf-8'],
   '/task-view.js': ['task-view.js', 'text/javascript; charset=utf-8'],
+  '/week-view.js': ['week-view.js', 'text/javascript; charset=utf-8'],
   '/certificate-view.js': ['certificate-view.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
 };
@@ -231,6 +233,7 @@ function itemJson(eid: string, itemId: string, user: User) {
   const messages = readMessages(eid);
   const item = course.items.find((i) => i.id === itemId);
   if (!item) throw new HttpError(404, 'item not found');
+  const hidden = new Set(listThreads(eid).filter((t) => t.mode === 'week' || t.mode === 'drill').map((t) => t.id));
   const attempts = readAttempts(eid);
   const corrections = attempts.filter((a): a is Extract<AttemptRecord, { type: 'grade' | 'correction' }> => a.type === 'correction');
   const grades = effectiveScores(attempts).filter((s) => s.gateId === item.id).map((s) => ({
@@ -242,8 +245,9 @@ function itemJson(eid: string, itemId: string, user: User) {
   return {
     item: { id: item.id, title: item.title, kind: item.kind },
     recap: readRecaps(eid).find((r) => r.itemId === item.id)?.text ?? null,
-    keyTerms: keyTerms(course, item), grades,
-    messages: messages.filter((m) => m.itemId === item.id),
+    keyTerms: keyTerms(course, item), grades, weekReview: weekAvailable(eid, item.id),
+    // the Week review's AI conversations (the JSON it wrote, the drill answers) belong to that page, not to the lesson record
+    messages: messages.filter((m) => m.itemId === item.id && !hidden.has(m.threadId ?? '')),
   };
 }
 
@@ -281,6 +285,17 @@ async function handlePlayer(req: http.IncomingMessage, res: http.ServerResponse,
   else throw new HttpError(404, 'not found');
   if ('checked' in started) return send(res, 200, started.checked);
   return stream(res, eid, started.run);
+}
+
+// the routes under /api/enrollments/:eid/week/:itemId
+async function handleWeek(req: http.IncomingMessage, res: http.ServerResponse, eid: string, parts: string[]): Promise<void> {
+  const [, , , , rawItem, sub, drillId, last] = parts;
+  const itemId = decodeURIComponent(rawItem ?? '');
+  if (req.method === 'GET' && parts.length === 5) return send(res, 200, weekView(eid, itemId));
+  if (req.method !== 'POST') throw new HttpError(404, 'not found');
+  if (sub === 'write' && parts.length === 6) return stream(res, eid, writeWeek(eid, itemId).run);
+  if (sub === 'drill' && last === 'answer' && parts.length === 8) return stream(res, eid, drillAnswer(eid, itemId, drillId, (await readJson(req)).answer).run);
+  throw new HttpError(404, 'not found');
 }
 
 function buildOr404(bid: string, user: User): Build {
@@ -865,6 +880,7 @@ async function handleApi(req: http.IncomingMessage, res: http.ServerResponse, ur
     if (!open) return send(res, 410, { error: 'course-removed' });
   }
   if (action === 'player') return handlePlayer(req, res, id, parts);
+  if (action === 'week') return handleWeek(req, res, id, parts);
   if (req.method === 'GET' && parts.length === 3) return send(res, 200, detailJson(id, user));
   if (req.method === 'GET' && action === 'items' && parts.length === 5) return send(res, 200, itemJson(id, decodeURIComponent(parts[4]), user));
   const p = enrollmentOr404(id, user);

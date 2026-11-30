@@ -8,7 +8,7 @@ import {
 import type { Message, Thread, ThreadMode } from './enrollment.ts';
 import { getRunner } from './engines/index.ts';
 import type { EngineEvent } from './engines/types.ts';
-import { buildThreadPrompt } from './prompt.ts';
+import { buildDrillPrompt, buildThreadPrompt, buildWeekPrompt } from './prompt.ts';
 import { runGuarded } from './session.ts';
 import { loadSteps } from './steps.ts';
 import { getSettings } from './settings.ts';
@@ -22,12 +22,14 @@ export function learnerCount(eid: string, tid: string): number {
   return threadMessages(eid, tid).filter((m) => m.role === 'learner').length;
 }
 
-// a variant thread is one-shot; the others take learner messages for as long as the learner wants
+// a variant and a week thread are one-shot (the AI writes, nobody replies); the others take learner messages for as long as the learner wants
+const ONE_SHOT: Record<string, string> = { variant: 'Write the new scenario now.', week: 'Write the review now.' };
+
 export function threadOpen(t: Thread): boolean {
-  return t.mode !== 'variant';
+  return !(t.mode in ONE_SHOT);
 }
 
-export function createThread(eid: string, a: { itemId: string; stepId: string; mode: ThreadMode; assessmentId?: string }): Thread {
+export function createThread(eid: string, a: { itemId: string; stepId?: string; mode: ThreadMode; assessmentId?: string; drillId?: string }): Thread {
   const t: Thread = { id: `t${listThreads(eid).length + 1}`, ...a, sessionId: null, at: new Date().toISOString() };
   saveThread(eid, t);
   return t;
@@ -40,9 +42,11 @@ export const THREAD_TOOLS: Record<ThreadMode, string[]> = {
   reason: ['log_correction', 'park_question'],
   grade: ['record_grade', 'correct_grade', 'log_correction', 'park_question'],
   variant: [],
+  week: [],
+  drill: ['record_drill_grade'],
 };
 
-const SPEND_KIND = { ask: 'thread-ask', explain: 'thread-explain', reason: 'thread-reason', grade: 'grade', variant: 'variant' } as const;
+const SPEND_KIND = { ask: 'thread-ask', explain: 'thread-explain', reason: 'thread-reason', grade: 'grade', variant: 'variant', week: 'week', drill: 'drill' } as const;
 
 // `variant`: the scenario of the current attempt, for the step block of the prompt
 export function runThreadTurn(eid: string, tid: string, learnerText: string | null, variant: string | null,
@@ -56,16 +60,20 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   const thread = getThread(eid, tid)!;
   const course = loadCourse(start.courseId);
   const item = course.items.find((i) => i.id === thread.itemId)!;
-  const step = loadSteps(course, item)!.find((s) => s.id === thread.stepId)!;
+  const step = loadSteps(course, item)!.find((s) => s.id === thread.stepId);
 
   const before = threadMessages(eid, tid);
   // a resumed CLI session ignores a new system prompt, so when the context changed (a new grade, notes, rules, the answer key
   // after answering) the thread starts a fresh session with the new prompt and the conversation so far
-  const systemPrompt = buildThreadPrompt(course, start, thread, step, variant);
+  const systemPrompt = thread.mode === 'week' ? buildWeekPrompt(course, start, thread)
+    : thread.mode === 'drill' ? buildDrillPrompt(course, start, thread) : buildThreadPrompt(course, start, thread, step!, variant);
   const promptHash = crypto.createHash('sha256').update(systemPrompt).digest('hex').slice(0, 16);
   if (thread.sessionId && thread.promptHash !== promptHash) thread.sessionId = null;
   let message: string;
-  if (thread.mode === 'variant' || learnerText === null) {
+  // a one-shot thread has no learner message: `learnerText` (a retry hint) is only what the AI is asked this time
+  if (thread.mode in ONE_SHOT) {
+    message = learnerText ?? ONE_SHOT[thread.mode];
+  } else if (learnerText === null) {
     message = 'Write the new scenario now.';
   } else {
     message = learnerText;
@@ -80,7 +88,7 @@ async function doThreadTurn(eid: string, tid: string, learnerText: string | null
   let text = '';
   let error: string | null = null;
   let usage = { input: 0, written: 0, cached: 0, output: 0 };
-  const model = thread.mode === 'grade' ? getSettings().gradingModel : getSettings().tutorModel;
+  const model = thread.mode === 'grade' || thread.mode === 'drill' ? getSettings().gradingModel : getSettings().tutorModel;
   const result = await getRunner(start.engine)({
     enrollmentId: eid, threadId: tid, tools: THREAD_TOOLS[thread.mode], cwd: enrollmentDir(eid), systemPrompt, message,
     model, sessionId: thread.sessionId, signal,

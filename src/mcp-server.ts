@@ -52,6 +52,11 @@ if (on('correct_grade')) server.registerTool('correct_grade', {
   },
 }, (a) => reply(tools.correctGrade(enrollmentId, { assessmentId: a.assessment_id, items: a.items, critical: a.critical, reason: a.reason })));
 
+if (on('record_drill_grade')) server.registerTool('record_drill_grade', {
+  description: 'Record the grade of a practice drill after the learner answered. List the deductions per rubric item of the drill; the app computes the total. Practice only: no real grade changes.',
+  inputSchema: { items: gradeItems, feedback: z.string() },
+}, (a) => reply(tools.recordDrillGrade(enrollmentId, { items: a.items, feedback: a.feedback }, threadId)));
+
 if (on('advance')) server.registerTool('advance', {
   description: 'Move to the next lesson id (or "completed"), or back to an earlier one. The app refuses if a gate is not passed. recap: 2-3 short lines about the lesson you are leaving: what the learner showed they know, and what stayed weak. It is stored only when the move succeeds.',
   inputSchema: { to: z.string(), recap: z.string().describe('2-3 short lines: what the learner showed, what stayed weak') },

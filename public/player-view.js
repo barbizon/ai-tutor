@@ -101,7 +101,7 @@ function playerPane(h, initial) {
     live.mood = meta.mode === 'grade' ? 'evaluating' : 'thinking';
     live.status = auraStatus(live.mood, live.mood === 'evaluating' ? 'Checking your answer…' : 'Thinking…');
     live.el.append(live.status);
-    let advanced = false;
+    let advanced = null;
     render();
     try {
       const res = await fetch(`/api/enrollments/${h.id}/player/${path}`, { method: 'POST', body: JSON.stringify(body) });
@@ -126,7 +126,7 @@ function playerPane(h, initial) {
               live.box = null; live.raw = '';
               live.el.append(lineEl('tool', `· ${PLAYER_TOOLS[e.name] || TOOL_LABELS[e.name] || e.name}`));
             } else if (e.type === 'error') live.el.append(lineEl('system', e.message));
-            else if (e.type === 'advanced') advanced = true;
+            else if (e.type === 'advanced') advanced = e;
           }
         }
       }
@@ -137,7 +137,7 @@ function playerPane(h, initial) {
     settleAura(live.el);
     if (advanced) {
       // keep what the learner is reading; the next lesson opens on Continue
-      finished = { el: live.el };
+      finished = { el: live.el, from: advanced.from };
       live = null;
       h.refreshDetail();
       render();
@@ -334,7 +334,9 @@ function playerPane(h, initial) {
       // the lesson ended inside this stream: show it, then offer the next lesson
       kids.push(el('section', { class: 'step-card' }, finished.el,
         el('div', { class: 'verdict ok celebrate' }, aura('celebrating', 44), el('strong', {}, '✓ Lesson complete')),
-        el('div', { class: 'step-actions' }, btn('Continue to the next lesson', () => h.reload(), 'primary', false))));
+        el('div', { class: 'step-actions' },
+          btn('Week review', () => { location.hash = `#/week/${h.id}/${finished.from}`; }, 'primary', false),
+          btn('Continue to the next lesson', () => h.reload(), '', false))));
       scroll.replaceChildren(...kids);
       scroll.scrollTop = scroll.scrollHeight;
       return;
